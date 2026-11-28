@@ -320,6 +320,15 @@ main ancestry, both platform/config identities, both authoritative Syft
 associations, and the final discovery read-back. Candidate attestations alone do
 not establish release acceptance. Publisher fields cannot be supplied by dispatch.
 
+For a retained publication, the writer's protected commit and hosted invocation
+own the registry attestations and native post-staging test evidence. The signed
+producer qualification and source-security record identify the original artifact
+source and immutable OCI subjects. The writer verifies that signed source in its
+protected ancestry and supplies its own fresh clean repository-security result.
+The release monitor verifies both identities and retains the original operator
+evidence binding. Released-artifact monitoring uses the writer revision for
+registry attestation verification.
+
 The initial accepted release is bootstrapped by its immutable build-evidence
 reference. Later successful publications are discovered through the publisher's
 normal retained evidence. A tiny `frontend-monitored-release` artifact retains

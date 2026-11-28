@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only with its exact evidence and an explicit operator decision (refs #2322).
   Daily released-artifact monitoring verifies the signed admission and
   continues evaluating the exact published platform manifests.
+  A reviewed successor writer can finish the original publication with its own
+  source-security evidence and attestations.
 
 - Update the unprivileged Nginx runtime to 1.31.10 for CVE-2026-120993
   and CVE-2026-132779 (refs #2318).

@@ -360,6 +360,27 @@ class Handoff(unittest.TestCase):
             handoff.cleanup(self.home, self.private, IDENTITY)
         self.assertEqual(extra.read_text(), "preserve")
 
+    def test_retained_dispatch_requires_exact_protected_writer_context(self):
+        sha = "a" * 40
+        env = dict(os.environ, GITHUB_REPOSITORY="SecPal/frontend", GITHUB_EVENT_NAME="workflow_dispatch",
+                   PUBLISH_RETAINED="true", GITHUB_REF="refs/heads/main", GITHUB_REF_PROTECTED="true",
+                   GITHUB_SHA=sha, GITHUB_WORKFLOW_SHA=sha, RUNNER_ENVIRONMENT="github-hosted",
+                   GITHUB_WORKFLOW_REF="SecPal/frontend/.github/workflows/publish-container.yml@refs/heads/main",
+                   GITHUB_JOB="attest", GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
+                   RUNNER_TEMP=str(self.root), GITHUB_ACTOR=ACTOR,
+                   DOCKER_CONFIG=str(self.root / "secpal-attest-auth"))
+        command = ["python3", str(ROOT / "scripts/container-attestation-auth.py"), "prepare"]
+        for field, value in (("PUBLISH_RETAINED", "false"), ("GITHUB_REF_PROTECTED", "false"),
+                             ("GITHUB_WORKFLOW_SHA", "b" * 40), ("GITHUB_JOB", "verify"),
+                             ("RUNNER_ENVIRONMENT", "self-hosted"), ("GITHUB_RUN_ATTEMPT", "-1")):
+            with self.subTest(field=field):
+                result = subprocess.run(command, env=dict(env, **{field:value}), capture_output=True, text=True, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((self.root / "secpal-attest-auth").exists())
+        result = subprocess.run(command, env=env, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / "secpal-attest-auth").is_dir())
+
     def test_restoration_failure_is_not_reported_as_success(self):
         self.target.parent.mkdir(mode=0o700)
         self.target.write_text("previous")

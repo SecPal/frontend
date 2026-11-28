@@ -37,7 +37,7 @@ def release():
     return document, args[5], run
 
 
-def retained_release():
+def retained_release(writer=None):
     args = fixtures.evidence()
     records, index, sboms, scans, _, security, *_ = args
     source = {"repository": monitor.REPOSITORY, "commit": fixtures.SHA}
@@ -68,6 +68,9 @@ def retained_release():
     policy = SimpleNamespace(_risk_subject=lambda evidence: (scope, evidence["platforms"]), _document_digest=digest)
     evidence = dict(source=source, index_digest=index, platforms=rows,
                     evidence=dict(producer=producer, source_security_sha256=fixtures.digest(security_bytes)))
+    qualification = fixtures.encoded({"fixture": "original qualification"})
+    if writer:
+        evidence["evidence"]["qualification_receipt_sha256"] = fixtures.digest(qualification)
     decision = dict(scope, accept=True, repository=monitor.REPOSITORY, source_commit=fixtures.SHA,
                     evidence_sha256=digest(evidence), expires_at="2026-10-18T23:00:00Z")
     receipt = dict(admission="ADMITTED_WITH_KNOWN_FINDINGS", source=source, index_digest=index,
@@ -77,12 +80,18 @@ def retained_release():
                    decision=decision, policy_results=results)
     receipt_bytes = fixtures.encoded(receipt)
     document = fixtures.publisher.build_evidence(*args, expected_source=fixtures.SOURCE,
-                                                  build_origin=("31", "1"), risk_states=states)
+                                                  build_origin=("31", "1"), risk_states=states, writer_commit=writer)
     document["extensions"][fixtures.publisher.SOURCE].update(
         qualification_producer=producer, artifact_security_admission_sha256=fixtures.digest(receipt_bytes))
     files = {"source-security.json": security_bytes, "risk-admission.json": receipt_bytes,
              "risk-evidence.json": fixtures.encoded(evidence)}
-    return document, security, dict(release()[2], event="workflow_dispatch"), files, policy
+    if writer:
+        writer_record = dict(security, subject=dict(repository=monitor.REPOSITORY, commit=writer), findings=[])
+        files.update({"pre-registry.json": qualification, "pre-registry.bundle.json": b"{}",
+                      "writer-source-security.json": fixtures.encoded(writer_record)})
+        document["extensions"][fixtures.publisher.SOURCE]["writer_source_security_sha256"] = (
+            fixtures.digest(files["writer-source-security.json"]))
+    return document, security, dict(release()[2], event="workflow_dispatch", head_sha=writer or fixtures.SHA), files, policy
 
 
 class ReleasedArtifactTests(unittest.TestCase):
@@ -219,6 +228,24 @@ class ReleasedArtifactTests(unittest.TestCase):
                 document["extensions"][fixtures.publisher.SOURCE]["artifact_security_admission_sha256"] = (
                     fixtures.digest(files["risk-admission.json"]))
                 monitor.admit_retained(document, files, policy)
+
+    def test_successor_retains_original_artifact_source_and_requires_both_source_proofs(self):
+        writer = "f" * 40
+        document, security, run, files, policy = retained_release(writer)
+        retained = monitor.admit_retained(document, files, policy)
+        records = monitor.admit_document(document, security, run, retained=retained)
+        self.assertEqual({record["source"]["commit"] for record in records}, {fixtures.SHA})
+        self.assertEqual(document["workflow"]["commit"], writer)
+        with self.assertRaises(ValueError):
+            monitor.admit_document(document, security, dict(run, head_sha=fixtures.SHA), retained=retained)
+        for name in ("writer-source-security.json", "pre-registry.bundle.json"):
+            substituted = dict(files)
+            substituted.pop(name)
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                monitor.admit_retained(document, substituted, policy)
+        files["pre-registry.json"] = b'{"wrong":"receipt"}'
+        with self.assertRaises(ValueError):
+            monitor.admit_retained(document, files, policy)
 
     def test_discovery_skips_inspections_and_selects_successful_final_publication(self):
         push = dict(release()[2], id=40)

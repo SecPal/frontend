@@ -72,7 +72,7 @@ jobs:
         shell: bash
         env:
           # yamllint disable-line rule:line-length
-          GOVERNANCE_WORKFLOW: &released-security-workflow SecPal/.github/.github/workflows/reusable-vulnerability-reevaluation.yml@20a48e188518f90f24e43d99e5e73a3f712e1b71
+          GOVERNANCE_WORKFLOW: &released-security-workflow SecPal/.github/.github/workflows/reusable-vulnerability-reevaluation.yml@edf016ee15d5a4b27faf06dd26d54a23e8174c13
         run: |
           set -euo pipefail
           revision="${GOVERNANCE_WORKFLOW##*@}"

@@ -23,15 +23,30 @@ continuation="$governance/scripts/secpal-publisher-continuation.py"
 vex_root="$repo_root/.context/reviewed-vex"
 native_run="$GITHUB_RUN_ID"
 native_attempt="$GITHUB_RUN_ATTEMPT"
+artifact_source="$GITHUB_SHA"
+source_root="$repo_root"
 retained=false
+require_writer_security() {
+  local evidence=$1
+  python3 scripts/container-publisher.py source-security --input "$evidence" --commit "$GITHUB_SHA"
+  jq -e '.findings == []' "$evidence" >/dev/null
+}
 if [[ "$stage" == prepare && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
   [[ "${QUALIFIED_RUN:-}" =~ ^[1-9][0-9]{0,17}$ && "${QUALIFIED_ATTEMPT:-}" =~ ^[1-9][0-9]{0,5}$ ]]
   retained=true
   native_run="$QUALIFIED_RUN"
   native_attempt="$QUALIFIED_ATTEMPT"
+  require_writer_security .context/writer-security/result.json
   python3 "$continuation" restore --root .context --run "$native_run" --attempt "$native_attempt"
   mkdir -p .context/repository-security "$prepared"
+  cp .context/writer-security/result.json "$prepared/writer-source-security.json"
   cp .context/retained/publisher/source-security.json .context/repository-security/result.json
+  artifact_source=$(jq -er .source_commit .context/retained/producer.json)
+  [[ "$artifact_source" =~ ^[0-9a-f]{40}$ ]]
+  if [[ "$artifact_source" != "$GITHUB_SHA" ]]; then
+    source_root="$RUNNER_TEMP/secpal-original-source"
+    git worktree add --detach "$source_root" "$artifact_source"
+  fi
 fi
 auth_root=$(mktemp -d "$RUNNER_TEMP/secpal-frontend-registry.XXXXXX")
 export DOCKER_CONFIG="$auth_root"
@@ -70,6 +85,35 @@ verify_attestation() {
   python3 "$governance/scripts/secpal-vulnerability-reevaluation.py" verify-attestation \
     --input "$output" --digest "$digest"
 }
+read_staged_subject() {
+  local reference=$1 output="$RUNNER_TEMP/staged-manifest.json" error="$RUNNER_TEMP/staged-manifest-error"
+  if "$tools/oras" manifest fetch --registry-config "$REGISTRY_AUTH_FILE" "$reference" > "$output" 2> "$error"; then
+    if [[ "sha256:$(sha256sum "$output" | cut -d ' ' -f 1)" != "${reference##*@}" ]]; then
+      echo 'Staged subject digest mismatch.' >&2
+      exit 1
+    fi
+    return 0
+  fi
+  if [[ "$(cat "$error")" != "Error response from registry: failed to fetch the content of \"$reference\": $reference: not found" ]]; then
+    echo 'Staged subject presence could not be authenticated.' >&2
+    exit 1
+  fi
+  return 1
+}
+verify_staged_sbom() {
+  local reference=$1 native=$2
+  read_staged_subject "$reference" || return 1
+  jq -e --arg spdx "sha256:$(sha256sum "$native/syft.spdx.json" | cut -d ' ' -f 1)" \
+    --arg association "sha256:$(sha256sum "$native/association.json" | cut -d ' ' -f 1)" \
+    --argjson spdx_size "$(wc -c < "$native/syft.spdx.json")" \
+    --argjson association_size "$(wc -c < "$native/association.json")" '
+      .schemaVersion == 2 and .mediaType == "application/vnd.oci.image.manifest.v1+json" and
+      .artifactType == "application/vnd.secpal-syft.spdx.v1+json" and
+      ([.layers[] | [.annotations["org.opencontainers.image.title"], .mediaType, .digest, .size]] | sort) ==
+      [["association.json", "application/json", $association, $association_size],
+       ["syft.spdx.json", "application/spdx+json", $spdx, $spdx_size]]
+    ' "$RUNNER_TEMP/staged-manifest.json" >/dev/null
+}
 if [[ "$stage" == qualify || "$stage" == prepare ]]; then
   security_file=.context/repository-security/result.json
   python3 - "$governance/docs/schemas/secpal-trivy-repository-scan-v5.schema.json" "$security_file" <<'PY'
@@ -83,7 +127,9 @@ except (ValidationError, json.JSONDecodeError, OSError):
     raise SystemExit("FAIL: malformed source-security evidence") from None
 PY
   GITHUB_RUN_ID="$native_run" GITHUB_RUN_ATTEMPT="$native_attempt" python3 scripts/container-publisher.py prepare \
-      --root "$repo_root" --native .context/native --security "$security_file" --output "$prepared"
+      --root "$source_root" --source-commit "$artifact_source" \
+      --native .context/native --security "$security_file" --output "$prepared"
+  if [[ "$source_root" != "$repo_root" ]]; then git worktree remove "$source_root"; fi
   if [[ "$stage" == qualify ]]; then
     accepted=true
     for arch in amd64 arm64; do
@@ -110,6 +156,7 @@ PY
       --output "$prepared/risk-admission.json"
     cp -a .context/retained/scan "$prepared/retained-scan"
     cp .context/retained/publisher/pre-registry.json "$prepared/pre-registry.json"
+    cp .context/retained/publisher/pre-registry.bundle.json "$prepared/pre-registry.bundle.json"
     PRE_REGISTRY_BINDING="sha256:$(sha256sum "$prepared/pre-registry.json" | cut -d ' ' -f 1)"
   else
     python3 scripts/container-publisher.py qualification --root "$repo_root" \
@@ -131,18 +178,31 @@ case "$stage" in
   prepare)
     index_digest=$(jq -er .index_digest "$prepared/prepared.json")
     sboms='[]'
+    staged_sboms=${STAGED_SBOM_DIGESTS:-}
+    if [[ -n "$staged_sboms" ]]; then
+      [[ "$retained" == true ]]
+      jq -e 'keys == ["linux/amd64", "linux/arm64"] and all(.[]; test("^sha256:[0-9a-f]{64}$"))' \
+        <<< "$staged_sboms" >/dev/null
+      login_registry
+    fi
     subjects=$(jq -c '[.index_digest]+[.records[].subject.manifest_digest]' "$prepared/prepared.json")
     for arch in amd64 arm64; do
       native="$repo_root/.context/native/frontend-native-$arch-$native_run-$native_attempt"
       manifest=$(jq -er .subject.manifest_digest "$native/record.json")
       layout="$RUNNER_TEMP/sbom-$arch"
-      (
-        cd "$native"
-        "$tools/oras" push --oci-layout --image-spec v1.1 --artifact-type application/vnd.secpal-syft.spdx.v1+json \
-          --export-manifest "$prepared/sbom-manifest-$arch.json" "$layout:sbom" \
-          syft.spdx.json:application/spdx+json association.json:application/json
-      )
-      sbom_digest="sha256:$(sha256sum "$prepared/sbom-manifest-$arch.json" | cut -d ' ' -f1)"
+      if [[ -n "$staged_sboms" ]]; then
+        sbom_digest=$(jq -er --arg platform "linux/$arch" '.[$platform]' <<< "$staged_sboms")
+        verify_staged_sbom "$repository@$sbom_digest" "$native"
+        cp "$RUNNER_TEMP/staged-manifest.json" "$prepared/sbom-manifest-$arch.json"
+      else
+        (
+          cd "$native"
+          "$tools/oras" push --oci-layout --image-spec v1.1 --artifact-type application/vnd.secpal-syft.spdx.v1+json \
+            --export-manifest "$prepared/sbom-manifest-$arch.json" "$layout:sbom" \
+            syft.spdx.json:application/spdx+json association.json:application/json
+        )
+        sbom_digest="sha256:$(sha256sum "$prepared/sbom-manifest-$arch.json" | cut -d ' ' -f1)"
+      fi
       spdx_digest=$(jq -er .spdx_digest "$native/association.json")
       sboms=$(jq -c --arg platform "linux/$arch" --arg digest "$manifest" --arg artifact "$repository@$sbom_digest" \
         --arg spdx "$spdx_digest" '.+[{platform:$platform,subject_digest:$digest,artifact:$artifact,spdx_sha256:$spdx,syft_version:"1.54.1"}]' <<< "$sboms")
@@ -150,18 +210,24 @@ case "$stage" in
       printf '%s_digest=%s\n%s_sbom=%s\n%s_sbom_digest=%s\n' "$arch" "$manifest" "$arch" "$repository@$sbom_digest" "$arch" "$sbom_digest" >> "$GITHUB_OUTPUT"
     done
     printf '%s\n' "$sboms" > "$prepared/sboms.json"
-    login_registry
+    if [[ -z "$staged_sboms" ]]; then login_registry; fi
     for arch in amd64 arm64; do
       native="$repo_root/.context/native/frontend-native-$arch-$native_run-$native_attempt"
       manifest=$(jq -er --arg arch "linux/$arch" '.records[]|select(.subject.platform==$arch)|.subject.manifest_digest' "$prepared/prepared.json")
       sbom=$(jq -er --arg arch "linux/$arch" '.[]|select(.platform==$arch)|.artifact' "$prepared/sboms.json")
-      "$tools/oras" cp --to-registry-config "$REGISTRY_AUTH_FILE" --from-oci-layout \
-        "$native/image@$manifest" "$repository@$manifest"
-      "$tools/oras" cp --to-registry-config "$REGISTRY_AUTH_FILE" --from-oci-layout \
-        "$RUNNER_TEMP/sbom-$arch:sbom" "$sbom"
+      if [[ "$retained" != true ]] || ! read_staged_subject "$repository@$manifest"; then
+        "$tools/oras" cp --to-registry-config "$REGISTRY_AUTH_FILE" --from-oci-layout \
+          "$native/image@$manifest" "$repository@$manifest"
+      fi
+      if [[ -z "$staged_sboms" ]] && { [[ "$retained" != true ]] || ! read_staged_subject "$sbom"; }; then
+        "$tools/oras" cp --to-registry-config "$REGISTRY_AUTH_FILE" --from-oci-layout \
+          "$RUNNER_TEMP/sbom-$arch:sbom" "$sbom"
+      fi
     done
-    "$tools/oras" manifest push --registry-config "$REGISTRY_AUTH_FILE" \
-      "$repository@$index_digest" "$prepared/index.json"
+    if [[ "$retained" != true ]] || ! read_staged_subject "$repository@$index_digest"; then
+      "$tools/oras" manifest push --registry-config "$REGISTRY_AUTH_FILE" \
+        "$repository@$index_digest" "$prepared/index.json"
+    fi
     "$tools/oras" manifest fetch --registry-config "$REGISTRY_AUTH_FILE" "$repository@$index_digest" > "$prepared/remote-index.json"
     cmp "$prepared/index.json" "$prepared/remote-index.json"
     for arch in amd64 arm64; do
@@ -204,6 +270,8 @@ case "$stage" in
       build-evidence.bundle.json:application/json)
     if [[ -f "$prepared/risk-admission.json" ]]; then
       evidence_files+=(risk-admission.json:application/json risk-evidence.json:application/json)
+      evidence_files+=(writer-source-security.json:application/json pre-registry.json:application/json
+        pre-registry.bundle.json:application/json)
     fi
     (
       cd "$prepared"
@@ -216,7 +284,12 @@ case "$stage" in
     printf 'evidence_digest=%s\n' "$evidence_digest" >> "$GITHUB_OUTPUT"
     ;;
   accept)
-    python3 scripts/container-publisher.py source-security --input "$prepared/source-security.json" --commit "$GITHUB_SHA"
+    if [[ "${PUBLISH_RETAINED:-false}" == true ]]; then
+      cmp .context/writer-security/result.json "$prepared/writer-source-security.json"
+      require_writer_security "$prepared/writer-source-security.json"
+      artifact_source=$(jq -er .source.commit "$prepared/risk-evidence.json")
+    fi
+    python3 scripts/container-publisher.py source-security --input "$prepared/source-security.json" --commit "$artifact_source"
     index_digest=$(jq -er .subject.index_digest "$prepared/build-evidence.json")
     evidence_digest=${2:?attested build evidence artifact digest}
     verify_attestation "$evidence_digest" "$prepared/build-evidence-artifact-attestation.json"
@@ -226,8 +299,9 @@ case "$stage" in
       cmp "$prepared/$name" "$readback/$name"
     done
     if [[ -f "$prepared/risk-admission.json" ]]; then
-      cmp "$prepared/risk-admission.json" "$readback/risk-admission.json"
-      cmp "$prepared/risk-evidence.json" "$readback/risk-evidence.json"
+      for name in risk-admission.json risk-evidence.json writer-source-security.json pre-registry.json pre-registry.bundle.json; do
+        cmp "$prepared/$name" "$readback/$name"
+      done
     fi
     gh attestation verify "$readback/build-evidence.json" --bundle "$readback/build-evidence.bundle.json" \
       --repo SecPal/frontend --signer-workflow SecPal/frontend/.github/workflows/publish-container.yml \
@@ -243,6 +317,8 @@ case "$stage" in
     "$tools/oras" manifest fetch --registry-config "$REGISTRY_AUTH_FILE" "$repository@$index_digest" > "$prepared/accepted-index.json"
     cmp "$prepared/index.json" "$prepared/accepted-index.json"
     if [[ -f "$prepared/risk-admission.json" ]]; then
+      require_writer_security "$prepared/writer-source-security.json"
+      python3 scripts/container-publisher.py source-security --input "$prepared/source-security.json" --commit "$artifact_source"
       python3 "$continuation" observe --vex-root "$vex_root" --evidence "$prepared/risk-evidence.json" \
         --compare "$prepared/risk-admission.json" --output "$prepared/risk-final-recheck.json"
     fi
@@ -254,7 +330,9 @@ case "$stage" in
       printf '## Published SecPal Frontend image\n\n'
       # Markdown backticks are literal output.
       # shellcheck disable=SC2016
-      printf -- '- Source commit: `%s`\n' "$GITHUB_SHA"
+      printf -- '- Artifact source commit: `%s`\n' "$artifact_source"
+      # shellcheck disable=SC2016
+      printf -- '- Publisher workflow commit: `%s`\n' "$GITHUB_SHA"
       # shellcheck disable=SC2016
       printf -- '- Discovery tag: `%s:%s`\n' "$repository" "$published_tag"
       # shellcheck disable=SC2016

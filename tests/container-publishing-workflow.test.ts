@@ -67,6 +67,8 @@ function publicationAdmission(
     verified?: boolean;
     merge?: "missing" | "different" | "source-branch";
     quality?: "missing" | "different" | "failure";
+    retained?: boolean;
+    stagedSboms?: string;
   } = {}
 ) {
   const checkout = mkdtempSync(path.join(tmpdir(), "frontend-publication-"));
@@ -176,6 +178,8 @@ esac
         GITHUB_REF_PROTECTED: String(options.protectedRef ?? true),
         GITHUB_EVENT_NAME: options.event ?? "push",
         GITHUB_SHA: git("rev-parse", "HEAD"),
+        PUBLISH_RETAINED: String(options.retained ?? false),
+        STAGED_SBOM_DIGESTS: options.stagedSboms ?? "",
         RUNNER_TEMP: checkout,
       },
     });
@@ -200,6 +204,7 @@ function requireAcceptance(w: Workflow) {
           type: "boolean",
           default: false,
         }),
+        "staged-sbom-digests": expect.objectContaining({ type: "string" }),
       },
     },
   });
@@ -306,7 +311,7 @@ function requireAcceptance(w: Workflow) {
     expect(w.jobs[key].permissions).toEqual({
       contents: "read",
       packages: "write",
-      ...(key === "accept" ? { issues: "read" } : {}),
+      ...(key === "accept" ? { actions: "read", issues: "read" } : {}),
       attestations: "write",
       "id-token": "write",
     });
@@ -494,6 +499,15 @@ describe("frontend native OCI publisher", () => {
       status: 1,
       output: expect.stringContaining("No changed paths"),
     });
+  });
+
+  it("uses staged SPDX locators only in the explicitly retained dispatch", () => {
+    const args = { event: "workflow_dispatch" as const, stagedSboms: "{}" };
+    expect(publicationAdmission([admissionPolicy], args).status).toBe(1);
+    expect(
+      publicationAdmission([admissionPolicy], { ...args, retained: true })
+        .status
+    ).toBe(0);
   });
   it("takes a pristine source snapshot before installing browser dependencies", () => {
     const steps = native().jobs["build-and-test"].steps!;

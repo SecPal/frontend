@@ -24,6 +24,7 @@ BASELINE = "ghcr.io/secpal/frontend@sha256:aa83f4bc3d18a4bfae25bfc7b0ccfdb538f54
 HINT = "frontend-monitored-release"
 EVIDENCE_FILES = {"build-evidence.json", "source-security.json", "build-evidence.bundle.json"}
 RISK_FILES = {"risk-admission.json", "risk-evidence.json"}
+PRODUCER_FILES = {"pre-registry.json", "pre-registry.bundle.json", "writer-source-security.json"}
 ACCEPT_JOB = "Accept verified Frontend publication"
 # Exact signed publisher evidence for independently supported consumers.
 # Demo observed by the operator on 2026-11-10; deployment is a source contract,
@@ -95,11 +96,22 @@ def admit_retained(document, files, policy):
     producer = evidence["evidence"]["producer"]
     subjects = document["subject"]["platforms"]
     decision = receipt["decision"]
-    if (extension != {
-            **{key: extension[key] for key in ("source_security_sha256", "reproducibility")},
-            "qualification_producer": producer,
-            "artifact_security_admission_sha256": publisher.digest(files["risk-admission.json"]),
-        }
+    writer = document["workflow"]["commit"]
+    expected_extension = {
+        **{key: extension[key] for key in ("source_security_sha256", "reproducibility")},
+        "qualification_producer": producer,
+        "artifact_security_admission_sha256": publisher.digest(files["risk-admission.json"]),
+    }
+    if PRODUCER_FILES <= files.keys():
+        writer_security = files["writer-source-security.json"]
+        accepted = publisher.admit_source_security(json.loads(writer_security), writer, document["generated_at"])
+        if (accepted["findings"] or evidence["evidence"]["qualification_receipt_sha256"]
+                != publisher.digest(files["pre-registry.json"])):
+            raise ValueError("release-retained-producer-evidence")
+        expected_extension["writer_source_security_sha256"] = publisher.digest(writer_security)
+    elif writer != source["commit"]:
+        raise ValueError("release-retained-producer-evidence")
+    if (extension != expected_extension
             or receipt["admission"] != "ADMITTED_WITH_KNOWN_FINDINGS"
             or receipt["source"] != evidence["source"] or evidence["source"] != source
             or producer["repository"] != REPOSITORY or producer["workflow"] != WORKFLOW
@@ -150,11 +162,12 @@ def admit_document(document, security, run, reference=None, retained=None):
     if (source["repository"] != publisher.SOURCE
             or not re.fullmatch(r"[0-9a-f]{40}", source["commit"])
             or run["head_repository"]["full_name"] != REPOSITORY
-            or run["head_sha"] != source["commit"]
+            or run["head_sha"] != workflow["commit"]
+            or (not retained and workflow["commit"] != source["commit"])
             or run["event"] != ("workflow_dispatch" if retained else "push")
             or run["head_branch"] != "main" or run["path"] not in (WORKFLOW, WORKFLOW + "@main")
             or run["status"] != "completed" or run["conclusion"] != "success"
-            or workflow != dict(repository=REPOSITORY, path=WORKFLOW, commit=source["commit"],
+            or workflow != dict(repository=REPOSITORY, path=WORKFLOW, commit=run["head_sha"],
                                 run_id=str(run["id"]), run_attempt=str(run["run_attempt"]))):
         raise ValueError("release-publisher-identity")
     producer, states = retained[:2] if retained else (workflow, None)
@@ -172,6 +185,7 @@ def admit_document(document, security, run, reference=None, retained=None):
         document["smoke_tests"], security, workflow["run_id"], workflow["run_attempt"],
         document["generated_at"], expected_source=source,
         build_origin=(producer["run_id"], producer["run_attempt"]), risk_states=states,
+        writer_commit=workflow["commit"],
         # This exact, already signed October publication used the v4 producer.
         # New publishers and every other release still require the v5 contract.
         source_security_schema=("secpal-trivy-repository-scan-v4"
@@ -182,6 +196,9 @@ def admit_document(document, security, run, reference=None, retained=None):
             qualification_producer=producer,
             artifact_security_admission_sha256=document["extensions"][publisher.SOURCE]["artifact_security_admission_sha256"],
         )
+        writer_security = document["extensions"][publisher.SOURCE].get("writer_source_security_sha256")
+        if writer_security:
+            rebuilt["extensions"][publisher.SOURCE]["writer_source_security_sha256"] = writer_security
     if document != rebuilt:
         raise ValueError("release-build-evidence")
     return records
@@ -343,7 +360,7 @@ class ReleaseReader:
         manifest, _ = self.manifest(reference, label)
         layers = manifest["layers"]
         observed = {layer.get("annotations", {}).get("org.opencontainers.image.title") for layer in layers}
-        if retained and observed == set(names) | RISK_FILES:
+        if retained and observed in (set(names) | RISK_FILES, set(names) | RISK_FILES | PRODUCER_FILES):
             names = observed
         if (len(layers) != len(names)
                 or observed != set(names)):
@@ -370,6 +387,37 @@ class ReleaseReader:
         if not verified_invocation(value, digest, workflow):
             raise ValueError("release-attestation-invocation")
         (self.output / (label + ".json")).write_bytes(raw)
+        return value
+
+    def original_producer(self, files, producer, workflow):
+        repository = producer["repository"]
+        source = producer["source_commit"]
+        self.shared.verify_frontend_producer_source(
+            source, workflow["commit"], get=lambda endpoint: self.api(endpoint.removeprefix(f"repos/{REPOSITORY}/")))
+        run, attempt = producer["run_id"], producer["run_attempt"]
+        origin = self.api(f"actions/runs/{run}/attempts/{attempt}")
+        publisher_workflow = self.api("actions/workflows/publish-container.yml")
+        if (publisher_workflow["path"] != WORKFLOW or origin["workflow_id"] != publisher_workflow["id"]
+                or origin["repository"]["full_name"] != REPOSITORY
+                or origin["head_repository"]["full_name"] != REPOSITORY
+                or origin["head_repository"]["id"] != origin["repository"]["id"]
+                or origin["head_sha"] != source or origin["head_branch"] != "main"
+                or origin["event"] not in ("push", "workflow_dispatch")
+                or origin["status"] != "completed" or str(origin["id"]) != run
+                or str(origin["run_attempt"]) != attempt
+                or origin["path"] not in (WORKFLOW, WORKFLOW + "@main")):
+            raise ValueError("release-retained-producer-invocation")
+        directory = self.output / "original-producer"
+        directory.mkdir(exist_ok=True)
+        bundle = directory / "pre-registry.bundle.json"
+        bundle.write_bytes(files[bundle.name])
+        for name in ("pre-registry.json", "source-security.json"):
+            path = directory / name
+            path.write_bytes(files[name])
+            proof = self.attestation(str(path), publisher.digest(files[name]),
+                                     {"commit": source, "run_id": run, "run_attempt": attempt},
+                                     "original-" + name, bundle)
+            self.shared.verify_retained_publisher_attestation(proof, path, repository, int(run), int(attempt))
 
     def release(self, reference, platform, latest=None):
         digest = reference_digest(reference)
@@ -391,6 +439,8 @@ class ReleaseReader:
                 raise ValueError("release-final-job-skipped")
             policy = module("release_risk_policy", self.shared.ROOT / "scripts/secpal-vulnerability-policy.py")
             retained = admit_retained(document, files, policy)
+            if PRODUCER_FILES <= files.keys():
+                self.original_producer(files, retained[0], workflow)
         records = admit_document(document, security, run, reference, retained)
         ancestry = self.api(f"compare/{workflow['commit']}...main")
         if ancestry["status"] not in ("ahead", "identical") or ancestry["merge_base_commit"]["sha"] != workflow["commit"]:
