@@ -48,7 +48,6 @@ const sourceOnlyPaths = [
   "tests/released-artifact-security-workflow.test.ts",
   "tests/daily-repository-security-workflow.test.ts",
   "docs/deployment/frontend-container.md",
-  "CHANGELOG.md",
 ];
 const admissionPolicy = "scripts/frontend-publisher-admission.sh";
 const legalMenuTest = "src/components/nav-legal.test.tsx";

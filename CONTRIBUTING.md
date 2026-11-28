@@ -54,8 +54,9 @@ applies to external-system validation. See [Web Vitals and local telemetry](docs
 
 Keep one reviewable topic per pull request and open it as a draft during
 preparation. Mark it ready after self-review and the relevant checks. Use a
-closing reference for an issue the pull request completes. Update the
-[changelog](CHANGELOG.md) as required by the repository instructions.
+closing reference for an issue the pull request completes. Name the delivered
+change in the title. Explain relevant user or security impact, breaking changes,
+and any required migration steps in the description.
 [PR-size reporting](.github/workflows/pr-size.yml) is advisory.
 
 Use the existing SSH signing identity. Run `git verify-commit HEAD` locally and

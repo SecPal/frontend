@@ -60,7 +60,6 @@ function getPackageEcosystemSection(text: string, ecosystem: string): string {
 }
 
 describe("Dependabot configuration", () => {
-  const changelogPath = join(process.cwd(), "CHANGELOG.md");
   const configPath = join(process.cwd(), ".github", "dependabot.yml");
   const packageLockPath = join(process.cwd(), "package-lock.json");
   const packageJsonPath = join(process.cwd(), "package.json");
@@ -185,16 +184,6 @@ describe("Dependabot configuration", () => {
     );
     expect(packageLock.packages?.["node_modules/caniuse-lite"]?.version).toBe(
       caniuseLiteRange?.slice(1)
-    );
-  });
-
-  it("documents Browserslist database update automation", () => {
-    expect(existsSync(changelogPath)).toBe(true);
-
-    const changelog = readFileSync(changelogPath, "utf8");
-
-    expect(changelog).toMatch(
-      /Declared `caniuse-lite` as an explicit development dependency so daily\s+Dependabot updates/
     );
   });
 });

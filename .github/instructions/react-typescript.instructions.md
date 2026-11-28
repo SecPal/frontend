@@ -34,4 +34,4 @@ applyTo: "src/**/*.ts,src/**/*.tsx,tests/**/*.ts,tests/**/*.tsx,vite.config.ts"
 - Because the SecPal project is still under `1.x`, do not preserve obsolete
   compatibility shims by default. If a legacy storage format, input alias, or
   deprecated frontend contract has no proven live caller, prefer removing it
-  and updating tests and changelog coverage in the same change.
+  and updating tests in the same change. Explain any resulting breaking change in the pull request.

@@ -65,8 +65,7 @@ describe("check-domains", () => {
     );
   });
 
-  it("keeps tracked storage-key documentation and fixtures in browser-storage contexts", () => {
-    const changelog = readFileSync(path.join(repoRoot, "CHANGELOG.md"), "utf8");
+  it("keeps tracked storage-key fixtures in browser-storage contexts", () => {
     const themeColorBootstrapTests = readFileSync(
       path.join(repoRoot, "tests/theme-color-bootstrap.test.ts"),
       "utf8"
@@ -80,9 +79,6 @@ describe("check-domains", () => {
       "utf8"
     );
 
-    expect(changelog).toContain(
-      `sessionStorage.setItem("${assetLoadRecoveryStorageKey}", "pending")`
-    );
     expect(domainCheckTests).not.toContain(
       `sessionStorage.setItem("${assetLoadRecoveryStorageKey}", "pending")`
     );

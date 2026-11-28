@@ -61,10 +61,6 @@ SPDX-FileCopyrightText = "2025 SecPal Contributors"
 SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
-path = "CHANGELOG.md"
-SPDX-License-Identifier = "CC0-1.0"
-
-[[annotations]]
 path = ".markdownlint*.json"
 SPDX-License-Identifier = "CC0-1.0"
 
