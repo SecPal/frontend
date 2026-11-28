@@ -388,8 +388,13 @@ def cleanup(home, private, identity):
 @boundary("CONTEXT")
 def main():
     require(len(sys.argv) == 2, "CONTEXT_ARGUMENT")
+    event = os.environ.get("GITHUB_EVENT_NAME")
+    retained = (event == "workflow_dispatch" and os.environ.get("PUBLISH_RETAINED") == "true"
+                and os.environ.get("GITHUB_REF_PROTECTED") == "true"
+                and re.fullmatch(r"[a-f0-9]{40}", os.environ.get("GITHUB_SHA", ""))
+                and os.environ.get("GITHUB_WORKFLOW_SHA") == os.environ["GITHUB_SHA"])
     require(os.environ.get("GITHUB_REPOSITORY") == "SecPal/frontend"
-            and os.environ.get("GITHUB_EVENT_NAME") == "push"
+            and (event == "push" or retained)
             and os.environ.get("GITHUB_REF") == "refs/heads/main"
             and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
             and os.environ.get("GITHUB_WORKFLOW_REF") ==

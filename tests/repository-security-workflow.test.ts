@@ -63,10 +63,7 @@ describe("pre-publication repository source security", () => {
     };
     expect(quality.jobs["repository-security"]).toEqual(security);
     const jobs = readWorkflow(".github/workflows/publish-container.yml").jobs;
-    expect(jobs["repository-security"]).toEqual({
-      ...security,
-      if: freshQualification,
-    });
+    expect(jobs["repository-security"]).toEqual(security);
     expect(jobs.build.needs).toEqual(["validate", "repository-security"]);
     expect(jobs.build.if).toBe(freshQualification);
     expect(jobs.build).not.toHaveProperty("continue-on-error");
@@ -77,6 +74,19 @@ describe("pre-publication repository source security", () => {
       contents: "read",
       actions: "read",
     });
+    expect(jobs["inspect-retained"].needs).toContain("repository-security");
+    expect(jobs.accept.if).toContain(
+      "needs.repository-security.result == 'success'"
+    );
+    for (const phase of ["inspect-retained", "prepare", "accept"]) {
+      const read = jobs[phase].steps.find(
+        (step) => step.name === "Read exact writer source security"
+      );
+      expect(read?.with?.name).toBe(
+        "${{ needs.repository-security.outputs.evidence-artifact }}"
+      );
+      expect(read?.with?.path).toBe(".context/writer-security");
+    }
   });
 
   it("checks the reviewed exception reachability assumptions before publication", () => {

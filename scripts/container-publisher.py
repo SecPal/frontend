@@ -242,13 +242,17 @@ def evidence_time(value):
     return instant, int((match['fraction'] or '').ljust(9,'0')[6:])
 
 
-def build_evidence(records, index_digest, sboms, scans, smokes, source_security, run_id, attempt, generated_at, *, expected_source, source_security_schema='secpal-trivy-repository-scan-v5', build_origin=None, risk_states=None):
+def build_evidence(records, index_digest, sboms, scans, smokes, source_security, run_id, attempt, generated_at, *, expected_source, source_security_schema='secpal-trivy-repository-scan-v5', build_origin=None, risk_states=None, writer_commit=None):
     if (len(records)!=2 or [r['subject']['platform'] for r in records]!=list(PLATFORMS)
             or records[0]['source']!=records[1]['source']
             or records[0]['builder']!=records[1]['builder']
             or records[0]['source']!=expected_source):
         raise ValueError('publisher-build-record-set')
     source_record = records[0]['source']
+    writer_commit = writer_commit or source_record['commit']
+    if (not re.fullmatch(r'[0-9a-f]{40}', writer_commit)
+            or (writer_commit != source_record['commit'] and build_origin is None)):
+        raise ValueError('publisher-writer-source')
     completed = evidence_time(generated_at)
     if (source_record['repository']!=SOURCE
             or records[0]['builder']['name']!='buildah'
@@ -293,17 +297,17 @@ def build_evidence(records, index_digest, sboms, scans, smokes, source_security,
                 subject=dict(repository=REPOSITORY,index_digest=index_digest,platforms=[r['subject'] for r in records]),
                 source=source_record,builder=records[0]['builder'],
                 workflow=dict(repository='SecPal/frontend',path='.github/workflows/publish-container.yml',
-                              commit=source_record['commit'],run_id=run_id,run_attempt=attempt),
+                              commit=writer_commit,run_id=run_id,run_attempt=attempt),
                 bases=[b for r in records for b in r['bases']],materials=[],sboms=sboms,scans=scans,smoke_tests=smokes,
                 extensions={SOURCE:dict(source_security_sha256=digest(canonical(source_security)),
                                        reproducibility='Source epoch normalized; distribution package resolutions are recorded by Syft, not claimed bit-reproducible.')})
 
 
-def prepare(root, native, output, security_path):
+def prepare(root, native, output, security_path, *, source_commit=None):
     """Independently re-observe both native outputs before registry authority."""
     root, native, output = Path(root), Path(native), Path(output)
     output.mkdir(parents=True,exist_ok=True)
-    expected = source(root,os.environ['GITHUB_SHA'])
+    expected = source(root,source_commit or os.environ['GITHUB_SHA'])
     security = admit_source_security(read(security_path),expected['commit'],timestamp(datetime.now(timezone.utc).timestamp()))
     (output/'source-security.json').write_bytes(canonical(security))
     write(output/'source.json',expected)
@@ -398,7 +402,7 @@ def recheck_qualification(root, scan_root):
 
 
 
-def retained_release(root, prepared, scan_root, candidate):
+def retained_release(root, prepared, scan_root, candidate, source_record, generated_at):
     root, prepared, scan_root = map(Path, (root, prepared, scan_root))
     input_path = prepared/'risk-evidence.json'
     receipt_path = prepared/'risk-admission.json'
@@ -411,12 +415,18 @@ def retained_release(root, prepared, scan_root, candidate):
     owner = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(owner)
     evidence, receipt = read(input_path), read(receipt_path)
+    producer = evidence['evidence']['producer']
+    writer_security = prepared/'writer-source-security.json'
+    writer_commit = os.environ['GITHUB_SHA']
+    writer_record = admit_source_security(read(writer_security),writer_commit,generated_at)
     material = owner.reevaluation.risk_policy_material(root/'.context/reviewed-vex')
     policy = material[0]
     scope, rows = policy._risk_subject(evidence)
     if (receipt['admission'] != 'ADMITTED_WITH_KNOWN_FINDINGS'
             or receipt['source'] != evidence['source']
-            or receipt['source'] != {'repository': 'SecPal/frontend', 'commit': os.environ['GITHUB_SHA']}
+            or receipt['source'] != {'repository': 'SecPal/frontend', 'commit': source_record['commit']}
+            or producer['source_commit'] != source_record['commit'] or writer_record['findings']
+            or evidence['evidence']['qualification_receipt_sha256'] != digest_file(prepared/'pre-registry.json')
             or receipt['evidence_sha256'] != policy._document_digest(evidence)
             or receipt['index_digest'] != candidate['index_digest']
             or receipt['index_digest'] != scope['index_digest']
@@ -437,14 +447,16 @@ def retained_release(root, prepared, scan_root, candidate):
                 dict(result, evaluated_at=row['evaluation']['evaluated_at']))):
             raise ValueError('publisher-retained-frontend-scan-substitution')
         states[subject['oci_digest']] = result['gate_state']
-    producer = evidence['evidence']['producer']
-    return dict(build_origin=(producer['run_id'], producer['run_attempt']), risk_states=states), {
+    return dict(build_origin=(producer['run_id'], producer['run_attempt']), risk_states=states, writer_commit=writer_commit), {
         'qualification_producer': producer, 'artifact_security_admission_sha256': digest_file(receipt_path),
+        'writer_source_security_sha256': digest_file(writer_security),
     }
 
 
 def complete(prepared, scan_root, smoke_root, root, output):
-    expected = source(root,os.environ['GITHUB_SHA'])
+    retained = os.environ.get('PUBLISH_RETAINED') == 'true'
+    writer_source = source(root,os.environ['GITHUB_SHA'])
+    expected = read(Path(prepared)/'source.json') if retained else writer_source
     value = read(Path(prepared)/'prepared.json')
     sboms = read(Path(prepared)/'sboms.json')
     scans=[];smokes=[]
@@ -453,10 +465,11 @@ def complete(prepared, scan_root, smoke_root, root, output):
         smoke_dir=Path(smoke_root)/('frontend-smoke-'+arch+'-'+os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT'])
         smokes.append(read(smoke_dir/'smoke.json'))
     security=read(Path(prepared)/'source-security.json')
-    extra, extensions = retained_release(root, prepared, scan_root, value)
+    generated_at = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
+    extra, extensions = retained_release(root, prepared, scan_root, value, expected, generated_at)
     result = build_evidence(value['records'],value['index_digest'],sboms,scans,smokes,security,
                             os.environ['GITHUB_RUN_ID'],os.environ['GITHUB_RUN_ATTEMPT'],
-                            datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z'),
+                            generated_at,
                             expected_source=expected, **extra)
     result['extensions'][SOURCE].update(extensions)
     # The canonical source-security bytes are retained with this document.
@@ -476,6 +489,7 @@ def main():
     for key in ('record','spdx','output'):a.add_argument('--'+key,required=True)
     p=sub.add_parser('prepare')
     for key in ('root','native','output','security'):p.add_argument('--'+key,required=True)
+    p.add_argument('--source-commit')
     q=sub.add_parser('qualification')
     for key in ('root','prepared','scan-root','output'):q.add_argument('--'+key,required=True)
     q.add_argument('--recheck',action='store_true')
@@ -495,7 +509,7 @@ def main():
                               runner_architecture=arch,workflow_run_id=os.environ['GITHUB_RUN_ID'],
                               workflow_run_attempt=os.environ['GITHUB_RUN_ATTEMPT']))
     elif args.command=='prepare':
-        prepare(args.root,args.native,args.output,args.security)
+        prepare(args.root,args.native,args.output,args.security,source_commit=args.source_commit)
     elif args.command=='qualification':
         write(args.output,qualification(args.root,args.prepared,args.scan_root,recheck=args.recheck))
     elif args.command=='complete':
