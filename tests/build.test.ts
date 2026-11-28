@@ -916,15 +916,6 @@ jobs:
   });
 
   it("keeps SecPal-owned governance files on their intended license expressions", () => {
-    const changelog = readRepoFile("CHANGELOG.md");
-
-    expect(changelog).toContain(
-      "SPDX-FileCopyrightText: 2025-2026 SecPal Contributors"
-    );
-    expect(changelog).toContain(
-      ["SPDX-License-Identifier", "CC0-1.0"].join(": ")
-    );
-
     for (const relativePath of [".pre-commit-config.yaml", ".yamllint.yml"]) {
       const fileContents = readRepoFile(relativePath);
 

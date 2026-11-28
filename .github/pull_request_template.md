@@ -1,6 +1,8 @@
 # Description
 
-Describe the problem and resulting behavior. Link related issues when relevant.
+Name the delivered change in the pull request title. Describe the resulting
+behavior and relevant user or security impact. Explain any breaking changes or
+required migration steps. Link related issues when relevant.
 
 ## Validation
 
@@ -18,4 +20,3 @@ Request another review directly when a revision needs one.
 - [ ] Relevant lint, typecheck, tests, formatting, and repository preflight pass.
 - [ ] Security, privacy, storage, accessibility, licensing, and domain invariants
       touched by the change remain satisfied.
-- [ ] `CHANGELOG.md` is updated for a real fix, feature, or breaking change.

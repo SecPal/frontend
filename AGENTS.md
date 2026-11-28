@@ -49,10 +49,9 @@ Do not assume instructions from sibling repositories or comment-based inheritanc
 - Keep one delivery contract per change, pull request, and branch. Do not mix unrelated fixes,
   features, refactors, docs, or governance cleanup.
 - Never use bypasses such as `--no-verify` or force-push.
-- Update `CHANGELOG.md` in the same change set for real fixes, features, and breaking changes.
 - Keep GitHub-facing communication in English and reference files and lines instead of pasting large code blocks.
 - Do not add AI self-references, generated-by text, promotional AI wording, or AI attribution to commits,
-  pull requests, issues, changelogs, documentation, code comments, UI copy, or release notes unless the task
+  pull requests, issues, documentation, code comments, UI copy, or release notes unless the task
   explicitly requires documenting AI tooling behavior.
 - Keep `SPDX-FileCopyrightText` years current in edited files or companion `.license` sidecars.
 - Domain policy is strict: `secpal.app` for the public homepage and real email addresses,
@@ -98,7 +97,6 @@ At minimum verify:
   observable changes, integration evidence for distinct seams, or stated
   structural/characterization evidence for behavior-preserving work
 - the smallest relevant validation for the touched area passed: tests, typecheck, and lint when applicable
-- `CHANGELOG.md` was updated for real changes
 - `SECPAL_SIGNING_FORMAT: SSH`. Preserve existing SSH keys and signing
   configuration. Verify local commits with the configured SSH trust and every
   PR commit through GitHub with `verification.verified == true`.
@@ -191,5 +189,5 @@ At minimum verify:
 - Do not add dependencies or create documentation files unless the task requires them.
 - Because the SecPal project is still under `1.x`, breaking changes are
   acceptable when they remove insecure or obsolete compatibility layers. When
-  taking that route, update tests and `CHANGELOG.md` in the same change set
-  instead of keeping a legacy path alive by default.
+  taking that route, update tests in the same change set and explain
+  the breaking change and any required migration steps in the pull request.

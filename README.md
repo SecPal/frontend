@@ -59,7 +59,6 @@ for private previews.
 [ADR-026](https://github.com/SecPal/.github/blob/main/docs/adr/20261002-client-trust-offline-recovery-adr026.md) defines the target
 architecture for client trust and offline recovery.
 
-See the [changelog](CHANGELOG.md) for release history and
-[SECURITY.md](SECURITY.md) for private vulnerability reporting.
+See [SECURITY.md](SECURITY.md) for private vulnerability reporting.
 The [project license](LICENSE), [REUSE metadata](REUSE.toml) and
 [third-party notices](THIRD-PARTY-NOTICES.md) describe licensing and attribution.

@@ -75,7 +75,6 @@ describe("native API development guidance", () => {
       ["\\bD", "DEV\\b|\\bd", "dev\\b|\\.d", "dev"].join("")
     );
     const retiredEnvironmentReferences = listActiveGuidanceFiles()
-      .filter((file) => file !== "CHANGELOG.md")
       .flatMap((file) =>
         readRepoFile(file)
           .split("\n")
