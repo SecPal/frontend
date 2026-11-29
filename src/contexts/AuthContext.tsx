@@ -342,16 +342,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
   const [isPrivacyShielded, setIsPrivacyShielded] = useState(false);
   const [isLoading, setIsLoading] = useState(() => {
-    const hasLogoutBarrier = authStorage.hasLogoutBarrier();
-
-    if (authStorage.hasVaultLock?.()) {
+    if ((isBrowser && !isOnline()) || authStorage.hasVaultLock?.()) {
       return false;
     }
 
     if (!authStorage.hasStoredUser()) {
       return shouldBootstrapSessionWithoutStoredUser(
         authTransport.kind,
-        hasLogoutBarrier
+        authStorage.hasLogoutBarrier()
       );
     }
 
@@ -633,7 +631,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           },
           {
             expectedGeneration: membershipGeneration,
-            clearPriorScope: true,
+            transition: "membership",
           }
         );
 

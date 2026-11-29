@@ -255,7 +255,9 @@ const browserSessionAuthTransport: AuthTransport = {
     } finally {
       try {
         const { logout: logoutBrowserSession } = await loadAuthApiModule();
-        await authLifecycle.changeBrowserSession(logoutBrowserSession);
+        await authLifecycle.changeBrowserSession(logoutBrowserSession, {
+          transition: "revocation",
+        });
       } finally {
         setBrowserPushLogoutInProgress(false);
       }
@@ -273,7 +275,9 @@ const browserSessionAuthTransport: AuthTransport = {
       try {
         const { logoutAll: logoutAllBrowserSessions } =
           await loadAuthApiModule();
-        await authLifecycle.changeBrowserSession(logoutAllBrowserSessions);
+        await authLifecycle.changeBrowserSession(logoutAllBrowserSessions, {
+          transition: "revocation",
+        });
       } finally {
         setBrowserPushLogoutInProgress(false);
       }

@@ -19,6 +19,7 @@ import {
 import { clearMembershipClientState } from "../lib/clientStateCleanup";
 import { AuthApiError } from "../services/AuthApiError";
 import * as api from "../services/authApi";
+import { getAuthTransport } from "../services/authTransport";
 import { authStorage } from "../services/storage";
 import { installSerializedWebLocks } from "../testUtils/serializedWebLocks";
 import { AuthProvider } from "./AuthContext";
@@ -27,6 +28,8 @@ vi.mock("../services/authApi", async (importOriginal) => ({
   ...(await importOriginal<typeof api>()),
   getCurrentUser: vi.fn(),
   getMembershipContext: vi.fn(),
+  logout: vi.fn().mockResolvedValue(undefined),
+  logoutAll: vi.fn().mockResolvedValue(undefined),
   selectBrowserMembership: vi.fn(),
 }));
 
@@ -106,6 +109,9 @@ describe("Browser membership ownership", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(clearMembershipClientState)
+      .mockReset()
+      .mockResolvedValue(undefined);
     localStorage.clear();
     online = true;
     window.history.replaceState({}, "", "/");
@@ -272,6 +278,78 @@ describe("Browser membership ownership", () => {
     });
     expect(await screen.findByText("Second")).toBeVisible();
     expect(api.getCurrentUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts settled without authority when already offline behind a shared transition", async () => {
+    const abandoned = "pending:offline-start";
+    localStorage.setItem("secpal_browser_session_generation", abandoned);
+    vi.spyOn(authStorage, "hasStoredUser").mockReturnValue(true);
+    online = false;
+
+    renderWorkAccess();
+    expect(screen.getByTestId("session-status")).toHaveTextContent("Settled");
+    expect(screen.getByTestId("work-context")).toHaveTextContent(
+      "No work context"
+    );
+    expect(authLifecycle.browserSessionGeneration()).toBe(abandoned);
+    expect(clearMembershipClientState).not.toHaveBeenCalled();
+    expect(api.getCurrentUser).not.toHaveBeenCalled();
+
+    act(() => {
+      online = true;
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(await screen.findByText("First")).toBeVisible();
+    expect(clearMembershipClientState).toHaveBeenCalledOnce();
+    expect(api.getCurrentUser).toHaveBeenCalledOnce();
+  });
+
+  it.each(["logout", "logoutAll"] as const)(
+    "allows browser %s to revoke the server credential during failed cleanup",
+    async (action) => {
+      const abandoned = "pending:blocked-logout";
+      localStorage.setItem("secpal_browser_session_generation", abandoned);
+      vi.mocked(clearMembershipClientState).mockRejectedValueOnce(
+        new Error("Unable to clear prior scope")
+      );
+
+      await expect(getAuthTransport()[action]()).resolves.toBeUndefined();
+      expect(api[action]).toHaveBeenCalledWith(expect.any(AbortSignal));
+      expect(clearMembershipClientState).not.toHaveBeenCalled();
+      expect(authLifecycle.browserSessionGeneration()).toBe(abandoned);
+
+      // Consume the deliberately failed cleanup on the next auth operation.
+      await expect(
+        authLifecycle.changeBrowserSession(async () => {})
+      ).rejects.toThrow("Unable to clear prior scope");
+      expect(authLifecycle.browserSessionGeneration()).toBe(abandoned);
+    }
+  );
+
+  it("keeps browser server revocation alive when local logout invalidates its owner", async () => {
+    let finishRevocation: () => void = () => {};
+    vi.mocked(api.logout).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRevocation = resolve;
+        })
+    );
+    const completed = getAuthTransport()
+      .logout()
+      .then(
+        () => true,
+        () => false
+      );
+    await waitFor(() => expect(api.logout).toHaveBeenCalledOnce());
+    const signal = vi.mocked(api.logout).mock.calls[0]?.[0];
+    expect(signal).toBeInstanceOf(AbortSignal);
+
+    authLifecycle.begin("invalidate");
+    const wasAbortedByLocalLogout = signal?.aborted;
+    finishRevocation();
+
+    expect(wasAbortedByLocalLogout).toBe(false);
+    expect(await completed).toBe(true);
   });
 
   it("rejects a concurrent switch started against a superseded browser generation", async () => {

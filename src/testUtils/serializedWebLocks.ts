@@ -6,7 +6,7 @@ export function installSerializedWebLocks(): () => void {
     navigator,
     "locks"
   );
-  let previousLock = Promise.resolve();
+  const tailsByName = new Map<string, Promise<void>>();
 
   Object.defineProperty(navigator, "locks", {
     configurable: true,
@@ -16,12 +16,16 @@ export function installSerializedWebLocks(): () => void {
         options: LockOptions,
         callback: (lock: Lock) => T | PromiseLike<T>
       ): Promise<T> => {
-        const result = previousLock.then(() =>
+        const previous = tailsByName.get(name) ?? Promise.resolve();
+        const result = previous.then(() =>
           callback({ name, mode: options.mode ?? "exclusive" } as Lock)
         );
-        previousLock = result.then(
-          () => undefined,
-          () => undefined
+        tailsByName.set(
+          name,
+          result.then(
+            () => undefined,
+            () => undefined
+          )
         );
 
         return result;

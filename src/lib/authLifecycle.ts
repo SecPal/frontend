@@ -50,7 +50,7 @@ export interface LogoutWork {
 
 interface BrowserSessionTransitionOptions {
   expectedGeneration?: string | null;
-  clearPriorScope?: boolean;
+  transition?: "authentication" | "membership" | "revocation";
 }
 
 interface ActiveLogout {
@@ -161,7 +161,7 @@ class AuthLifecycle {
     operation: (signal: AbortSignal) => Promise<T>,
     {
       expectedGeneration,
-      clearPriorScope = false,
+      transition = "authentication",
     }: BrowserSessionTransitionOptions = {}
   ): Promise<{ value: T; generation: string }> {
     return runWithAuthLifecycleLock(
@@ -191,11 +191,16 @@ class AuthLifecycle {
           this.publishBrowserSessionGeneration(pending);
         }
 
-        const needsCleanup = recoveryPending || clearPriorScope;
+        const revoking = transition === "revocation";
+        const needsCleanup = recoveryPending || transition === "membership";
         let cleanupComplete = !needsCleanup;
         try {
-          const signal = AbortSignal.any([owner.signal, lockSignal]);
-          if (needsCleanup) {
+          // Local logout can invalidate this tab before the server finishes
+          // revoking its credential. Only the shared lock bounds revocation.
+          const signal = revoking
+            ? lockSignal
+            : AbortSignal.any([owner.signal, lockSignal]);
+          if (needsCleanup && !revoking) {
             await awaitAbortable(
               clearMembershipClientState(
                 signal,
@@ -208,7 +213,7 @@ class AuthLifecycle {
             cleanupComplete = true;
           }
           const value = await awaitAbortable(operation(signal), signal);
-          if (!this.owns(owner)) {
+          if (!revoking && !this.owns(owner)) {
             throw new DOMException(
               "Browser session change superseded.",
               "AbortError"
