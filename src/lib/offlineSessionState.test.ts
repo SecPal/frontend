@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { installSerializedWebLocks } from "../testUtils/serializedWebLocks";
 import {
   isAuthSessionChangedMessage,
   OFFLINE_SESSION_CACHE_NAME,
@@ -103,7 +104,9 @@ describe("offlineSessionState", () => {
 
   describe("when Cache API is available", () => {
     const mockDelete = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-    const mockPut = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    const mockPut = vi
+      .fn<(url: string, response: Response) => Promise<void>>()
+      .mockResolvedValue(undefined);
     const mockMatch = vi.fn<() => Promise<Response | undefined>>();
     const mockCache = { match: mockMatch, put: mockPut, delete: mockDelete };
     const mockOpen = vi
@@ -164,6 +167,42 @@ describe("offlineSessionState", () => {
           expect.stringContaining(OFFLINE_SESSION_STATE_PATH)
         );
       });
+    });
+
+    it("completes a pending old cache write before invalidating the worker state", async () => {
+      const restoreWebLocks = installSerializedWebLocks();
+      let release: () => void = () => {};
+      let started: () => void = () => {};
+      const writeStarted = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      mockPut.mockClear();
+      mockPut.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            release = resolve;
+            started();
+          })
+      );
+
+      try {
+        const previous = writeOfflineSessionState(true);
+        await writeStarted;
+        const next = writeOfflineSessionState(false);
+        expect(mockPut).toHaveBeenCalledOnce();
+        release();
+        await Promise.all([previous, next]);
+
+        const [first, second] = mockPut.mock.calls;
+        await expect(first?.[1].json()).resolves.toEqual({
+          isAuthenticated: true,
+        });
+        await expect(second?.[1].json()).resolves.toEqual({
+          isAuthenticated: false,
+        });
+      } finally {
+        restoreWebLocks();
+      }
     });
 
     describe("writeOfflineSessionState", () => {

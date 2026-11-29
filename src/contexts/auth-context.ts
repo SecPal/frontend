@@ -6,6 +6,8 @@ import type {
   Employee,
   EmployeeOnboardingWorkflowStatus,
   EmployeeStatus,
+  MembershipContext,
+  MembershipPreference,
 } from "@/types/api";
 import type { SensitiveUiState } from "../lib/sensitiveUiState";
 
@@ -36,7 +38,16 @@ export interface AuthContextType {
   isPrivacyShielded?: boolean;
   sensitiveUiState?: SensitiveUiState;
   bootstrapRecoveryReason: AuthBootstrapRecoveryReason | null;
-  login: (user: User) => Promise<void>;
+  membershipContext?: MembershipContext | null;
+  membershipGeneration?: string | null;
+  isMembershipChanging?: boolean;
+  selectMembership?: (membershipId: string) => Promise<void>;
+  setMembershipPreference?: (preference: MembershipPreference) => Promise<void>;
+  login: (
+    user: User,
+    membershipContext?: MembershipContext,
+    sessionGeneration?: string
+  ) => Promise<void>;
   logout: () => Promise<void> | void;
   lock?: () => void;
   unlock?: () => Promise<boolean>;

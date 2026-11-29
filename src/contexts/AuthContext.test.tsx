@@ -7,6 +7,7 @@ import { render, screen, act, waitFor } from "@testing-library/react";
 import { AuthProvider, BOOTSTRAP_REVALIDATION_TIMEOUT_MS } from "./AuthContext";
 import { useAuth } from "../hooks/useAuth";
 import { getCurrentUser } from "../services/authApi";
+import * as transport from "../services/authTransport";
 import { sanitizePersistedAuthUser } from "../services/authState";
 import { isOnline } from "../services/sessionEvents";
 import {
@@ -25,8 +26,13 @@ import { syncOfflineSessionAccess } from "../lib/serviceWorkerSession";
 import { NATIVE_AUTH_LOGOUT_EVENT_NAME } from "../services/nativeAuthEvents";
 import { installSerializedWebLocks } from "../testUtils/serializedWebLocks";
 
-vi.mock("../services/authApi", () => ({
+vi.mock("../services/authApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../services/authApi")>()),
   getCurrentUser: vi.fn(),
+  getMembershipContext: vi.fn().mockResolvedValue({
+    preference: "ask",
+    memberships: [],
+  }),
 }));
 
 vi.mock("../hooks/usePrefetch", async () => {
@@ -103,6 +109,19 @@ async function seedStoredUser(user: Record<string, unknown>) {
   await authStorage.setUser(persistedUser);
 }
 
+function mockNativeSnapshotTransport() {
+  return vi.spyOn(transport, "getAuthTransport").mockReturnValue({
+    kind: "native-bridge",
+    login: vi.fn(),
+    supportsPasskeyLogin: () => false,
+    loginWithPasskey: vi.fn(),
+    logout: vi.fn(),
+    logoutAll: vi.fn(),
+    getCurrentUser: vi.fn().mockRejectedValue({ status: 401 }),
+    isNetworkAvailable: async () => false,
+  });
+}
+
 describe("AuthContext", () => {
   beforeEach(async () => {
     restoreSerializedWebLocks = installSerializedWebLocks();
@@ -131,6 +150,15 @@ describe("AuthContext", () => {
   });
 
   describe("hasPermission", () => {
+    beforeEach(() => {
+      mockNativeSnapshotTransport();
+    });
+    afterEach(() => {
+      if (vi.isMockFunction(transport.getAuthTransport)) {
+        vi.mocked(transport.getAuthTransport).mockRestore();
+      }
+    });
+
     it("returns true for direct permission match", async () => {
       await seedStoredUser({
         id: 1,
@@ -332,6 +360,15 @@ describe("AuthContext", () => {
   });
 
   describe("hasOrganizationalAccess", () => {
+    beforeEach(() => {
+      mockNativeSnapshotTransport();
+    });
+    afterEach(() => {
+      if (vi.isMockFunction(transport.getAuthTransport)) {
+        vi.mocked(transport.getAuthTransport).mockRestore();
+      }
+    });
+
     it("returns true when hasOrganizationalScopes is true", async () => {
       await seedStoredUser({
         id: 1,
@@ -402,6 +439,15 @@ describe("AuthContext", () => {
   });
 
   describe("login updates permission state", () => {
+    beforeEach(() => {
+      mockNativeSnapshotTransport();
+    });
+    afterEach(() => {
+      if (vi.isMockFunction(transport.getAuthTransport)) {
+        vi.mocked(transport.getAuthTransport).mockRestore();
+      }
+    });
+
     it("updates hasOrganizationalAccess after login", async () => {
       const LoginComponent = () => {
         const auth = useAuth();
@@ -445,6 +491,15 @@ describe("AuthContext", () => {
   });
 
   describe("login handoff after timed-out logout cleanup", () => {
+    beforeEach(() => {
+      mockNativeSnapshotTransport();
+    });
+    afterEach(() => {
+      if (vi.isMockFunction(transport.getAuthTransport)) {
+        vi.mocked(transport.getAuthTransport).mockRestore();
+      }
+    });
+
     function SessionSwitchComponent() {
       const auth = useAuth();
 
@@ -545,6 +600,15 @@ describe("AuthContext", () => {
   });
 
   describe("cross-tab storage event error path", () => {
+    beforeEach(() => {
+      mockNativeSnapshotTransport();
+    });
+    afterEach(() => {
+      if (vi.isMockFunction(transport.getAuthTransport)) {
+        vi.mocked(transport.getAuthTransport).mockRestore();
+      }
+    });
+
     it("adopts a committed vault without restarting auth on interim events", async () => {
       const user = {
         id: 1,
@@ -774,6 +838,15 @@ describe("AuthContext", () => {
   });
 
   describe("prefetch cache isolation across session teardown", () => {
+    beforeEach(() => {
+      mockNativeSnapshotTransport();
+    });
+    afterEach(() => {
+      if (vi.isMockFunction(transport.getAuthTransport)) {
+        vi.mocked(transport.getAuthTransport).mockRestore();
+      }
+    });
+
     function LogoutButton() {
       const { logout } = useAuth();
       return (
@@ -989,10 +1062,11 @@ describe("AuthContext", () => {
         expect(screen.getByTestId("hasPermission")).toHaveTextContent("false");
       });
 
-      expect(resetPrefetchCache).toHaveBeenCalled();
+      await waitFor(() => expect(resetPrefetchCache).toHaveBeenCalled());
     });
 
     it("does not clear the prefetch cache when browser-session bootstrap revalidation finds no session without a storage mismatch", async () => {
+      vi.mocked(transport.getAuthTransport).mockRestore();
       vi.mocked(isOnline).mockReturnValue(true);
       vi.mocked(getCurrentUser).mockRejectedValueOnce({ status: 401 });
 

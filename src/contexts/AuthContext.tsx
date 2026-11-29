@@ -3,6 +3,7 @@
 
 import React, {
   useState,
+  useSyncExternalStore,
   useEffect,
   useCallback,
   useMemo,
@@ -13,6 +14,7 @@ import {
   type AuthBootstrapRecoveryReason,
   type User,
 } from "./auth-context";
+import type { MembershipContext, MembershipPreference } from "@/types/api";
 import { getAuthTransport } from "../services/authTransport";
 import { sanitizeAuthUser } from "../services/authState";
 import { NATIVE_AUTH_LOGOUT_EVENT_NAME } from "../services/nativeAuthEvents";
@@ -25,7 +27,10 @@ import {
 } from "../services/storage";
 import { fetchCsrfToken, getCsrfTokenFromCookie } from "../services/csrf";
 import { sessionEvents, isOnline } from "../services/sessionEvents";
-import { clearTrailingSensitiveClientState } from "../lib/clientStateCleanup";
+import {
+  clearMembershipClientState,
+  clearTrailingSensitiveClientState,
+} from "../lib/clientStateCleanup";
 import { hasUserPermission } from "../lib/capabilities";
 import { isRecoverableLazyModuleError } from "../lib/lazyModuleErrors";
 import { clearActiveOfflineVaultSession } from "../lib/offlineVaultRuntime";
@@ -324,6 +329,17 @@ function isRetriableBootstrapError(error: unknown): boolean {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const authTransport = useMemo(() => getAuthTransport(), []);
   const [user, setUser] = useState<User | null>(null);
+  const [membershipContext, setMembershipContext] =
+    useState<MembershipContext | null>(null);
+  const [isMembershipChanging, setIsMembershipChanging] = useState(false);
+  const isBrowser = authTransport.kind === "browser-session";
+  const browserGeneration = useSyncExternalStore(
+    authLifecycle.subscribeBrowserSession,
+    authLifecycle.browserSessionGeneration
+  );
+  const [membershipGeneration, setMembershipGeneration] = useState<
+    string | null
+  >(null);
   const [isVaultLocked, setIsVaultLocked] = useState(
     () => authStorage.hasVaultLock?.() === true
   );
@@ -353,6 +369,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const invalidateBootstrapRevalidation = useCallback(() => {
     authLifecycle.begin("invalidate");
+    setMembershipContext(null);
+    setIsMembershipChanging(false);
   }, []);
 
   const syncOfflineAuthState = useCallback(
@@ -499,20 +517,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const login = useCallback(
-    async (newUser: User) => {
-      const sanitizedUser = sanitizeAuthUser(newUser);
+    async (
+      newUser: User,
+      signInContext?: MembershipContext,
+      sessionGeneration?: string
+    ) => {
+      const generation = isBrowser
+        ? authLifecycle.browserSessionGeneration()
+        : null;
+      if (
+        isBrowser &&
+        sessionGeneration !== undefined &&
+        generation !== sessionGeneration
+      ) {
+        return;
+      }
+      const owner = authLifecycle.begin("persist");
+      const isCurrentLogin = () =>
+        authLifecycle.owns(owner) &&
+        (!isBrowser || authLifecycle.browserSessionGeneration() === generation);
+
+      const browserApi = isBrowser ? await import("../services/authApi") : null;
+      if (!isCurrentLogin()) {
+        return;
+      }
+      const sanitizedUser = browserApi
+        ? browserApi.readBrowserIdentity(newUser)
+        : sanitizeAuthUser(newUser);
 
       if (!sanitizedUser) {
         clearAuthenticatedState(true);
         return;
       }
 
-      const owner = authLifecycle.begin("persist");
-      const isCurrentLogin = () => authLifecycle.owns(owner);
-
       let persistenceResult: AuthUserPersistenceResult;
+      let context: MembershipContext | null = null;
 
       try {
+        if (browserApi) {
+          context =
+            signInContext ??
+            (await browserApi.getMembershipContext(owner.signal));
+        }
         persistenceResult = await persistAuthenticatedUser(sanitizedUser, {
           owner,
           shouldCommit: isCurrentLogin,
@@ -543,12 +589,86 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       hasLogoutBarrierRef.current = false;
       setBootstrapRecoveryReason(null);
       setUser(sanitizedUser);
+      setMembershipContext(context);
+      setMembershipGeneration(generation);
       setIsVaultLocked(false);
       setIsPrivacyShielded(false);
       setIsLoading(false);
       syncOfflineAuthState(true);
     },
-    [clearAuthenticatedState, persistAuthenticatedUser, syncOfflineAuthState]
+    [
+      clearAuthenticatedState,
+      isBrowser,
+      persistAuthenticatedUser,
+      syncOfflineAuthState,
+    ]
+  );
+
+  const selectMembership = useCallback(
+    async (membershipId: string) => {
+      if (!isBrowser || !user || !isOnline() || hasLogoutBarrierRef.current) {
+        throw new Error("An online browser session is required.");
+      }
+
+      setIsMembershipChanging(true);
+      setMembershipContext(null);
+      resetPrefetchCache();
+
+      try {
+        const { value, generation } = await authLifecycle.changeBrowserSession(
+          async (signal) => {
+            const current = () =>
+              !signal.aborted && !hasLogoutBarrierRef.current;
+            if (!current()) {
+              throw new DOMException("The session has ended.", "AbortError");
+            }
+            await clearMembershipClientState(signal, current);
+            const api = await import("../services/authApi");
+            try {
+              await api.selectBrowserMembership(membershipId, signal);
+            } catch (error) {
+              // Resolve current server state even when the selection cannot be
+              // made. The previous context must never be restored from memory.
+              return { context: await api.getMembershipContext(signal), error };
+            }
+            return { context: await api.getMembershipContext(signal) };
+          },
+          membershipGeneration
+        );
+
+        if (
+          !hasLogoutBarrierRef.current &&
+          authLifecycle.browserSessionGeneration() === generation
+        ) {
+          setMembershipGeneration(generation);
+          setMembershipContext(value.context);
+          syncOfflineAuthState(true);
+        }
+        if ("error" in value) {
+          throw value.error;
+        }
+      } finally {
+        setIsMembershipChanging(false);
+      }
+    },
+    [isBrowser, membershipGeneration, syncOfflineAuthState, user]
+  );
+
+  const setMembershipPreference = useCallback(
+    async (preference: MembershipPreference) => {
+      if (!isBrowser || !user || !isOnline() || hasLogoutBarrierRef.current) {
+        throw new Error("An online browser session is required.");
+      }
+
+      const isCurrent = authLifecycle.observeAuthenticatedGeneration();
+      const api = await import("../services/authApi");
+      await api.updateMembershipPreference(preference);
+      const context = await api.getMembershipContext();
+      if (isCurrent()) {
+        setMembershipContext(context);
+      }
+    },
+    [isBrowser, user]
   );
 
   const logout = useCallback(
@@ -639,16 +759,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       hasLogoutBarrierRef.current = false;
       setBootstrapRecoveryReason(null);
       invalidateBootstrapRevalidation();
-      setUser(result.user);
+      setUser(isBrowser ? null : result.user);
       setIsVaultLocked(false);
       setIsPrivacyShielded(false);
-      setIsLoading(false);
-      syncOfflineAuthState(true);
+      setIsLoading(isBrowser);
+      if (isBrowser) {
+        setBootstrapRetryKey((currentValue) => currentValue + 1);
+      } else {
+        syncOfflineAuthState(true);
+      }
       return true;
     },
     [
       clearAuthenticatedState,
       invalidateBootstrapRevalidation,
+      isBrowser,
       preserveLockedVault,
       reconcileVaultUnlockLogoutBarrier,
       syncOfflineAuthState,
@@ -692,6 +817,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const retryBootstrap = useCallback(() => {
     if (authTransport.kind === "browser-session") {
+      invalidateBootstrapRevalidation();
+      setUser(null);
       if (!isOnline()) {
         setBootstrapRecoveryReason(null);
         setIsLoading(false);
@@ -715,7 +842,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setBootstrapRecoveryReason(null);
     setIsLoading(true);
     setBootstrapRetryKey((currentValue) => currentValue + 1);
-  }, [authTransport.kind]);
+  }, [authTransport.kind, invalidateBootstrapRevalidation]);
 
   const revalidateSessionAfterStorageMismatch = useCallback(() => {
     const hasLogoutBarrier =
@@ -761,6 +888,71 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     syncBarrierStateFromStorage,
     syncOfflineAuthState,
   ]);
+
+  useEffect(() => {
+    if (!isBrowser) {
+      return;
+    }
+
+    const hideWorkContext = () => {
+      invalidateBootstrapRevalidation();
+      resetPrefetchCache();
+      clearActiveOfflineVaultSession();
+    };
+
+    const handleGenerationChange = (event: StorageEvent) => {
+      if (!authLifecycle.isBrowserSessionTransition(event)) {
+        return;
+      }
+      hideWorkContext();
+      if (event.newValue?.startsWith("pending:")) {
+        setIsMembershipChanging(true);
+      } else if (!authStorage.hasLogoutBarrier() && isOnline()) {
+        retryBootstrap();
+      }
+    };
+
+    const handleReconnect = () => {
+      hideWorkContext();
+      if (!authStorage.hasLogoutBarrier()) {
+        retryBootstrap();
+      }
+    };
+
+    window.addEventListener("storage", handleGenerationChange);
+    window.addEventListener("offline", hideWorkContext);
+    window.addEventListener("online", handleReconnect);
+    return () => {
+      window.removeEventListener("storage", handleGenerationChange);
+      window.removeEventListener("offline", hideWorkContext);
+      window.removeEventListener("online", handleReconnect);
+    };
+  }, [invalidateBootstrapRevalidation, isBrowser, retryBootstrap]);
+
+  useEffect(() => {
+    if (
+      !isBrowser ||
+      !isOnline() ||
+      !browserGeneration?.startsWith("pending:")
+    ) {
+      return;
+    }
+
+    // The lock lets a newly opened tab distinguish an active transition from
+    // a marker that survived a closed tab.
+    void authLifecycle
+      .changeBrowserSession(
+        (signal) => clearMembershipClientState(signal, () => !signal.aborted),
+        browserGeneration
+      )
+      .then(() => retryBootstrap())
+      .catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          setBootstrapRecoveryReason("network");
+          setIsMembershipChanging(false);
+        }
+      });
+  }, [browserGeneration, isBrowser, retryBootstrap]);
 
   /**
    * Check if user has a specific permission.
@@ -808,6 +1000,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let didTimeout = false;
     let timeoutId: ReturnType<typeof globalThis.setTimeout> | null = null;
     const bootstrapOwner = authLifecycle.begin("restore");
+    const generation = isBrowser
+      ? authLifecycle.browserSessionGeneration()
+      : null;
+    const ownsBootstrap = () =>
+      authLifecycle.owns(bootstrapOwner) &&
+      (!isBrowser ||
+        (!generation?.startsWith("pending:") &&
+          authLifecycle.browserSessionGeneration() === generation));
 
     const startBootstrapRevalidation = (
       clearSensitiveStateOnInvalidSession: boolean,
@@ -835,11 +1035,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
 
       timeoutId = globalThis.setTimeout(() => {
-        if (
-          !isActive ||
-          !authLifecycle.owns(bootstrapOwner) ||
-          hasLogoutBarrierRef.current
-        ) {
+        if (!isActive || !ownsBootstrap() || hasLogoutBarrierRef.current) {
           return;
         }
 
@@ -871,11 +1067,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       void authTransport
         .getCurrentUser()
         .then(async (currentUser) => {
-          if (
-            !isActive ||
-            !authLifecycle.owns(bootstrapOwner) ||
-            hasLogoutBarrierRef.current
-          ) {
+          if (!isActive || !ownsBootstrap() || hasLogoutBarrierRef.current) {
             return;
           }
 
@@ -890,15 +1082,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             syncOfflineAuthState(false);
           }
 
+          const context = isBrowser
+            ? await (
+                await import("../services/authApi")
+              ).getMembershipContext(bootstrapOwner.signal)
+            : null;
           let persistenceResult: AuthUserPersistenceResult;
 
           try {
             persistenceResult = await persistAuthenticatedUser(currentUser, {
               owner: bootstrapOwner,
               shouldCommit: () =>
-                isActive &&
-                authLifecycle.owns(bootstrapOwner) &&
-                !hasLogoutBarrierRef.current,
+                isActive && ownsBootstrap() && !hasLogoutBarrierRef.current,
             });
           } catch (error: unknown) {
             throw createConfirmedBootstrapSessionError(error);
@@ -917,11 +1112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             return;
           }
 
-          if (
-            !isActive ||
-            !authLifecycle.owns(bootstrapOwner) ||
-            hasLogoutBarrierRef.current
-          ) {
+          if (!isActive || !ownsBootstrap() || hasLogoutBarrierRef.current) {
             return;
           }
 
@@ -929,6 +1120,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           shouldResetPrefetchCacheAfterStorageMismatchRef.current = false;
           setBootstrapRecoveryReason(null);
           setUser(currentUser);
+          setMembershipContext(context);
+          setMembershipGeneration(generation);
           setIsLoading(false);
           syncOfflineAuthState(true);
         })
@@ -937,7 +1130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             globalThis.clearTimeout(timeoutId);
           }
 
-          if (!isActive || !authLifecycle.owns(bootstrapOwner)) {
+          if (!isActive || !ownsBootstrap()) {
             return;
           }
 
@@ -1018,7 +1211,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               user: await authStorage.getUser({ owner: bootstrapOwner }),
             };
 
-      if (!isActive || !authLifecycle.owns(bootstrapOwner)) {
+      if (!isActive || !ownsBootstrap()) {
         return;
       }
 
@@ -1072,13 +1265,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       hasLogoutBarrierRef.current = false;
       setBootstrapRecoveryReason(null);
-      setUser(storedUser);
+      setUser(isBrowser ? null : storedUser);
       setIsVaultLocked(false);
-      syncOfflineAuthState(true);
 
       if (authTransport.kind === "browser-session") {
         if (!isOnline()) {
           setIsLoading(false);
+          syncOfflineAuthState(false);
           return;
         }
 
@@ -1086,15 +1279,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      syncOfflineAuthState(true);
+
       const networkAvailable = await isNetworkAvailableWithinBootstrapTimeout(
         () => authTransport.isNetworkAvailable()
       );
 
-      if (
-        !isActive ||
-        !authLifecycle.owns(bootstrapOwner) ||
-        hasLogoutBarrierRef.current
-      ) {
+      if (!isActive || !ownsBootstrap() || hasLogoutBarrierRef.current) {
         return;
       }
 
@@ -1107,7 +1298,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     void restoreAndRevalidate().catch((error: unknown) => {
-      if (!isActive || !authLifecycle.owns(bootstrapOwner)) {
+      if (!isActive || !ownsBootstrap()) {
         return;
       }
 
@@ -1137,6 +1328,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [
     authTransport,
     bootstrapRetryKey,
+    isBrowser,
     clearAuthenticatedState,
     enterLockedVaultState,
     invalidateBootstrapRevalidation,
@@ -1148,6 +1340,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const restoreCrossTabAuthState = () => {
+      if (isBrowser) {
+        if (isOnline()) {
+          retryBootstrap();
+        }
+        return;
+      }
       // Stop any startup restore/revalidation that may have observed this
       // storage write before the cross-tab storage handler adopts it.
       const restoreOwner = authLifecycle.begin("restore");
@@ -1346,6 +1544,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     applyVaultUnlockResult,
     enterLockedVaultState,
     invalidateBootstrapRevalidation,
+    isBrowser,
+    retryBootstrap,
     preserveLockedVault,
     revalidateSessionAfterStorageMismatch,
     reconcileActiveBarrierState,
@@ -1356,6 +1556,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const reconcileRestoredPageState = (event: PageTransitionEvent) => {
       if (!event.persisted) {
+        return;
+      }
+
+      if (isBrowser) {
+        retryBootstrap();
         return;
       }
 
@@ -1420,6 +1625,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [
     authTransport.kind,
+    isBrowser,
+    retryBootstrap,
     clearAuthenticatedState,
     enterLockedVaultState,
     invalidateBootstrapRevalidation,
@@ -1453,6 +1660,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isVaultLocked,
       }),
       bootstrapRecoveryReason,
+      membershipContext: isBrowser
+        ? membershipGeneration === browserGeneration && isOnline()
+          ? membershipContext
+          : null
+        : undefined,
+      membershipGeneration: isBrowser ? membershipGeneration : undefined,
+      isMembershipChanging,
+      selectMembership: isBrowser ? selectMembership : undefined,
+      setMembershipPreference: isBrowser ? setMembershipPreference : undefined,
       login,
       logout,
       lock,
@@ -1469,6 +1685,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       isPrivacyShielded,
       bootstrapRecoveryReason,
+      isBrowser,
+      membershipContext,
+      membershipGeneration,
+      browserGeneration,
+      isMembershipChanging,
+      selectMembership,
+      setMembershipPreference,
       login,
       logout,
       lock,

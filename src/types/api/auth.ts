@@ -12,6 +12,16 @@ import type { components } from "./openapi.generated";
 
 type Schemas = components["schemas"];
 
+export type GlobalIdentity = Schemas["GlobalIdentity"];
+export type SessionLoginResponse = Schemas["SessionLoginResponse"];
+export type MembershipContext = Schemas["MembershipContext"];
+export type MembershipSummary = Schemas["MembershipSummary"];
+export type MembershipPreference = Schemas["MembershipPreference"];
+export type SelectMembershipRequest = Schemas["SelectMembershipRequest"];
+export type UpdateMembershipPreferenceRequest =
+  Schemas["UpdateMembershipPreferenceRequest"];
+export type MembershipUnavailable = Schemas["MembershipUnavailable"];
+
 export type AuthenticatedUserId = number | string;
 
 export interface AuthenticatedUserEmployee {
@@ -30,10 +40,6 @@ export interface AuthenticatedUser {
   hasCustomerAccess: boolean;
   hasSiteAccess: boolean;
   employee?: AuthenticatedUserEmployee | null;
-}
-
-export interface SessionLoginResponse {
-  user: AuthenticatedUser;
 }
 
 export interface TokenLoginResponse {
@@ -63,28 +69,9 @@ export interface LoginMfaChallengeResponse {
   challenge: MfaChallenge;
 }
 
-export interface SessionAuthenticationResult {
-  mode: "session";
-  method?: "passkey";
-  mfa_completed: true;
-}
-
-export interface TokenAuthenticationResult {
-  mode: "token";
-  method?: "passkey";
-  mfa_completed: true;
-}
-
-export type CompletedLoginResponse =
-  | {
-      user: AuthenticatedUser;
-      authentication: SessionAuthenticationResult;
-    }
-  | {
-      token: string;
-      user: AuthenticatedUser;
-      authentication: TokenAuthenticationResult;
-    };
+export type CompletedLoginResponse = Schemas["CompletedLoginResponse"];
+export type PasskeyLoginResponse =
+  Schemas["PasskeySessionLoginResponse"] | Schemas["PasskeyTokenLoginResponse"];
 
 export interface MfaStatus {
   enabled: boolean;

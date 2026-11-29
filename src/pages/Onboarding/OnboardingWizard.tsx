@@ -1991,7 +1991,7 @@ export function OnboardingWizard() {
     !isSubmittedOnboardingWorkflowStatus(currentOnboardingWorkflowStatus);
 
   const syncAuthenticatedUser = useCallback(async () => {
-    if (!authContext) {
+    if (!authContext || authTransport.kind !== "native-bridge") {
       return null;
     }
 

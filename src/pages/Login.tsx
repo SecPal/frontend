@@ -18,11 +18,11 @@ import { useRecoverableLazyComponent } from "../hooks/useRecoverableLazyComponen
 import { useLoginRateLimiter } from "../hooks/useLoginRateLimiter";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { getAuthTransport, AuthApiError } from "../services/authTransport";
+import { authLifecycle } from "../lib/authLifecycle";
 import {
   getNativePasskeyCapabilities,
   type NativePasskeyCapabilities,
 } from "../services/nativePasskeyCapabilities";
-import { sanitizeAuthUser } from "../services/authState";
 import { Logo } from "../components/Logo";
 import { loadLoginMfaDialogModule } from "../lib/lazyAppModules";
 import {
@@ -552,7 +552,11 @@ export function Login({
         return;
       }
 
-      await login(response.user);
+      await login(
+        response.user,
+        response.membershipContext,
+        response.sessionGeneration
+      );
       navigate("/");
     } catch (err) {
       console.error("Login error:", err);
@@ -682,6 +686,8 @@ export function Login({
       const {
         startPasskeyAuthenticationChallenge,
         verifyPasskeyAuthenticationChallenge,
+        readBrowserIdentity,
+        readSignInMembershipContext,
       } = await loadAuthApiModule();
       const { getPasskeyAssertion } = await loadPasskeyBrowserModule();
       const challengeResponse = await startPasskeyAuthenticationChallenge();
@@ -702,12 +708,14 @@ export function Login({
       console.info("[SecPal] Passkey login: browser assertion complete");
 
       setPasskeyStep("verifying");
-      const response = await verifyPasskeyAuthenticationChallenge(
-        challengeResponse.data.challenge_id,
-        {
-          credential,
-        }
-      );
+      const { value: response, generation } =
+        await authLifecycle.changeBrowserSession((signal) =>
+          verifyPasskeyAuthenticationChallenge(
+            challengeResponse.data.challenge_id,
+            { credential },
+            signal
+          )
+        );
 
       console.info(
         "[SecPal] Passkey login: verify succeeded mode=%s",
@@ -720,16 +728,13 @@ export function Login({
         );
       }
 
-      const sanitizedUser = sanitizeAuthUser(response.user);
-
-      if (!sanitizedUser) {
-        throw new Error(
-          _(msg`The passkey sign-in completed with an invalid user payload.`)
-        );
-      }
+      const user = readBrowserIdentity(response.user);
+      const membershipContext = readSignInMembershipContext(
+        response.membership_context
+      );
 
       resetAttempts();
-      await login(sanitizedUser);
+      await login(user, membershipContext, generation);
       console.info("[SecPal] Passkey login: complete, navigating to /");
       navigate("/");
     } catch (err) {
@@ -753,11 +758,22 @@ export function Login({
     let shouldSurfaceLoginError = false;
 
     try {
-      const { verifyMfaChallenge } = await loadAuthApiModule();
-      const response = await verifyMfaChallenge(pendingMfaChallenge.id, {
-        method: mfaMethod,
-        code: normalizedMfaCode,
-      });
+      const {
+        verifyMfaChallenge,
+        readBrowserIdentity,
+        readSignInMembershipContext,
+      } = await loadAuthApiModule();
+      const { value: response, generation } =
+        await authLifecycle.changeBrowserSession((signal) =>
+          verifyMfaChallenge(
+            pendingMfaChallenge.id,
+            {
+              method: mfaMethod,
+              code: normalizedMfaCode,
+            },
+            signal
+          )
+        );
 
       if (response.authentication.mode !== "session") {
         throw new Error(
@@ -765,19 +781,16 @@ export function Login({
         );
       }
 
-      const sanitizedUser = sanitizeAuthUser(response.user);
-
-      if (!sanitizedUser) {
-        throw new Error(
-          _(msg`The MFA challenge completed with an invalid user payload.`)
-        );
-      }
+      const user = readBrowserIdentity(response.user);
+      const membershipContext = readSignInMembershipContext(
+        response.membership_context
+      );
 
       setIsCompletingLogin(true);
       setPendingMfaChallenge(null);
       setMfaCode("");
       shouldSurfaceLoginError = true;
-      await login(sanitizedUser);
+      await login(user, membershipContext, generation);
       navigate("/");
     } catch (err) {
       console.error("MFA verification error:", err);

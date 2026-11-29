@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { authLifecycle } from "../lib/authLifecycle";
+import { installSerializedWebLocks } from "../testUtils/serializedWebLocks";
+import { sessionEvents } from "./sessionEvents";
 import {
   fetchCsrfToken,
   getCsrfTokenFromCookie,
@@ -354,6 +357,40 @@ describe("csrf", () => {
           credentials: "include",
         })
       );
+    });
+
+    it("rejects late responses from the previous browser session before emitting expiry", async () => {
+      const restoreWebLocks = installSerializedWebLocks();
+      const emit = vi.spyOn(sessionEvents, "emit");
+      try {
+        let respond: (response: Response) => void = () => {};
+        mockFetch.mockImplementationOnce(
+          () =>
+            new Promise<Response>((resolve) => {
+              respond = resolve;
+            })
+        );
+        const pending = fetchWithCsrf("/v1/customers");
+        const rejected = expect(pending).rejects.toMatchObject({
+          name: "AbortError",
+        });
+        await authLifecycle.changeBrowserSession(async () => {
+          await expect(fetchWithCsrf("/v1/customers")).rejects.toMatchObject({
+            name: "AbortError",
+          });
+        });
+        respond(new Response(null, { status: 401 }));
+        await rejected;
+        expect(mockFetch).toHaveBeenCalledExactlyOnceWith(
+          "/v1/customers",
+          expect.objectContaining({ cache: "no-store" })
+        );
+        expect(emit).not.toHaveBeenCalled();
+      } finally {
+        localStorage.clear();
+        emit.mockRestore();
+        restoreWebLocks();
+      }
     });
 
     it("emits session:expired event on 401 when online", async () => {

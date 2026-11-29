@@ -10,6 +10,8 @@ import {
 } from "./authTransport";
 import { NATIVE_AUTH_LOGOUT_EVENT_NAME } from "./nativeAuthEvents";
 
+import { installSerializedWebLocks } from "../testUtils/serializedWebLocks";
+
 const {
   mockBrowserLogin,
   mockBrowserLogout,
@@ -63,12 +65,17 @@ describe("authTransport", () => {
   const hadNativeBridge = "SecPalNativeAuthBridge" in authTransportGlobal;
   const originalNativeBridge = authTransportGlobal.SecPalNativeAuthBridge;
 
+  let restoreWebLocks: () => void;
+
   beforeEach(() => {
-    vi.clearAllMocks();
+    restoreWebLocks = installSerializedWebLocks();
+    localStorage.clear();
+    vi.resetAllMocks();
     delete authTransportGlobal.SecPalNativeAuthBridge;
   });
 
   afterEach(() => {
+    restoreWebLocks();
     if (hadNativeBridge) {
       authTransportGlobal.SecPalNativeAuthBridge = originalNativeBridge;
     } else {
@@ -76,119 +83,85 @@ describe("authTransport", () => {
     }
   });
 
-  it("defaults to the browser-session transport when no native bridge is present", async () => {
+  const browserIdentity = {
+    id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+    name: "Browser User",
+    email: "browser@secpal.dev",
+    emailVerified: true,
+  };
+
+  it("keeps a browser sign-in with no active membership global-only", async () => {
+    const context = { preference: "ask", memberships: [] };
     mockBrowserLogin.mockResolvedValueOnce({
       user: {
-        id: 1,
-        name: "Browser User",
-        email: "browser@secpal.dev",
-        emailVerified: true,
+        ...browserIdentity,
         token: "should-not-leak",
+        permissions: ["employees.read"],
       },
+      membership_context: context,
     });
 
     const transport = getAuthTransport();
     const result = await transport.login({
-      email: "browser@secpal.dev",
+      email: browserIdentity.email,
       password: "password123",
     });
 
     expect(transport.kind).toBe("browser-session");
-    expect(mockBrowserLogin).toHaveBeenCalledWith({
-      email: "browser@secpal.dev",
-      password: "password123",
-    });
+    expect(mockBrowserGetCurrentUser).not.toHaveBeenCalled();
     expect(result).toEqual({
       status: "authenticated",
-      user: {
-        id: "1",
-        name: "Browser User",
-        email: "browser@secpal.dev",
-        emailVerified: true,
-      },
+      user: browserIdentity,
+      membershipContext: context,
+      sessionGeneration: expect.any(String),
     });
-    expect(result.status).toBe("authenticated");
-    if (result.status === "authenticated") {
-      expect(result.user).not.toHaveProperty("token");
-    }
   });
 
-  it("prefers the canonical current-user payload after a browser-session login", async () => {
+  it("uses the sign-in receipt without mixing identity from an independent current-user response", async () => {
+    const context = {
+      preference: "resume_last",
+      memberships: [
+        {
+          membership_id: "0193c0c4-9c00-7000-8000-000000000001",
+          tenant_name: "Synthetic Tenant",
+          status: "active",
+          selected: true,
+        },
+      ],
+    };
     mockBrowserLogin.mockResolvedValueOnce({
-      user: {
-        id: 1,
-        name: "Customer User",
-        email: "customer@secpal.dev",
-        emailVerified: true,
-        hasCustomerAccess: true,
-      },
+      user: browserIdentity,
+      membership_context: context,
     });
     mockBrowserGetCurrentUser.mockResolvedValueOnce({
-      id: 1,
-      name: "Manager User",
-      email: "manager@secpal.dev",
-      emailVerified: true,
-      permissions: ["employees.read", "activity_log.read"],
-      hasOrganizationalScopes: true,
-      hasCustomerAccess: true,
-      hasSiteAccess: true,
+      ...browserIdentity,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb62",
     });
 
-    const transport = getAuthTransport();
-    const result = await transport.login({
-      email: "customer@secpal.dev",
-      password: "password123",
-    });
-
-    expect(mockBrowserLogin).toHaveBeenCalledWith({
-      email: "customer@secpal.dev",
-      password: "password123",
-    });
-    expect(mockBrowserGetCurrentUser).toHaveBeenCalledOnce();
-    expect(result).toEqual({
+    await expect(
+      getAuthTransport().login({
+        email: browserIdentity.email,
+        password: "password123",
+      })
+    ).resolves.toEqual({
       status: "authenticated",
-      user: {
-        id: "1",
-        name: "Manager User",
-        email: "manager@secpal.dev",
-        emailVerified: true,
-        permissions: ["employees.read", "activity_log.read"],
-        hasOrganizationalScopes: true,
-        hasCustomerAccess: true,
-        hasSiteAccess: true,
-      },
+      user: browserIdentity,
+      membershipContext: context,
+      sessionGeneration: expect.any(String),
     });
+    expect(mockBrowserGetCurrentUser).not.toHaveBeenCalled();
   });
 
-  it("falls back to the login payload when the current-user fetch fails", async () => {
-    mockBrowserLogin.mockResolvedValueOnce({
-      user: {
-        id: 1,
-        name: "Login User",
-        email: "user@secpal.dev",
-        emailVerified: true,
-      },
-    });
-    mockBrowserGetCurrentUser.mockRejectedValueOnce(
-      new AuthApiError("Unauthorized")
-    );
+  it("rejects browser sign-in without an authoritative membership context", async () => {
+    mockBrowserLogin.mockResolvedValueOnce({ user: browserIdentity });
 
-    const transport = getAuthTransport();
-    const result = await transport.login({
-      email: "user@secpal.dev",
-      password: "password123",
-    });
-
-    expect(mockBrowserGetCurrentUser).toHaveBeenCalledOnce();
-    expect(result).toEqual({
-      status: "authenticated",
-      user: {
-        id: "1",
-        name: "Login User",
-        email: "user@secpal.dev",
-        emailVerified: true,
-      },
-    });
+    await expect(
+      getAuthTransport().login({
+        email: browserIdentity.email,
+        password: "password123",
+      })
+    ).rejects.toMatchObject({ code: "INVALID_MEMBERSHIP_CONTEXT" });
+    expect(mockBrowserGetCurrentUser).not.toHaveBeenCalled();
   });
 
   it("reports browser network availability from navigator.onLine", async () => {
@@ -235,38 +208,39 @@ describe("authTransport", () => {
     expect(result).toEqual({ status: "mfa_required", challenge: mfaChallenge });
   });
 
-  it("accepts a browser-session login payload with a UUID string id", async () => {
+  it("keeps an explicit choice after browser sign-in in ask mode", async () => {
+    const context = {
+      preference: "ask",
+      memberships: [
+        {
+          membership_id: "0193c0c4-9c00-7000-8000-000000000001",
+          tenant_name: "First Tenant",
+          status: "active",
+          selected: false,
+        },
+        {
+          membership_id: "0193c0c4-9c00-7000-8000-000000000002",
+          tenant_name: "Second Tenant",
+          status: "active",
+          selected: false,
+        },
+      ],
+    };
     mockBrowserLogin.mockResolvedValueOnce({
-      user: {
-        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
-        name: "Browser User",
-        email: "uuid.browser@secpal.dev",
-        emailVerified: false,
-        roles: [],
-        permissions: [],
-        hasOrganizationalScopes: false,
-        hasCustomerAccess: false,
-        hasSiteAccess: false,
-      },
+      user: browserIdentity,
+      membership_context: context,
     });
 
-    const transport = getAuthTransport();
-    const result = await transport.login({
-      email: "uuid.browser@secpal.dev",
-      password: "password123",
-    });
-
-    expect(result).toEqual({
+    await expect(
+      getAuthTransport().login({
+        email: browserIdentity.email,
+        password: "password123",
+      })
+    ).resolves.toEqual({
       status: "authenticated",
-      user: {
-        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
-        name: "Browser User",
-        email: "uuid.browser@secpal.dev",
-        emailVerified: false,
-        hasOrganizationalScopes: false,
-        hasCustomerAccess: false,
-        hasSiteAccess: false,
-      },
+      user: browserIdentity,
+      membershipContext: context,
+      sessionGeneration: expect.any(String),
     });
   });
 
@@ -672,55 +646,27 @@ describe("authTransport", () => {
     expect(mockBrowserLogoutAll).toHaveBeenCalledOnce();
   });
 
-  it("delegates browser-session getCurrentUser to the authApi and sanitizes the payload", async () => {
+  it("reads the current browser identity without granting legacy authority", async () => {
     mockBrowserGetCurrentUser.mockResolvedValueOnce({
-      id: 2,
-      name: "Session User",
-      email: "session@secpal.dev",
-      emailVerified: true,
+      ...browserIdentity,
       roles: ["Viewer"],
       token: "should-not-leak",
     });
 
-    const transport = getAuthTransport();
-    const user = await transport.getCurrentUser();
-
+    await expect(getAuthTransport().getCurrentUser()).resolves.toEqual(
+      browserIdentity
+    );
     expect(mockBrowserGetCurrentUser).toHaveBeenCalledOnce();
-    expect(user).toEqual({
-      id: "2",
-      name: "Session User",
-      email: "session@secpal.dev",
-      emailVerified: true,
-      roles: ["Viewer"],
-    });
-    expect(user).not.toHaveProperty("token");
   });
 
-  it("accepts a browser-session current-user payload with a UUID string id", async () => {
+  it("rejects a numeric browser identity", async () => {
     mockBrowserGetCurrentUser.mockResolvedValueOnce({
-      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
-      name: "Session User",
-      email: "uuid.session@secpal.dev",
-      emailVerified: false,
-      roles: [],
-      permissions: [],
-      hasOrganizationalScopes: false,
-      hasCustomerAccess: false,
-      hasSiteAccess: false,
+      ...browserIdentity,
+      id: 2,
     });
-
-    const transport = getAuthTransport();
-    const user = await transport.getCurrentUser();
-
-    expect(user).toEqual({
-      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
-      name: "Session User",
-      email: "uuid.session@secpal.dev",
-      emailVerified: false,
-      hasOrganizationalScopes: false,
-      hasCustomerAccess: false,
-      hasSiteAccess: false,
-    });
+    await expect(getAuthTransport().getCurrentUser()).rejects.toThrow(
+      "Invalid browser identity"
+    );
   });
 
   it("delegates native bridge logout to the bridge", async () => {

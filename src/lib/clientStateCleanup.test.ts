@@ -11,6 +11,7 @@ import {
 import {
   clearBrowserPushClientState,
   clearDestructiveSensitiveClientState,
+  clearMembershipClientState,
   clearTrailingSensitiveClientState,
   SENSITIVE_CACHE_NAMES,
 } from "./clientStateCleanup";
@@ -23,7 +24,9 @@ import {
   AUTH_VAULT_STORAGE_KEY,
 } from "./offlineVault";
 
+const mockAuthStatePut = vi.fn().mockResolvedValue(undefined);
 const mockCaches = {
+  open: vi.fn().mockResolvedValue({ put: mockAuthStatePut }),
   keys: vi.fn(),
   delete: vi.fn(),
 };
@@ -148,6 +151,53 @@ describe("sensitive client state cleanup", () => {
     expect(mockCaches.delete).toHaveBeenCalledWith(SENSITIVE_CACHE_NAMES[0]);
     expect(mockCaches.delete).toHaveBeenCalledWith(SENSITIVE_CACHE_NAMES[2]);
     expect(mockCaches.delete).not.toHaveBeenCalledWith("static-assets");
+  });
+
+  it("invalidates scoped storage and push while retaining encrypted pending records", async () => {
+    const record = {
+      recordId: "encrypted-record",
+      version: 1,
+      ciphertext: "opaque",
+      iv: "iv",
+      authTag: "tag",
+    };
+    const pendingId = await db.vaultAnalytics.add({
+      ...record,
+      timestamp: 1,
+      synced: false,
+    });
+    const now = new Date();
+    await db.vaultOrganizationalUnitCache.add({
+      ...record,
+      id: "cached-unit",
+      cachedAt: now,
+      lastSynced: now,
+    });
+    mockCaches.keys.mockResolvedValue(["api-users", "html-shell"]);
+    mockPushManager.getSubscription.mockResolvedValueOnce(mockPushSubscription);
+    const close = vi.fn();
+    vi.mocked(navigator.serviceWorker.getRegistration)
+      .mockResolvedValueOnce({
+        pushManager: mockPushManager,
+      } as unknown as ServiceWorkerRegistration)
+      .mockResolvedValueOnce({
+        getNotifications: async () => [{ close }],
+      } as unknown as ServiceWorkerRegistration);
+    getOrCreateBrowserPushInstallationId();
+
+    const controller = new AbortController();
+    await clearMembershipClientState(controller.signal, () => true);
+
+    expect(await db.vaultOrganizationalUnitCache.count()).toBe(0);
+    expect(await db.vaultAnalytics.get(pendingId)).toMatchObject({
+      synced: false,
+      ciphertext: "opaque",
+    });
+    expect(mockCaches.delete).toHaveBeenCalledExactlyOnceWith("api-users");
+    expect(mockAuthStatePut).toHaveBeenCalledOnce();
+    expect(mockPushSubscription.unsubscribe).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+    expect(peekBrowserPushInstallationId()).toBeNull();
   });
 
   it("does not start IndexedDB cleanup after lifecycle invalidation", async () => {

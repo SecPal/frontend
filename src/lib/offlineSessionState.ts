@@ -109,23 +109,35 @@ export async function writeOfflineSessionState(
   isAuthenticated: boolean,
   isCurrent: () => boolean = () => true
 ): Promise<void> {
-  const cache = await openOfflineSessionCache();
+  const write = async () => {
+    const cache = await openOfflineSessionCache();
 
-  if (!cache || !isCurrent()) {
-    return;
+    if (!cache || !isCurrent()) {
+      return;
+    }
+
+    const state: OfflineSessionState = { isAuthenticated };
+
+    await cache.put(
+      getOfflineSessionStateUrl(),
+      new Response(JSON.stringify(state), {
+        headers: {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+        },
+      })
+    );
+  };
+
+  // Serialize cache writes so a previous tab cannot publish its old state
+  // after the new transition has invalidated it.
+  if (globalThis.navigator?.locks) {
+    await navigator.locks.request(
+      OFFLINE_SESSION_CACHE_NAME,
+      { mode: "exclusive" },
+      write
+    );
+  } else {
+    await write();
   }
-
-  // Logout policy: keep only the minimum boolean auth state required for the
-  // service worker to gate offline navigation after logout.
-  const state: OfflineSessionState = { isAuthenticated };
-
-  await cache.put(
-    getOfflineSessionStateUrl(),
-    new Response(JSON.stringify(state), {
-      headers: {
-        "content-type": "application/json",
-        "cache-control": "no-store",
-      },
-    })
-  );
 }

@@ -3656,7 +3656,7 @@ describe("OnboardingWizard server-side validation feedback", () => {
     expect(screen.queryByText(/form_data:/i)).not.toBeInTheDocument();
   });
 
-  it("refreshes auth state and reloads steps for workflow-conflict 422 responses", async () => {
+  it("reloads authoritative steps without changing browser identity for a workflow conflict", async () => {
     onboardingApiMocks.fetchOnboardingSteps
       .mockResolvedValueOnce([
         {
@@ -3705,7 +3705,7 @@ describe("OnboardingWizard server-side validation feedback", () => {
     await waitFor(() => {
       expect(onboardingApiMocks.fetchOnboardingSteps).toHaveBeenCalledTimes(2);
     });
-    expect(authApi.getCurrentUser).toHaveBeenCalledTimes(1);
+    expect(authApi.getCurrentUser).not.toHaveBeenCalled();
     expect(
       await screen.findByText(
         /Your onboarding state changed on the server while you were editing\. The wizard was refreshed to the current server state\./i

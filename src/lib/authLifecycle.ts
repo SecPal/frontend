@@ -9,7 +9,8 @@ import {
 } from "./offlineVaultLifecycleLock";
 import { createSecureRandomToken } from "./secureRandom";
 
-type LifecycleEvent = "restore" | "persist" | "unlock" | "lock" | "invalidate";
+type LifecycleEvent =
+  "restore" | "persist" | "unlock" | "lock" | "invalidate" | "membership";
 type CleanupState = "pending" | "committed" | "recovery-blocked" | "retired";
 
 export interface AuthLifecycleOwner {
@@ -26,6 +27,8 @@ type LogoutCleanup =
     };
 
 const CLEANUP_KEY_PREFIX = "auth_logout_cleanup:";
+const BROWSER_SESSION_GENERATION_KEY = "secpal_browser_session_generation";
+const BROWSER_SESSION_LOCK = "secpal-browser-session-transition";
 const LOGOUT_BARRIER_KEYS = {
   vault: AUTH_LOGOUT_BARRIER_KEY,
   sensitive: "auth_sensitive_logout_barrier",
@@ -57,6 +60,7 @@ function newGeneration(event: LifecycleEvent) {
 class AuthLifecycle {
   private generation = newGeneration("restore");
   private readonly cleanupListeners = new Set<() => void>();
+  private readonly browserSessionListeners = new Set<() => void>();
   private activeLogout: ActiveLogout | null = null;
   private publicationFailed = false;
 
@@ -100,11 +104,98 @@ class AuthLifecycle {
     const owner = this.current();
     const vault = localStorage.getItem(LOGOUT_BARRIER_KEYS.vault);
     const sensitive = localStorage.getItem(LOGOUT_BARRIER_KEYS.sensitive);
+    const browser = this.browserSessionGeneration();
     return () =>
       this.owns(owner) &&
       !this.hasBarrier() &&
+      !browser?.startsWith("pending:") &&
+      this.browserSessionGeneration() === browser &&
       localStorage.getItem(LOGOUT_BARRIER_KEYS.vault) === vault &&
       localStorage.getItem(LOGOUT_BARRIER_KEYS.sensitive) === sensitive;
+  }
+
+  browserSessionGeneration = (): string | null => {
+    return (
+      globalThis.localStorage?.getItem(BROWSER_SESSION_GENERATION_KEY) ?? null
+    );
+  };
+
+  subscribeBrowserSession = (listener: () => void): (() => void) => {
+    const notifyForStorage = (event: StorageEvent) => {
+      if (this.isBrowserSessionTransition(event)) {
+        listener();
+      }
+    };
+    this.browserSessionListeners.add(listener);
+    window.addEventListener("storage", notifyForStorage);
+    return () => {
+      this.browserSessionListeners.delete(listener);
+      window.removeEventListener("storage", notifyForStorage);
+    };
+  };
+
+  private publishBrowserSessionGeneration(generation: string): void {
+    localStorage.setItem(BROWSER_SESSION_GENERATION_KEY, generation);
+    for (const listener of this.browserSessionListeners) {
+      listener();
+    }
+  }
+
+  isBrowserSessionTransition(event: StorageEvent): boolean {
+    return (
+      event.storageArea === localStorage &&
+      event.key === BROWSER_SESSION_GENERATION_KEY &&
+      event.newValue === this.browserSessionGeneration()
+    );
+  }
+
+  async changeBrowserSession<T>(
+    operation: (signal: AbortSignal) => Promise<T>,
+    expectedGeneration?: string | null
+  ): Promise<{ value: T; generation: string }> {
+    const locks = globalThis.navigator?.locks;
+    if (!locks) {
+      throw new DOMException(
+        "Browser session changes require Web Locks.",
+        "NotSupportedError"
+      );
+    }
+    return locks.request(
+      BROWSER_SESSION_LOCK,
+      { mode: "exclusive" },
+      async () => {
+        if (
+          expectedGeneration !== undefined &&
+          this.browserSessionGeneration() !== expectedGeneration
+        ) {
+          throw new DOMException(
+            "Browser session change superseded.",
+            "AbortError"
+          );
+        }
+        const generation = createSecureRandomToken();
+        const pending = `pending:${generation}`;
+        const owner = this.begin("membership");
+        this.publishBrowserSessionGeneration(pending);
+        try {
+          const value = await awaitAbortable(
+            operation(owner.signal),
+            owner.signal
+          );
+          if (!this.owns(owner)) {
+            throw new DOMException(
+              "Browser session change superseded.",
+              "AbortError"
+            );
+          }
+          return { value, generation };
+        } finally {
+          if (this.browserSessionGeneration() === pending) {
+            this.publishBrowserSessionGeneration(generation);
+          }
+        }
+      }
+    );
   }
 
   private beginLogout(barrier: string, mode: LogoutWork["mode"]): void {

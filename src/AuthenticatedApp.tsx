@@ -11,6 +11,10 @@ import {
   OnboardingOnlyRoute,
 } from "./components/OnboardingAccessRoute";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import {
+  MembershipAccess,
+  MembershipSelector,
+} from "./components/MembershipAccess";
 import { FeatureRoute } from "./components/FeatureRoute";
 import { RouteLoader } from "./components/RouteLoader";
 import { RouteNotFoundState } from "./components/RouteGuardState";
@@ -18,6 +22,7 @@ import { OnboardingLayout } from "./components/onboarding-layout";
 import { buttonVariants } from "./ui/styles";
 import { RouteContentFallback } from "./components/RouteContentFallback";
 import { routeModuleLoaders } from "./routeModules";
+import { useAuth } from "./hooks/useAuth";
 import { useNotifications } from "./hooks/useNotifications";
 import { OfflineIndicator } from "./components/OfflineIndicator";
 
@@ -106,18 +111,28 @@ function AppLayoutRoute({ children }: { children: React.ReactNode }) {
   );
 }
 
-function AppFeatureRoute(props: React.ComponentProps<typeof FeatureRoute>) {
+function AppFeatureRoute({
+  children,
+  ...props
+}: React.ComponentProps<typeof FeatureRoute>) {
   return (
     <AppAccessRoute>
       <FeatureRoute
         {...props}
+        membershipFallback={
+          <ApplicationLayout>
+            <MembershipSelector />
+          </ApplicationLayout>
+        }
         missingFeatureElement={<HiddenAppRouteState />}
         revalidatingFallback={
           <ApplicationLayout>
             <RouteContentFallback />
           </ApplicationLayout>
         }
-      />
+      >
+        {children}
+      </FeatureRoute>
     </AppAccessRoute>
   );
 }
@@ -128,9 +143,19 @@ function NotificationLifecycleCoordinator() {
 }
 
 export default function AuthenticatedApp() {
+  const { membershipContext, membershipGeneration, isMembershipChanging } =
+    useAuth();
+  const selected = membershipContext?.memberships.find(
+    (membership) => membership.selected
+  );
+
   return (
     <>
-      <NotificationLifecycleCoordinator />
+      {membershipContext !== null && !isMembershipChanging && (
+        <NotificationLifecycleCoordinator
+          key={membershipGeneration ?? selected?.membership_id}
+        />
+      )}
       <Suspense
         fallback={
           <>
@@ -144,6 +169,7 @@ export default function AuthenticatedApp() {
             path="/"
             element={
               <AppLayoutRoute>
+                <MembershipSelector />
                 <Home />
               </AppLayoutRoute>
             }
@@ -378,7 +404,9 @@ export default function AuthenticatedApp() {
               >
                 <OnboardingOnlyRoute>
                   <OnboardingLayout>
-                    <OnboardingWizard />
+                    <MembershipAccess>
+                      <OnboardingWizard />
+                    </MembershipAccess>
                   </OnboardingLayout>
                 </OnboardingOnlyRoute>
               </ProtectedRoute>
@@ -398,7 +426,9 @@ export default function AuthenticatedApp() {
               >
                 <OnboardingOnlyRoute>
                   <OnboardingLayout>
-                    <OnboardingSubmitted />
+                    <MembershipAccess>
+                      <OnboardingSubmitted />
+                    </MembershipAccess>
                   </OnboardingLayout>
                 </OnboardingOnlyRoute>
               </ProtectedRoute>

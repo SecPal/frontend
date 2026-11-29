@@ -3,11 +3,18 @@
 
 import type {
   CompletedLoginResponse,
+  GlobalIdentity,
   LoginMfaChallengeResponse,
+  MembershipContext,
+  MembershipPreference,
+  MembershipSummary,
   MfaVerificationCodeRequest,
   PasskeyAuthenticationChallengeResponse,
   PasskeyAuthenticationVerificationRequest,
+  PasskeyLoginResponse,
+  SelectMembershipRequest,
   SessionLoginResponse,
+  UpdateMembershipPreferenceRequest,
 } from "@/types/api";
 import { ApiBaseUrlConfigurationError, buildApiUrl } from "../config";
 import { AuthApiError } from "./AuthApiError";
@@ -30,15 +37,17 @@ export { AuthApiError } from "./AuthApiError";
  * @throws {AuthApiError} If login fails
  */
 export async function login(
-  credentials: LoginCredentials
+  credentials: LoginCredentials,
+  signal?: AbortSignal
 ): Promise<BrowserLoginResponse> {
   // Fetch CSRF token before login
-  await fetchCsrfToken();
+  await fetchCsrfToken(signal);
 
   // Use SPA login endpoint (session-based, not token-based)
   const response = await apiFetch(buildApiUrl("/v1/auth/login"), {
     method: "POST",
     cache: "no-store",
+    signal,
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
@@ -58,15 +67,17 @@ export async function login(
 
 export async function verifyMfaChallenge(
   challengeId: string,
-  payload: MfaVerificationCodeRequest
+  payload: MfaVerificationCodeRequest,
+  signal?: AbortSignal
 ): Promise<CompletedLoginResponse> {
-  await fetchCsrfToken();
+  await fetchCsrfToken(signal);
 
   const response = await apiFetch(
     buildApiUrl(`/v1/auth/mfa-challenges/${challengeId}/verify`),
     {
       method: "POST",
       cache: "no-store",
+      signal,
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
@@ -108,15 +119,17 @@ export async function startPasskeyAuthenticationChallenge(): Promise<PasskeyAuth
 
 export async function verifyPasskeyAuthenticationChallenge(
   challengeId: string,
-  payload: PasskeyAuthenticationVerificationRequest
-): Promise<CompletedLoginResponse> {
-  await fetchCsrfToken();
+  payload: PasskeyAuthenticationVerificationRequest,
+  signal?: AbortSignal
+): Promise<PasskeyLoginResponse> {
+  await fetchCsrfToken(signal);
 
   const response = await apiFetch(
     buildApiUrl(`/v1/auth/passkeys/challenges/${challengeId}/verify`),
     {
       method: "POST",
       cache: "no-store",
+      signal,
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
@@ -129,7 +142,7 @@ export async function verifyPasskeyAuthenticationChallenge(
     throw await createAuthApiError(response, "Passkey verification failed");
   }
 
-  return parseJsonResponse<CompletedLoginResponse>(
+  return parseJsonResponse<PasskeyLoginResponse>(
     response,
     "Passkey verification failed"
   );
@@ -139,10 +152,11 @@ export async function verifyPasskeyAuthenticationChallenge(
  * Logout - end current session using the canonical auth endpoint
  * @throws {AuthApiError} If logout fails
  */
-export async function logout(): Promise<void> {
+export async function logout(signal?: AbortSignal): Promise<void> {
   const response = await apiFetch(buildApiUrl("/v1/auth/logout"), {
     method: "POST",
     cache: "no-store",
+    signal,
     headers: {
       Accept: "application/json",
     },
@@ -157,10 +171,11 @@ export async function logout(): Promise<void> {
  * Logout all devices - revoke all tokens
  * @throws {AuthApiError} If logout fails
  */
-export async function logoutAll(): Promise<void> {
+export async function logoutAll(signal?: AbortSignal): Promise<void> {
   const response = await apiFetch(buildApiUrl("/v1/auth/logout-all"), {
     method: "POST",
     cache: "no-store",
+    signal,
     headers: {
       Accept: "application/json",
     },
@@ -179,7 +194,7 @@ export async function logoutAll(): Promise<void> {
  * Fetch the currently authenticated user for bootstrap revalidation.
  * @throws {AuthApiError} If the session is invalid or the request fails
  */
-export async function getCurrentUser(): Promise<SessionLoginResponse["user"]> {
+export async function getCurrentUser(): Promise<GlobalIdentity> {
   let response: Response;
   try {
     response = await apiFetch(buildApiUrl("/v1/me"), {
@@ -205,8 +220,170 @@ export async function getCurrentUser(): Promise<SessionLoginResponse["user"]> {
     throw await createAuthApiError(response, "Current user fetch failed");
   }
 
-  return parseJsonResponse<SessionLoginResponse["user"]>(
+  return parseJsonResponse<GlobalIdentity>(
     response,
     "Current user fetch failed"
   );
+}
+
+const canonicalIdentifier =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function isMembershipSummary(value: unknown): value is MembershipSummary {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  return (
+    "membership_id" in value &&
+    typeof value.membership_id === "string" &&
+    canonicalIdentifier.test(value.membership_id) &&
+    "tenant_name" in value &&
+    typeof value.tenant_name === "string" &&
+    value.tenant_name.length > 0 &&
+    "status" in value &&
+    (value.status === "active" || value.status === "planned") &&
+    "selected" in value &&
+    typeof value.selected === "boolean" &&
+    (!value.selected || value.status === "active") &&
+    (!("employee_id" in value) ||
+      (typeof value.employee_id === "string" &&
+        canonicalIdentifier.test(value.employee_id)))
+  );
+}
+
+function isMembershipContext(value: unknown): value is MembershipContext {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("preference" in value) ||
+    (value.preference !== "ask" && value.preference !== "resume_last") ||
+    !("memberships" in value) ||
+    !Array.isArray(value.memberships) ||
+    !value.memberships.every(isMembershipSummary)
+  ) {
+    return false;
+  }
+
+  const ids = new Set(
+    value.memberships.map(({ membership_id }) => membership_id)
+  );
+  const active = value.memberships.filter(({ status }) => status === "active");
+  const selected = active.filter((membership) => membership.selected);
+
+  return (
+    ids.size === value.memberships.length &&
+    selected.length <= 1 &&
+    (active.length !== 1 || selected.length === 1)
+  );
+}
+
+export function readBrowserIdentity(value: unknown): GlobalIdentity {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("id" in value) ||
+    typeof value.id !== "string" ||
+    !canonicalIdentifier.test(value.id) ||
+    !("name" in value) ||
+    typeof value.name !== "string" ||
+    !("email" in value) ||
+    typeof value.email !== "string"
+  ) {
+    throw new AuthApiError("Invalid browser identity");
+  }
+
+  return {
+    id: value.id,
+    name: value.name,
+    email: value.email,
+    emailVerified: "emailVerified" in value && value.emailVerified === true,
+  };
+}
+
+function invalidMembershipContext(): AuthApiError {
+  return new AuthApiError(
+    "Invalid membership context",
+    undefined,
+    undefined,
+    "INVALID_MEMBERSHIP_CONTEXT"
+  );
+}
+
+export function readSignInMembershipContext(value: unknown): MembershipContext {
+  if (!isMembershipContext(value)) {
+    throw invalidMembershipContext();
+  }
+  if (
+    value.preference === "ask" &&
+    value.memberships.filter(({ status }) => status === "active").length > 1 &&
+    value.memberships.some(({ selected }) => selected)
+  ) {
+    throw invalidMembershipContext();
+  }
+
+  return value;
+}
+
+async function requestMembershipContext(
+  options: RequestInit
+): Promise<MembershipContext> {
+  const response = await apiFetch(buildApiUrl("/v1/auth/membership-context"), {
+    ...options,
+    cache: "no-store",
+  });
+  const message = "Membership context request failed";
+  if (!response.ok) {
+    throw await createAuthApiError(response, message);
+  }
+
+  const context = await parseJsonResponse<unknown>(response, message);
+  if (!isMembershipContext(context)) {
+    throw invalidMembershipContext();
+  }
+
+  return context;
+}
+
+export function getMembershipContext(
+  signal?: AbortSignal
+): Promise<MembershipContext> {
+  return requestMembershipContext({
+    method: "GET",
+    signal,
+    headers: { Accept: "application/json" },
+  });
+}
+
+export function selectBrowserMembership(
+  membershipId: string,
+  signal?: AbortSignal
+): Promise<MembershipContext> {
+  const body: SelectMembershipRequest = { membership_id: membershipId };
+  return requestMembershipContext({
+    method: "PUT",
+    signal,
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function updateMembershipPreference(
+  preference: MembershipPreference,
+  signal?: AbortSignal
+): Promise<void> {
+  const body: UpdateMembershipPreferenceRequest = { preference };
+  const response = await apiFetch(buildApiUrl("/v1/me/membership-preference"), {
+    method: "PUT",
+    signal,
+    cache: "no-store",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw await createAuthApiError(
+      response,
+      "Membership preference update failed"
+    );
+  }
 }

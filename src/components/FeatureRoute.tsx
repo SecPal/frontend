@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { Fragment } from "react";
 import { Navigate } from "react-router";
 import type { RestrictedFeature, UserCapabilities } from "../lib/capabilities";
 import { useAuth } from "../hooks/useAuth";
@@ -30,6 +31,7 @@ interface FeatureRouteProps {
   feature: RestrictedFeature;
   fallbackPath?: string;
   missingFeatureElement?: React.ReactNode;
+  membershipFallback?: React.ReactNode;
   requiredAction?: (capabilities: UserCapabilities) => boolean;
   deniedActionElement?: React.ReactNode;
   /**
@@ -46,6 +48,7 @@ export function FeatureRoute({
   feature,
   fallbackPath,
   missingFeatureElement = <RouteAccessDeniedState />,
+  membershipFallback = <RouteAccessDeniedState />,
   requiredAction,
   deniedActionElement = <RouteAccessDeniedState />,
   revalidatingFallback,
@@ -119,6 +122,15 @@ export function FeatureRoute({
             return <>{revalidatingFallback}</>;
           }
 
+          const memberships = auth.membershipContext;
+          const currentMembership = memberships?.memberships.find(
+            (membership) =>
+              membership.selected && membership.status === "active"
+          );
+          if (memberships !== undefined && !currentMembership) {
+            return membershipFallback;
+          }
+
           const content = !capabilities[feature] ? (
             fallbackPath ? (
               <Navigate to={fallbackPath} replace />
@@ -128,7 +140,13 @@ export function FeatureRoute({
           ) : requiredAction && !requiredAction(capabilities) ? (
             <>{deniedActionElement}</>
           ) : (
-            <>{children}</>
+            <Fragment
+              key={
+                auth.membershipGeneration ?? currentMembership?.membership_id
+              }
+            >
+              {children}
+            </Fragment>
           );
 
           return content;

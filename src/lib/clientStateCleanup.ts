@@ -8,6 +8,7 @@ import {
 import { runAuthStateTransaction } from "./authStateTransaction";
 import { awaitAbortable, throwIfAborted } from "./abortablePromise";
 import { db } from "./db";
+import { writeOfflineSessionState } from "./offlineSessionState";
 import {
   AUTH_USER_REVALIDATION_REQUIRED_KEY,
   AUTH_VAULT_STORAGE_KEY,
@@ -134,4 +135,41 @@ export function clearTrailingSensitiveClientState(
   isCurrent: () => boolean = () => true
 ): Promise<void> {
   return clearSensitiveCaches(isCurrent);
+}
+
+export async function clearMembershipClientState(
+  signal: AbortSignal,
+  isCurrent: () => boolean
+): Promise<void> {
+  clearActiveOfflineVaultSession();
+  await writeOfflineSessionState(false, isCurrent);
+  localStorage.removeItem("secpal-notification-preferences");
+  // Retain encrypted pending work. The browser cannot reopen the former work
+  // generation without server-issued offline authority.
+  await runAuthStateTransaction(
+    [db.organizationalUnitCache, db.vaultOrganizationalUnitCache],
+    async () => {
+      await db.organizationalUnitCache.clear();
+      await db.vaultOrganizationalUnitCache.clear();
+    },
+    signal
+  );
+  await Promise.all([
+    clearSensitiveCaches(isCurrent),
+    clearBrowserPushClientState(isCurrent, signal),
+  ]);
+  const registration = await awaitAbortable(
+    globalThis.navigator?.serviceWorker?.getRegistration?.() ??
+      Promise.resolve(undefined),
+    signal
+  );
+  if (isCurrent() && registration?.getNotifications) {
+    const notifications = await awaitAbortable(
+      registration.getNotifications(),
+      signal
+    );
+    if (isCurrent()) {
+      notifications.forEach((notification) => notification.close());
+    }
+  }
 }

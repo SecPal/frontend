@@ -15,7 +15,6 @@ import {
   isAuthSessionChangedMessage,
   readOfflineSessionState,
   shouldRedirectOpenClientsForAuthSessionChangedMessage,
-  writeOfflineSessionState,
   type AuthSessionChangedMessage,
 } from "./lib/offlineSessionState";
 import {
@@ -45,21 +44,17 @@ async function redirectProtectedClientsToLogin(): Promise<void> {
 async function handleAuthSessionChanged(
   message: AuthSessionChangedMessage
 ): Promise<void> {
-  try {
-    await writeOfflineSessionState(message.isAuthenticated);
-  } catch (error) {
-    console.error("[SW] Failed to persist offline auth session state:", error);
+  if (!shouldRedirectOpenClientsForAuthSessionChangedMessage(message)) {
+    return;
   }
-
-  if (shouldRedirectOpenClientsForAuthSessionChangedMessage(message)) {
-    try {
+  try {
+    // The page publishes state before posting. A delayed worker message must
+    // never write an older generation over that state.
+    if ((await readOfflineSessionState())?.isAuthenticated === false) {
       await redirectProtectedClientsToLogin();
-    } catch (error) {
-      console.error(
-        "[SW] Failed to redirect protected clients to login:",
-        error
-      );
     }
+  } catch (error) {
+    console.error("[SW] Failed to redirect protected clients to login:", error);
   }
 }
 
@@ -183,7 +178,15 @@ self.addEventListener("push", (event: PushEvent) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, notificationOptions)
+    (async () => {
+      const session = await readOfflineSessionState();
+      if (session?.isAuthenticated === true) {
+        await self.registration.showNotification(
+          payload.title,
+          notificationOptions
+        );
+      }
+    })()
   );
 });
 
