@@ -13,6 +13,7 @@ import { OnboardingComplete } from "../../../../src/pages/Onboarding/OnboardingC
 import * as onboardingApi from "../../../../src/services/onboardingApi";
 import { formatLocalYmd } from "../../../../src/utils/localDate";
 import { AuthProvider } from "../../../../src/contexts/AuthContext";
+import { authLifecycle } from "../../../../src/lib/authLifecycle";
 
 // Mock the API
 vi.mock("../../../../src/services/onboardingApi");
@@ -596,24 +597,33 @@ describe("OnboardingComplete", () => {
     fillValidFormAndSubmit();
 
     await waitFor(() => {
-      expect(onboardingApi.completeOnboarding).toHaveBeenCalledWith({
-        token: "abc",
-        email: "test@secpal.dev",
-        first_name: "John",
-        last_name: "Doe",
-        date_of_birth: "1990-01-01",
-        password: "SecurePass123!",
-      });
+      expect(onboardingApi.completeOnboarding).toHaveBeenCalledWith(
+        {
+          token: "abc",
+          email: "test@secpal.dev",
+          first_name: "John",
+          last_name: "Doe",
+          date_of_birth: "1990-01-01",
+          password: "SecurePass123!",
+        },
+        expect.any(AbortSignal)
+      );
     });
 
     await waitFor(() => {
-      expect(mockLogin).toHaveBeenCalledWith({
-        id: "1",
-        email: "john@secpal.dev",
-        emailVerified: true,
-        employeeStatus: "pre_contract",
-        name: "John Doe",
-      });
+      const generation = authLifecycle.browserSessionGeneration();
+      expect(generation).toEqual(expect.any(String));
+      expect(mockLogin).toHaveBeenCalledWith(
+        {
+          id: "1",
+          email: "john@secpal.dev",
+          emailVerified: true,
+          employeeStatus: "pre_contract",
+          name: "John Doe",
+        },
+        undefined,
+        generation
+      );
     });
   });
 
@@ -647,7 +657,9 @@ describe("OnboardingComplete", () => {
 
     await waitFor(() => {
       expect(mockLogin).toHaveBeenCalledWith(
-        expect.objectContaining({ emailVerified: false })
+        expect.objectContaining({ emailVerified: false }),
+        undefined,
+        expect.any(String)
       );
     });
   });
@@ -683,7 +695,9 @@ describe("OnboardingComplete", () => {
 
     await waitFor(() => {
       expect(mockLogin).toHaveBeenCalledWith(
-        expect.objectContaining({ emailVerified: false })
+        expect.objectContaining({ emailVerified: false }),
+        undefined,
+        expect.any(String)
       );
     });
   });
