@@ -142,7 +142,7 @@ export async function clearMembershipClientState(
   isCurrent: () => boolean
 ): Promise<void> {
   clearActiveOfflineVaultSession();
-  await writeOfflineSessionState(false, isCurrent);
+  await writeOfflineSessionState(false, isCurrent, signal);
   localStorage.removeItem("secpal-notification-preferences");
   // Retain encrypted pending work. The browser cannot reopen the former work
   // generation without server-issued offline authority.

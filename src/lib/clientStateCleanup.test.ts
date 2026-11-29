@@ -24,9 +24,12 @@ import {
   AUTH_VAULT_STORAGE_KEY,
 } from "./offlineVault";
 
-const mockAuthStatePut = vi.fn().mockResolvedValue(undefined);
+import {
+  readOfflineSessionState,
+  writeOfflineSessionState,
+} from "./offlineSessionState";
+
 const mockCaches = {
-  open: vi.fn().mockResolvedValue({ put: mockAuthStatePut }),
   keys: vi.fn(),
   delete: vi.fn(),
 };
@@ -185,6 +188,7 @@ describe("sensitive client state cleanup", () => {
       } as unknown as ServiceWorkerRegistration);
     getOrCreateBrowserPushInstallationId();
 
+    await writeOfflineSessionState(true);
     const controller = new AbortController();
     await clearMembershipClientState(controller.signal, () => true);
 
@@ -194,7 +198,9 @@ describe("sensitive client state cleanup", () => {
       ciphertext: "opaque",
     });
     expect(mockCaches.delete).toHaveBeenCalledExactlyOnceWith("api-users");
-    expect(mockAuthStatePut).toHaveBeenCalledOnce();
+    await expect(readOfflineSessionState()).resolves.toEqual({
+      isAuthenticated: false,
+    });
     expect(mockPushSubscription.unsubscribe).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledOnce();
     expect(peekBrowserPushInstallationId()).toBeNull();

@@ -3,6 +3,11 @@
 
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import type { MembershipContext } from "../../src/types/api";
+import {
+  OFFLINE_SESSION_DB_NAME,
+  OFFLINE_SESSION_STATE_KEY,
+  OFFLINE_SESSION_STORE_NAME,
+} from "../../src/lib/offlineSessionState";
 import { installStoredAuthUser } from "../utils/passkeyAuthStorage";
 import {
   resolvePlaywrightApiBaseUrl,
@@ -293,6 +298,47 @@ export async function installMockOrganizationRoutes(
       }),
     });
   });
+}
+
+export async function accessWorkerSessionState(
+  page: Page,
+  isAuthenticated?: boolean
+): Promise<unknown> {
+  return page.evaluate(
+    ({ databaseName, storeName, key, isAuthenticated }) =>
+      new Promise<unknown>((resolve, reject) => {
+        const connection = indexedDB.open(databaseName, 1);
+        connection.onupgradeneeded = () =>
+          connection.result.createObjectStore(storeName);
+        connection.onerror = () => reject(connection.error);
+        connection.onsuccess = () => {
+          const database = connection.result;
+          const reading = isAuthenticated === undefined;
+          const transaction = database.transaction(
+            storeName,
+            reading ? "readonly" : "readwrite"
+          );
+          const store = transaction.objectStore(storeName);
+          const request = reading
+            ? store.get(key)
+            : store.put({ isAuthenticated }, key);
+          transaction.onabort = () => {
+            database.close();
+            reject(transaction.error);
+          };
+          transaction.oncomplete = () => {
+            database.close();
+            resolve(reading ? request.result : undefined);
+          };
+        };
+      }),
+    {
+      databaseName: OFFLINE_SESSION_DB_NAME,
+      storeName: OFFLINE_SESSION_STORE_NAME,
+      key: OFFLINE_SESSION_STATE_KEY,
+      isAuthenticated,
+    }
+  );
 }
 
 export async function ensureActiveServiceWorker(page: Page): Promise<void> {

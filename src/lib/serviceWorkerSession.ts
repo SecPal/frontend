@@ -56,7 +56,8 @@ export async function syncOfflineSessionAccess(
   if (!isCurrent()) {
     return;
   }
-  await writeOfflineSessionState(isAuthenticated, isCurrent);
+  const signal = isAuthenticated || barrier === null ? owner.signal : undefined;
+  await writeOfflineSessionState(isAuthenticated, isCurrent, signal);
 
   if (isCurrent()) {
     await postAuthSessionChangedMessage(

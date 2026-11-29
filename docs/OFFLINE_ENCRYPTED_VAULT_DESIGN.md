@@ -99,7 +99,7 @@ The first vault implementation should move long-term PII out of ad-hoc storage l
 
 - `auth_logout_barrier` and other minimal logout/lock coordination flags
 - locale and other user-neutral preferences
-- the service worker's `auth-session-state` boolean cache, because it exists only to gate offline routing and must not carry profile data
+- the service worker's dedicated IndexedDB session marker, which stores only a boolean for offline routing and notification gating
 
 ### Record format
 

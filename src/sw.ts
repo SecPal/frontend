@@ -4,6 +4,7 @@
 /// <reference lib="webworker" />
 
 import { clientsClaim } from "workbox-core";
+import { awaitAbortable } from "./lib/abortablePromise";
 import {
   DEFAULT_NOTIFICATION_BADGE,
   DEFAULT_NOTIFICATION_ICON,
@@ -13,6 +14,7 @@ import { registerRoute, NavigationRoute } from "workbox-routing";
 import { CacheFirst, NetworkFirst } from "workbox-strategies";
 import {
   isAuthSessionChangedMessage,
+  OFFLINE_SESSION_STATE_TIMEOUT_MS,
   readOfflineSessionState,
   shouldRedirectOpenClientsForAuthSessionChangedMessage,
   type AuthSessionChangedMessage,
@@ -64,6 +66,17 @@ clientsClaim();
 // Cleanup old caches
 cleanupOutdatedCaches();
 
+self.addEventListener("activate", (event: ExtendableEvent) => {
+  event.waitUntil(
+    awaitAbortable(
+      caches.delete("auth-session-state"),
+      AbortSignal.timeout(OFFLINE_SESSION_STATE_TIMEOUT_MS)
+    ).catch((error: unknown) => {
+      console.warn("[SW] Failed to remove obsolete session cache:", error);
+    })
+  );
+});
+
 // Precache all build assets (injected by Vite PWA plugin)
 precacheAndRoute(self.__WB_MANIFEST);
 
@@ -94,13 +107,7 @@ const navigationHandler = new NetworkFirst({
 });
 const navigationRoute = new NavigationRoute(
   async (context) => {
-    let sessionState = null;
-
-    try {
-      sessionState = await readOfflineSessionState();
-    } catch {
-      // If the Cache API fails, default to allowing navigation (fail-open).
-    }
+    const sessionState = await readOfflineSessionState();
 
     const pathname = new URL(context.request.url).pathname;
 

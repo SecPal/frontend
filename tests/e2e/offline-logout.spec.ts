@@ -7,6 +7,7 @@ import {
   isRemoteE2ETarget,
 } from "./auth-helpers";
 import {
+  accessWorkerSessionState,
   installMockAuthRoutes,
   loginWithMockedBrowserSession,
   offlineLiveMockUser,
@@ -15,15 +16,15 @@ import {
 const supportsServiceWorkerOfflineFlows =
   Boolean(process.env.CI) || isRemoteE2ETarget();
 
-const OFFLINE_SESSION_STATE_PATH = "/__session-state__";
 const LOGOUT_STATE_TIMEOUT_MS = 15_000;
 const LOGOUT_STATE_POLL_INTERVAL_MS = 100;
 const USER_MENU_BUTTON_NAME = /user menu|benutzermenü/i;
 const SETTINGS_MENU_ITEM_NAME = /settings|einstellungen/i;
 const SIGN_OUT_MENU_ITEM_NAME = /sign out|abmelden|ausloggen/i;
-const REQUIRED_LOGOUT_BARRIER_KEY = "auth_logout_barrier";
+const REQUIRED_LOGOUT_BARRIER_KEY = "auth_sensitive_logout_barrier";
 const OPTIONAL_PERSISTED_LOCAL_STORAGE_KEYS = [
   REQUIRED_LOGOUT_BARRIER_KEY,
+  "secpal_browser_session_generation",
   "secpal-locale",
 ] as const;
 const REMOVED_LOGOUT_LOCAL_STORAGE_KEYS = [
@@ -36,6 +37,8 @@ interface PersistedLogoutState {
   cacheNames: string[];
   indexedDbNames: string[] | null;
   localStorageKeys: string[];
+  logoutCleanupKey: string | null;
+  logoutCleanupCommitted: boolean;
   offlineSessionState: unknown;
   sessionStorageKeys: string[];
 }
@@ -50,32 +53,30 @@ function isExecutionContextDestroyed(error: unknown): boolean {
 async function readPersistedLogoutState(
   page: Page
 ): Promise<PersistedLogoutState> {
-  return page.evaluate(async (offlineSessionStatePath) => {
+  const offlineSessionState = await accessWorkerSessionState(page);
+  const persisted = await page.evaluate(async (barrierKey) => {
     const cacheNames = "caches" in globalThis ? await caches.keys() : [];
-    let offlineSessionState: unknown = null;
-
-    if ("caches" in globalThis && cacheNames.includes("auth-session-state")) {
-      const cache = await caches.open("auth-session-state");
-      const response = await cache.match(
-        new URL(offlineSessionStatePath, window.location.origin).toString()
-      );
-
-      offlineSessionState = response ? await response.json() : null;
-    }
-
     const indexedDbNames =
       typeof indexedDB.databases === "function"
         ? (await indexedDB.databases()).map((database) => database.name)
         : null;
+    const barrier = localStorage.getItem(barrierKey);
+    const logoutCleanupKey =
+      barrier === null ? null : `auth_logout_cleanup:${barrier}`;
 
     return {
       cacheNames,
       indexedDbNames,
+      logoutCleanupKey,
+      logoutCleanupCommitted:
+        logoutCleanupKey !== null &&
+        localStorage.getItem(logoutCleanupKey) === "committed",
       localStorageKeys: Object.keys(localStorage).sort(),
-      offlineSessionState,
       sessionStorageKeys: Object.keys(sessionStorage).sort(),
     };
-  }, OFFLINE_SESSION_STATE_PATH);
+  }, REQUIRED_LOGOUT_BARRIER_KEY);
+
+  return { ...persisted, offlineSessionState };
 }
 
 async function waitForPersistedLogoutState(
@@ -91,17 +92,20 @@ async function waitForPersistedLogoutState(
       lastPersistedState = persistedState;
       const hasOnlyExpectedLocalStorageKeys =
         persistedState.localStorageKeys.length >= 1 &&
-        persistedState.localStorageKeys.every((key) =>
-          OPTIONAL_PERSISTED_LOCAL_STORAGE_KEYS.includes(
-            key as (typeof OPTIONAL_PERSISTED_LOCAL_STORAGE_KEYS)[number]
-          )
+        persistedState.localStorageKeys.every(
+          (key) =>
+            key === persistedState.logoutCleanupKey ||
+            OPTIONAL_PERSISTED_LOCAL_STORAGE_KEYS.some(
+              (allowed) => key === allowed
+            )
         );
 
       if (
         hasOnlyExpectedLocalStorageKeys &&
         persistedState.localStorageKeys.includes(REQUIRED_LOGOUT_BARRIER_KEY) &&
         persistedState.sessionStorageKeys.length === 0 &&
-        persistedState.cacheNames.includes("auth-session-state") &&
+        persistedState.logoutCleanupCommitted &&
+        !persistedState.cacheNames.includes("auth-session-state") &&
         JSON.stringify(persistedState.offlineSessionState) ===
           JSON.stringify({ isAuthenticated: false })
       ) {
@@ -178,7 +182,7 @@ async function openAuthenticatedUserMenu(page: Page): Promise<void> {
 }
 
 test.describe("Offline Logout Privacy", () => {
-  test("should block offline access to the cached profile page after logout", async ({
+  test("requires online browser authority and keeps the profile unavailable after logout", async ({
     page,
     context,
   }) => {
@@ -211,24 +215,11 @@ test.describe("Offline Logout Privacy", () => {
 
     await context.setOffline(true);
     await page.reload();
-    await page.waitForLoadState("networkidle");
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByText(offlineLiveMockUser.email)).toHaveCount(0);
 
-    await expect(
-      page.getByRole("heading", { name: /my profile/i })
-    ).toBeVisible();
-    await expect(
-      page
-        .getByRole("main")
-        .getByText(offlineLiveMockUser.name, { exact: true })
-        .first()
-    ).toBeVisible();
-    await expect(
-      page
-        .getByRole("main")
-        .getByText(offlineLiveMockUser.email, { exact: true })
-        .first()
-    ).toBeVisible();
-
+    await context.setOffline(false);
+    await expect(page).toHaveURL(/\/$/);
     await page.evaluate(() => {
       localStorage.setItem(
         "secpal-notification-preferences",
@@ -236,7 +227,6 @@ test.describe("Offline Logout Privacy", () => {
       );
     });
 
-    await context.setOffline(false);
     await openAuthenticatedUserMenu(page);
     await page.getByRole("menuitem", { name: SIGN_OUT_MENU_ITEM_NAME }).click();
 
@@ -258,7 +248,7 @@ test.describe("Offline Logout Privacy", () => {
     expect(persistedState.offlineSessionState).toEqual({
       isAuthenticated: false,
     });
-    expect(persistedState.cacheNames).toContain("auth-session-state");
+    expect(persistedState.cacheNames).not.toContain("auth-session-state");
 
     await context.setOffline(true);
     await page.goto("/profile").catch(() => undefined);

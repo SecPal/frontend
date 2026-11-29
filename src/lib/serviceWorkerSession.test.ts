@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authLifecycle } from "./authLifecycle";
 import { syncOfflineSessionAccess } from "./serviceWorkerSession";
 import { writeOfflineSessionState } from "./offlineSessionState";
+import { AUTH_LOGOUT_BARRIER_KEY } from "./offlineVaultKeys";
 
 vi.mock("./offlineSessionState", () => ({
   writeOfflineSessionState: vi
@@ -28,7 +29,7 @@ function removeServiceWorker(): void {
 
 describe("syncOfflineSessionAccess", () => {
   beforeEach(() => {
-    mockWriteOfflineSessionState.mockResolvedValue(undefined);
+    mockWriteOfflineSessionState.mockClear().mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -39,13 +40,15 @@ describe("syncOfflineSessionAccess", () => {
     await syncOfflineSessionAccess(true);
     expect(mockWriteOfflineSessionState).toHaveBeenCalledWith(
       true,
-      expect.any(Function)
+      expect.any(Function),
+      authLifecycle.current().signal
     );
 
     await syncOfflineSessionAccess(false);
     expect(mockWriteOfflineSessionState).toHaveBeenCalledWith(
       false,
-      expect.any(Function)
+      expect.any(Function),
+      authLifecycle.current().signal
     );
   });
 
@@ -55,8 +58,23 @@ describe("syncOfflineSessionAccess", () => {
     await expect(syncOfflineSessionAccess(true)).resolves.toBeUndefined();
     expect(mockWriteOfflineSessionState).toHaveBeenCalledWith(
       true,
-      expect.any(Function)
+      expect.any(Function),
+      authLifecycle.current().signal
     );
+  });
+
+  it("ties logout writes to the durable barrier when present", async () => {
+    localStorage.setItem(AUTH_LOGOUT_BARRIER_KEY, "logout-barrier");
+    try {
+      await syncOfflineSessionAccess(false);
+      expect(mockWriteOfflineSessionState).toHaveBeenCalledWith(
+        false,
+        expect.any(Function),
+        undefined
+      );
+    } finally {
+      localStorage.removeItem(AUTH_LOGOUT_BARRIER_KEY);
+    }
   });
 
   describe("when ServiceWorker API is available", () => {
