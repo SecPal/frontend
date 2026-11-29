@@ -3,6 +3,7 @@
 
 import { AUTH_LOGOUT_BARRIER_KEY } from "./offlineVaultKeys";
 import { awaitAbortable, throwIfAborted } from "./abortablePromise";
+import { clearMembershipClientState } from "./clientStateCleanup";
 import {
   AUTH_VAULT_LIFECYCLE_TIMEOUT_MS,
   runWithAuthLifecycleLock,
@@ -45,6 +46,11 @@ export interface LogoutWork {
   ): Promise<(signal: AbortSignal) => Promise<void>>;
   trailing?: (isCurrent: () => boolean) => Promise<void>;
   afterTrailing?: () => void;
+}
+
+interface BrowserSessionTransitionOptions {
+  expectedGeneration?: string | null;
+  clearPriorScope?: boolean;
 }
 
 interface ActiveLogout {
@@ -153,27 +159,54 @@ class AuthLifecycle {
 
   async changeBrowserSession<T>(
     operation: (signal: AbortSignal) => Promise<T>,
-    expectedGeneration?: string | null
+    {
+      expectedGeneration,
+      clearPriorScope = false,
+    }: BrowserSessionTransitionOptions = {}
   ): Promise<{ value: T; generation: string }> {
     return runWithAuthLifecycleLock(
       BROWSER_SESSION_LOCK,
       BROWSER_SESSION_TRANSITION_TIMEOUT_MS,
       async (lockSignal) => {
+        const previousGeneration = this.browserSessionGeneration();
         if (
           expectedGeneration !== undefined &&
-          this.browserSessionGeneration() !== expectedGeneration
+          previousGeneration !== expectedGeneration
         ) {
           throw new DOMException(
             "Browser session change superseded.",
             "AbortError"
           );
         }
+
+        const recoveryPending =
+          previousGeneration !== null &&
+          previousGeneration.startsWith("pending:");
         const generation = createSecureRandomToken();
-        const pending = `pending:${generation}`;
+        const pending = recoveryPending
+          ? previousGeneration
+          : `pending:${generation}`;
         const owner = this.begin("membership");
-        this.publishBrowserSessionGeneration(pending);
+        if (pending !== previousGeneration) {
+          this.publishBrowserSessionGeneration(pending);
+        }
+
+        const needsCleanup = recoveryPending || clearPriorScope;
+        let cleanupComplete = !needsCleanup;
         try {
           const signal = AbortSignal.any([owner.signal, lockSignal]);
+          if (needsCleanup) {
+            await awaitAbortable(
+              clearMembershipClientState(
+                signal,
+                () =>
+                  !signal.aborted && this.browserSessionGeneration() === pending
+              ),
+              signal
+            );
+            throwIfAborted(signal);
+            cleanupComplete = true;
+          }
           const value = await awaitAbortable(operation(signal), signal);
           if (!this.owns(owner)) {
             throw new DOMException(
@@ -183,7 +216,9 @@ class AuthLifecycle {
           }
           return { value, generation };
         } finally {
-          if (this.browserSessionGeneration() === pending) {
+          // Keep the shared fence after cleanup failure so another tab cannot
+          // bootstrap against client state that still belongs to the old scope.
+          if (cleanupComplete && this.browserSessionGeneration() === pending) {
             this.publishBrowserSessionGeneration(generation);
           }
         }

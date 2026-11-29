@@ -27,10 +27,7 @@ import {
 } from "../services/storage";
 import { fetchCsrfToken, getCsrfTokenFromCookie } from "../services/csrf";
 import { sessionEvents, isOnline } from "../services/sessionEvents";
-import {
-  clearMembershipClientState,
-  clearTrailingSensitiveClientState,
-} from "../lib/clientStateCleanup";
+import { clearTrailingSensitiveClientState } from "../lib/clientStateCleanup";
 import { hasUserPermission } from "../lib/capabilities";
 import { isRecoverableLazyModuleError } from "../lib/lazyModuleErrors";
 import { clearActiveOfflineVaultSession } from "../lib/offlineVaultRuntime";
@@ -617,12 +614,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const { value, generation } = await authLifecycle.changeBrowserSession(
           async (signal) => {
-            const current = () =>
-              !signal.aborted && !hasLogoutBarrierRef.current;
-            if (!current()) {
+            if (
+              signal.aborted ||
+              hasLogoutBarrierRef.current ||
+              authStorage.hasLogoutBarrier()
+            ) {
               throw new DOMException("The session has ended.", "AbortError");
             }
-            await clearMembershipClientState(signal, current);
             const api = await import("../services/authApi");
             try {
               await api.selectBrowserMembership(membershipId, signal);
@@ -633,7 +631,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
             return { context: await api.getMembershipContext(signal) };
           },
-          membershipGeneration
+          {
+            expectedGeneration: membershipGeneration,
+            clearPriorScope: true,
+          }
         );
 
         if (
@@ -815,7 +816,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsPrivacyShielded(false);
   }, []);
 
+  const recoverBrowserSession = useCallback((generation: string) => {
+    return authLifecycle.changeBrowserSession(async () => undefined, {
+      expectedGeneration: generation,
+    });
+  }, []);
+
+  const reportBrowserCleanupFailure = useCallback((generation: string) => {
+    if (
+      !isOnline() ||
+      authStorage.hasLogoutBarrier() ||
+      authLifecycle.browserSessionGeneration() !== generation
+    ) {
+      return;
+    }
+    setBootstrapRecoveryReason("network");
+    setIsMembershipChanging(false);
+    setIsLoading(false);
+  }, []);
+
   const retryBootstrap = useCallback(() => {
+    const restart = () => {
+      hasAutomaticallyRetriedBootstrapRef.current = false;
+      setBootstrapRecoveryReason(null);
+      setIsLoading(true);
+      setBootstrapRetryKey((currentValue) => currentValue + 1);
+    };
+
     if (authTransport.kind === "browser-session") {
       invalidateBootstrapRevalidation();
       setUser(null);
@@ -824,25 +851,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsLoading(false);
         return;
       }
-
-      hasAutomaticallyRetriedBootstrapRef.current = false;
-      setBootstrapRecoveryReason(null);
-      setIsLoading(true);
-      setBootstrapRetryKey((currentValue) => currentValue + 1);
-      return;
     }
 
-    if (hasLogoutBarrierRef.current || authStorage.hasLogoutBarrier()) {
+    if (
+      (authTransport.kind === "native-bridge" && hasLogoutBarrierRef.current) ||
+      authStorage.hasLogoutBarrier()
+    ) {
       setBootstrapRecoveryReason(null);
       setIsLoading(false);
       return;
     }
 
-    hasAutomaticallyRetriedBootstrapRef.current = false;
-    setBootstrapRecoveryReason(null);
-    setIsLoading(true);
-    setBootstrapRetryKey((currentValue) => currentValue + 1);
-  }, [authTransport.kind, invalidateBootstrapRevalidation]);
+    if (authTransport.kind === "browser-session") {
+      const generation = authLifecycle.browserSessionGeneration();
+      if (generation?.startsWith("pending:")) {
+        void recoverBrowserSession(generation).then(restart, () =>
+          reportBrowserCleanupFailure(generation)
+        );
+        return;
+      }
+    }
+
+    restart();
+  }, [
+    authTransport.kind,
+    invalidateBootstrapRevalidation,
+    recoverBrowserSession,
+    reportBrowserCleanupFailure,
+  ]);
 
   const revalidateSessionAfterStorageMismatch = useCallback(() => {
     const hasLogoutBarrier =
@@ -912,6 +948,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    const handleDisconnect = () => {
+      hideWorkContext();
+      setIsLoading(false);
+    };
+
     const handleReconnect = () => {
       hideWorkContext();
       if (!authStorage.hasLogoutBarrier()) {
@@ -920,11 +961,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     window.addEventListener("storage", handleGenerationChange);
-    window.addEventListener("offline", hideWorkContext);
+    window.addEventListener("offline", handleDisconnect);
     window.addEventListener("online", handleReconnect);
     return () => {
       window.removeEventListener("storage", handleGenerationChange);
-      window.removeEventListener("offline", hideWorkContext);
+      window.removeEventListener("offline", handleDisconnect);
       window.removeEventListener("online", handleReconnect);
     };
   }, [invalidateBootstrapRevalidation, isBrowser, retryBootstrap]);
@@ -940,19 +981,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // The lock lets a newly opened tab distinguish an active transition from
     // a marker that survived a closed tab.
-    void authLifecycle
-      .changeBrowserSession(
-        (signal) => clearMembershipClientState(signal, () => !signal.aborted),
-        browserGeneration
-      )
+    void recoverBrowserSession(browserGeneration)
       .then(() => retryBootstrap())
-      .catch((error: unknown) => {
-        if (!(error instanceof DOMException && error.name === "AbortError")) {
-          setBootstrapRecoveryReason("network");
-          setIsMembershipChanging(false);
-        }
-      });
-  }, [browserGeneration, isBrowser, retryBootstrap]);
+      .catch(() => reportBrowserCleanupFailure(browserGeneration));
+  }, [
+    browserGeneration,
+    isBrowser,
+    recoverBrowserSession,
+    reportBrowserCleanupFailure,
+    retryBootstrap,
+  ]);
 
   /**
    * Check if user has a specific permission.

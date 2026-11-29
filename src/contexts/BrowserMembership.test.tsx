@@ -69,6 +69,12 @@ function WorkAccess() {
   return (
     <>
       <p>{auth.user?.email}</p>
+      <output data-testid="session-status">
+        {auth.isLoading
+          ? "Loading"
+          : (auth.bootstrapRecoveryReason ?? "Settled")}
+      </output>
+      <button onClick={auth.retryBootstrap}>Retry session</button>
       <output data-testid="work-context">
         {auth.membershipContext?.memberships.find((entry) => entry.selected)
           ?.tenant_name ?? "No work context"}
@@ -198,6 +204,76 @@ describe("Browser membership ownership", () => {
     expect(api.getCurrentUser).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps an abandoned session fenced through failed cleanup and retries before reading authority", async () => {
+    const abandoned = "pending:abandoned-session";
+    localStorage.setItem("secpal_browser_session_generation", abandoned);
+    const failedCleanup = new Error("Unable to clear prior scope");
+    vi.mocked(clearMembershipClientState)
+      .mockRejectedValueOnce(failedCleanup)
+      .mockRejectedValueOnce(failedCleanup)
+      .mockRejectedValueOnce(failedCleanup);
+
+    renderWorkAccess();
+    await waitFor(() =>
+      expect(clearMembershipClientState).toHaveBeenCalledOnce()
+    );
+    expect(authLifecycle.browserSessionGeneration()).toBe(abandoned);
+    expect(screen.getByTestId("session-status")).toHaveTextContent("network");
+    expect(api.getCurrentUser).not.toHaveBeenCalled();
+
+    const otherTabOperation = vi.fn().mockResolvedValue(undefined);
+    await expect(
+      authLifecycle.changeBrowserSession(otherTabOperation)
+    ).rejects.toBe(failedCleanup);
+    expect(otherTabOperation).not.toHaveBeenCalled();
+    expect(authLifecycle.browserSessionGeneration()).toBe(abandoned);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry session" }));
+    await waitFor(() =>
+      expect(clearMembershipClientState).toHaveBeenCalledTimes(3)
+    );
+    expect(authLifecycle.browserSessionGeneration()).toBe(abandoned);
+    expect(api.getMembershipContext).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry session" }));
+    expect(await screen.findByText("First")).toBeVisible();
+    expect(clearMembershipClientState).toHaveBeenCalledTimes(4);
+    expect(authLifecycle.browserSessionGeneration()).not.toMatch(/^pending:/);
+    expect(api.getCurrentUser).toHaveBeenCalledOnce();
+  });
+
+  it("settles the browser while offline when the initial authority read loses ownership", async () => {
+    let finishOldRead: (value: typeof identity) => void = () => {};
+    vi.mocked(api.getCurrentUser).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishOldRead = resolve;
+        })
+    );
+    renderWorkAccess();
+    await waitFor(() => expect(api.getCurrentUser).toHaveBeenCalledOnce());
+    expect(screen.getByTestId("session-status")).toHaveTextContent("Loading");
+
+    act(() => {
+      online = false;
+      window.dispatchEvent(new Event("offline"));
+    });
+    expect(screen.getByTestId("session-status")).toHaveTextContent("Settled");
+    await act(async () => finishOldRead(identity));
+    expect(api.getMembershipContext).not.toHaveBeenCalled();
+    expect(screen.getByTestId("work-context")).toHaveTextContent(
+      "No work context"
+    );
+
+    vi.mocked(api.getMembershipContext).mockResolvedValue(context("second"));
+    act(() => {
+      online = true;
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(await screen.findByText("Second")).toBeVisible();
+    expect(api.getCurrentUser).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects a concurrent switch started against a superseded browser generation", async () => {
     const initial = authLifecycle.browserSessionGeneration();
     const stale = vi.fn();
@@ -207,9 +283,11 @@ describe("Browser membership ownership", () => {
         new Promise<void>((resolve) => {
           permitFirst = resolve;
         }),
-      initial
+      { expectedGeneration: initial }
     );
-    const second = authLifecycle.changeBrowserSession(stale, initial);
+    const second = authLifecycle.changeBrowserSession(stale, {
+      expectedGeneration: initial,
+    });
     const rejection = expect(second).rejects.toMatchObject({
       name: "AbortError",
     });

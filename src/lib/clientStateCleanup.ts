@@ -172,4 +172,8 @@ export async function clearMembershipClientState(
       notifications.forEach((notification) => notification.close());
     }
   }
+  throwIfAborted(signal);
+  if (!isCurrent()) {
+    throw new DOMException("Membership cleanup superseded.", "AbortError");
+  }
 }
