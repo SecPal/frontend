@@ -6,6 +6,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from "@testing-library/react";
@@ -279,6 +280,31 @@ describe("Browser membership ownership", () => {
     expect(await screen.findByText("Second")).toBeVisible();
     expect(api.getCurrentUser).toHaveBeenCalledTimes(2);
   });
+
+  it.each([undefined, "pending:blocked-login"])(
+    "rejects direct login persistence behind a pending browser generation (%s)",
+    async (sessionGeneration) => {
+      const pending = "pending:blocked-login";
+      localStorage.setItem("secpal_browser_session_generation", pending);
+      vi.mocked(clearMembershipClientState).mockRejectedValueOnce(
+        new Error("Unable to clear prior scope")
+      );
+      const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+      await waitFor(() =>
+        expect(result.current.bootstrapRecoveryReason).toBe("network")
+      );
+
+      await act(async () =>
+        result.current.login(identity, undefined, sessionGeneration)
+      );
+
+      expect(result.current.user).toBeNull();
+      expect(result.current.membershipContext).toBeNull();
+      expect(api.getMembershipContext).not.toHaveBeenCalled();
+      expect(authStorage.setUser).not.toHaveBeenCalled();
+      expect(authLifecycle.browserSessionGeneration()).toBe(pending);
+    }
+  );
 
   it("starts settled without authority when already offline behind a shared transition", async () => {
     const abandoned = "pending:offline-start";

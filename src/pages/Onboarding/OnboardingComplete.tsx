@@ -31,6 +31,8 @@ import {
 import { Logo } from "../../components/Logo";
 import { LanguageSwitcher } from "../../components/LanguageSwitcher";
 import { useAuth } from "../../hooks/useAuth";
+import { authLifecycle } from "../../lib/authLifecycle";
+import { getAuthTransport } from "../../services/authTransport";
 import {
   completeOnboarding,
   validateOnboardingToken,
@@ -397,16 +399,24 @@ export function OnboardingComplete() {
         password: formData.password,
       };
 
-      const response = await completeOnboarding(data);
+      const { value: response, generation } =
+        getAuthTransport().kind === "browser-session"
+          ? await authLifecycle.changeBrowserSession((signal) =>
+              completeOnboarding(data, signal)
+            )
+          : { value: await completeOnboarding(data), generation: undefined };
 
-      // Store the new authenticated session user data
-      await login({
-        id: String(response.data.user.id),
-        email: response.data.user.email,
-        name: response.data.user.name,
-        emailVerified: response.data.user.email_verified === true,
-        employeeStatus: response.data.employee.status,
-      });
+      await login(
+        {
+          id: String(response.data.user.id),
+          email: response.data.user.email,
+          name: response.data.user.name,
+          emailVerified: response.data.user.email_verified === true,
+          employeeStatus: response.data.employee.status,
+        },
+        undefined,
+        generation
+      );
 
       // Success: Redirect to onboarding wizard
       navigate("/onboarding", {

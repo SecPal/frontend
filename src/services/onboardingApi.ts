@@ -283,13 +283,15 @@ export async function validateOnboardingToken(
  * @throws {OnboardingApiError} with response.status (422 for validation errors, 429 for rate limit) and optional retryAfterSeconds
  */
 export async function completeOnboarding(
-  data: OnboardingCompleteData
+  data: OnboardingCompleteData,
+  signal?: AbortSignal
 ): Promise<OnboardingCompleteResponse> {
   const locale = detectLocale();
 
   // Fetch CSRF cookie first (required by Laravel Sanctum SPA auth)
   const csrfResponse = await fetch(`${apiConfig.baseUrl}/sanctum/csrf-cookie`, {
     credentials: "include",
+    signal,
     headers: {
       "Accept-Language": locale,
     },
@@ -306,6 +308,7 @@ export async function completeOnboarding(
     method: "POST",
     body: JSON.stringify(data),
     credentials: "include",
+    signal,
     headers: {
       "Content-Type": "application/json",
       "Accept-Language": locale,

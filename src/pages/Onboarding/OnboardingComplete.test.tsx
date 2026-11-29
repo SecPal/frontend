@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { I18nProvider } from "@lingui/react";
 import { i18n } from "@lingui/core";
 import { messages as enMessages } from "../../locales/en/messages.mjs";
 import { OnboardingComplete } from "./OnboardingComplete";
+import { authLifecycle } from "../../lib/authLifecycle";
+import { installSerializedWebLocks } from "../../testUtils/serializedWebLocks";
 
 const { mockLogin, onboardingApiMocks } = vi.hoisted(() => ({
   mockLogin: vi.fn(),
@@ -26,13 +28,21 @@ vi.mock("../../hooks/useAuth", () => ({
 vi.mock("../../services/onboardingApi", () => onboardingApiMocks);
 
 describe("OnboardingComplete", () => {
+  let restoreWebLocks: () => void;
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    restoreWebLocks = installSerializedWebLocks();
     i18n.load("en", enMessages);
     i18n.activate("en");
     onboardingApiMocks.validateOnboardingToken.mockResolvedValue({
       data: { valid: true },
     });
+  });
+
+  afterEach(() => {
+    restoreWebLocks();
+    localStorage.clear();
   });
 
   it("keeps the completion card mounted while validating the onboarding link", () => {
@@ -63,18 +73,22 @@ describe("OnboardingComplete", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("fails closed when onboarding completion omits email_verified", async () => {
-    onboardingApiMocks.completeOnboarding.mockResolvedValue({
-      data: {
-        user: {
-          id: 1,
-          email: "new.guard@example.com",
-          name: "New Guard",
+  it("coordinates browser completion and fails closed when email_verified is omitted", async () => {
+    let requestGeneration: string | null = null;
+    onboardingApiMocks.completeOnboarding.mockImplementation(async () => {
+      requestGeneration = authLifecycle.browserSessionGeneration();
+      return {
+        data: {
+          user: {
+            id: 1,
+            email: "new.guard@example.com",
+            name: "New Guard",
+          },
+          employee: {
+            status: "pre_contract",
+          },
         },
-        employee: {
-          status: "pre_contract",
-        },
-      },
+      };
     });
 
     render(
@@ -112,14 +126,26 @@ describe("OnboardingComplete", () => {
     );
 
     await waitFor(() => {
-      expect(mockLogin).toHaveBeenCalledWith({
-        id: "1",
-        email: "new.guard@example.com",
-        name: "New Guard",
-        emailVerified: false,
-        employeeStatus: "pre_contract",
-      });
+      expect(mockLogin).toHaveBeenCalledWith(
+        {
+          id: "1",
+          email: "new.guard@example.com",
+          name: "New Guard",
+          emailVerified: false,
+          employeeStatus: "pre_contract",
+        },
+        undefined,
+        expect.any(String)
+      );
     });
+    expect(requestGeneration).toMatch(/^pending:/);
+    expect(onboardingApiMocks.completeOnboarding).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.any(AbortSignal)
+    );
+    expect(mockLogin.mock.calls[0]?.[2]).toBe(
+      authLifecycle.browserSessionGeneration()
+    );
   });
 
   it("keeps welcome, invalid-link, and rate-limit states on canonical theme tokens", async () => {

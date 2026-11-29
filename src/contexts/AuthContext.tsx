@@ -522,8 +522,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         : null;
       if (
         isBrowser &&
-        sessionGeneration !== undefined &&
-        generation !== sessionGeneration
+        (generation?.startsWith("pending:") ||
+          (sessionGeneration !== undefined && generation !== sessionGeneration))
       ) {
         return;
       }
@@ -1697,7 +1697,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }),
       bootstrapRecoveryReason,
       membershipContext: isBrowser
-        ? membershipGeneration === browserGeneration && isOnline()
+        ? membershipGeneration === browserGeneration &&
+          !browserGeneration?.startsWith("pending:") &&
+          isOnline()
           ? membershipContext
           : null
         : undefined,
