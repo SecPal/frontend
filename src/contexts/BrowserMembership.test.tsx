@@ -12,7 +12,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MembershipContext } from "@/types/api";
 import { useAuth } from "../hooks/useAuth";
-import { authLifecycle } from "../lib/authLifecycle";
+import {
+  authLifecycle,
+  BROWSER_SESSION_TRANSITION_TIMEOUT_MS,
+} from "../lib/authLifecycle";
 import { clearMembershipClientState } from "../lib/clientStateCleanup";
 import { AuthApiError } from "../services/AuthApiError";
 import * as api from "../services/authApi";
@@ -218,5 +221,63 @@ describe("Browser membership ownership", () => {
     await first;
     await rejection;
     expect(stale).not.toHaveBeenCalled();
+  });
+  it("cancels a stalled browser transition and releases the shared lock", async () => {
+    vi.useFakeTimers();
+    let observeStart: (signal: AbortSignal) => void = () => {};
+    const started = new Promise<AbortSignal>((resolve) => {
+      observeStart = resolve;
+    });
+    try {
+      const pending = authLifecycle.changeBrowserSession((signal) => {
+        observeStart(signal);
+        return new Promise<void>(() => {});
+      });
+      const rejection = expect(pending).rejects.toMatchObject({
+        name: "TimeoutError",
+      });
+      const signal = await started;
+      expect(authLifecycle.browserSessionGeneration()).toMatch(/^pending:/);
+
+      await vi.advanceTimersByTimeAsync(BROWSER_SESSION_TRANSITION_TIMEOUT_MS);
+      await rejection;
+      expect(signal.aborted).toBe(true);
+      await expect(
+        authLifecycle.changeBrowserSession(async () => true)
+      ).resolves.toMatchObject({ value: true });
+      expect(authLifecycle.browserSessionGeneration()).not.toMatch(/^pending:/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("cancels a queued browser transition before it can replace the current generation", async () => {
+    vi.useFakeTimers();
+    let release: () => void = () => {};
+    const held = navigator.locks.request(
+      "secpal-browser-session-transition",
+      { mode: "exclusive" },
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        })
+    );
+    const originalGeneration = authLifecycle.browserSessionGeneration();
+    const operation = vi.fn().mockResolvedValue(undefined);
+    try {
+      const queued = authLifecycle.changeBrowserSession(operation);
+      const rejection = expect(queued).rejects.toMatchObject({
+        name: "TimeoutError",
+      });
+      await vi.advanceTimersByTimeAsync(BROWSER_SESSION_TRANSITION_TIMEOUT_MS);
+      await rejection;
+      release();
+      await held;
+      await vi.runOnlyPendingTimersAsync();
+      expect(operation).not.toHaveBeenCalled();
+      expect(authLifecycle.browserSessionGeneration()).toBe(originalGeneration);
+    } finally {
+      release();
+      vi.useRealTimers();
+    }
   });
 });

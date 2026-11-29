@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, type BrowserContext, type Page } from "@playwright/test";
+import type { MembershipContext } from "../../src/types/api";
 import { installStoredAuthUser } from "../utils/passkeyAuthStorage";
 import {
   resolvePlaywrightApiBaseUrl,
@@ -64,7 +65,7 @@ async function ensureMockXsrfCookie(context: BrowserContext): Promise<void> {
 }
 
 export const offlineLiveMockUser = {
-  id: "42",
+  id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
   name: "Jane Example",
   email: "test@example.com",
   emailVerified: true,
@@ -129,8 +130,15 @@ export const offlineLiveMockOrganizationUnit = {
 
 export async function installMockAuthRoutes(
   context: BrowserContext,
-  user = offlineLiveMockUser
+  user = offlineLiveMockUser,
+  membershipContext: MembershipContext = { preference: "ask", memberships: [] }
 ): Promise<void> {
+  const identity = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    emailVerified: user.emailVerified,
+  };
   await ensureMockXsrfCookie(context);
 
   await context.route("**/health/ready", async (route) => {
@@ -188,7 +196,10 @@ export async function installMockAuthRoutes(
       headers: {
         "set-cookie": `${MOCK_SESSION_COOKIE_NAME}=authenticated; Path=/; SameSite=Lax${isHttps ? "; Secure" : ""}; HttpOnly`,
       },
-      body: JSON.stringify({ user }),
+      body: JSON.stringify({
+        user: identity,
+        membership_context: membershipContext,
+      }),
     });
   });
 
@@ -208,7 +219,18 @@ export async function installMockAuthRoutes(
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(user),
+      body: JSON.stringify(identity),
+    });
+  });
+
+  await context.route("**/v1/auth/membership-context", async (route) => {
+    const signedIn = requestHasMockSessionCookie(
+      await route.request().headerValue("cookie")
+    );
+    await route.fulfill({
+      status: signedIn ? 200 : 401,
+      json: signedIn ? membershipContext : { message: "Unauthenticated." },
+      headers: { "cache-control": "no-store" },
     });
   });
 

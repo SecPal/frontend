@@ -5,6 +5,7 @@ import { AUTH_LOGOUT_BARRIER_KEY } from "./offlineVaultKeys";
 import { awaitAbortable, throwIfAborted } from "./abortablePromise";
 import {
   AUTH_VAULT_LIFECYCLE_TIMEOUT_MS,
+  runWithAuthLifecycleLock,
   runWithOfflineVaultLifecycleLock,
 } from "./offlineVaultLifecycleLock";
 import { createSecureRandomToken } from "./secureRandom";
@@ -29,6 +30,7 @@ type LogoutCleanup =
 const CLEANUP_KEY_PREFIX = "auth_logout_cleanup:";
 const BROWSER_SESSION_GENERATION_KEY = "secpal_browser_session_generation";
 const BROWSER_SESSION_LOCK = "secpal-browser-session-transition";
+export const BROWSER_SESSION_TRANSITION_TIMEOUT_MS = 12_000;
 const LOGOUT_BARRIER_KEYS = {
   vault: AUTH_LOGOUT_BARRIER_KEY,
   sensitive: "auth_sensitive_logout_barrier",
@@ -153,17 +155,10 @@ class AuthLifecycle {
     operation: (signal: AbortSignal) => Promise<T>,
     expectedGeneration?: string | null
   ): Promise<{ value: T; generation: string }> {
-    const locks = globalThis.navigator?.locks;
-    if (!locks) {
-      throw new DOMException(
-        "Browser session changes require Web Locks.",
-        "NotSupportedError"
-      );
-    }
-    return locks.request(
+    return runWithAuthLifecycleLock(
       BROWSER_SESSION_LOCK,
-      { mode: "exclusive" },
-      async () => {
+      BROWSER_SESSION_TRANSITION_TIMEOUT_MS,
+      async (lockSignal) => {
         if (
           expectedGeneration !== undefined &&
           this.browserSessionGeneration() !== expectedGeneration
@@ -178,10 +173,8 @@ class AuthLifecycle {
         const owner = this.begin("membership");
         this.publishBrowserSessionGeneration(pending);
         try {
-          const value = await awaitAbortable(
-            operation(owner.signal),
-            owner.signal
-          );
+          const signal = AbortSignal.any([owner.signal, lockSignal]);
+          const value = await awaitAbortable(operation(signal), signal);
           if (!this.owns(owner)) {
             throw new DOMException(
               "Browser session change superseded.",
