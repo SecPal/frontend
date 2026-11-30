@@ -11,6 +11,15 @@ export * from "./notifications";
 export * from "./organizational";
 export * from "./release";
 
+export type AccessGrant = components["schemas"]["AccessGrant"];
+export type AccessAssignment = components["schemas"]["AccessAssignment"];
+export type AccessAssignmentListEntry =
+  components["schemas"]["AccessAssignmentListEntry"];
+export type AccessAssignmentList =
+  components["schemas"]["AccessAssignmentList"];
+export type AccessRecipient = components["schemas"]["AccessRecipient"];
+export type AccessRecipientPage = components["schemas"]["AccessRecipientPage"];
+
 export type AddressReferenceMeta =
   components["schemas"]["AddressReferenceMeta"];
 export type AddressStreetSuggestion =

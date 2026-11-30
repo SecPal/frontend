@@ -6,6 +6,46 @@
 
 export interface components {
   schemas: {
+    AccessRight: {
+      kind: "permission" | "role";
+      name: string;
+    };
+    AccessScope:
+      | { kind: "tenant" | "linked_employee" }
+      | {
+          kind: "establishment" | "customer" | "site" | "recipient_membership";
+          target_id: string;
+        };
+    AccessGrant: {
+      right: components["schemas"]["AccessRight"];
+      scopes: components["schemas"]["AccessScope"][];
+      valid_from: string;
+      valid_until: string | null;
+    };
+    AccessAssignment: {
+      id: string;
+      grant: components["schemas"]["AccessGrant"];
+      revoked_at: string | null;
+    };
+    AccessAssignmentList: {
+      data: components["schemas"]["AccessAssignmentListEntry"][];
+    };
+    AccessAssignmentListEntry: {
+      id: string;
+      grant: components["schemas"]["AccessGrant"];
+      revoked_at: string | null;
+      revocable: boolean;
+    };
+    AccessRecipient: {
+      membership_id: string;
+      display_name: string | null;
+      status: "active" | "planned" | "suspended";
+    };
+    AccessRecipientPage: {
+      active_membership_id: string;
+      data: components["schemas"]["AccessRecipient"][];
+      next_cursor: string | null;
+    };
     EmployeeBwrStatusUpdateRequest: {
       status: "pending" | "active" | "suspended" | "revoked";
       bwr_id?: string | null;

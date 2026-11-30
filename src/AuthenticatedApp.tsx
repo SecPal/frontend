@@ -45,6 +45,7 @@ const SiteCreate = lazy(routeModuleLoaders.siteCreate);
 const SiteDetail = lazy(routeModuleLoaders.siteDetail);
 const SiteEdit = lazy(routeModuleLoaders.siteEdit);
 const ActivityLogList = lazy(routeModuleLoaders.activityLogs);
+const AccessAdministrationPage = lazy(routeModuleLoaders.accessAdministration);
 
 function Home() {
   return (
@@ -179,6 +180,16 @@ export default function AuthenticatedApp() {
             element={
               <AppLayoutRoute>
                 <About />
+              </AppLayoutRoute>
+            }
+          />
+          <Route
+            path="/access-administration"
+            element={
+              <AppLayoutRoute>
+                <MembershipAccess>
+                  <AccessAdministrationPage />
+                </MembershipAccess>
               </AppLayoutRoute>
             }
           />

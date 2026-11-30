@@ -30,6 +30,10 @@ msgstr "Aktiviere ..."
 msgid "Legal Entity:"
 msgstr "Rechtsträger:"
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Next page"
+msgstr "Nächste Seite"
+
 #: src/pages/Login.tsx
 msgid "Second factor required"
 msgstr "Zweiter Faktor erforderlich"
@@ -148,6 +152,11 @@ msgstr "Kontaktdaten bearbeiten"
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Edit Phone"
 msgstr "Telefonnummer bearbeiten"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Linked employee"
+msgstr "Verknüpfte Mitarbeiterakte"
 
 #: src/pages/SourcePage.tsx
 msgid "Further links"
@@ -269,6 +278,10 @@ msgstr "SecPal ist unter AGPL-3.0-or-later mit zusätzlichen SecPal-Attributions
 msgid "This customer changed while you were editing, and the latest customer data could not be loaded. Reload the page before trying again."
 msgstr "Dieser Kunde wurde während Ihrer Bearbeitung geändert, und die neuesten Kundendaten konnten nicht geladen werden. Laden Sie die Seite neu, bevor Sie es erneut versuchen."
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Find a recipient"
+msgstr "Empfänger suchen"
+
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Verification method"
 msgstr "Methode zur Überprüfung"
@@ -328,6 +341,10 @@ msgstr "Eine rechtlich eigenständige Person oder Organisation, die im eigenen N
 #: src/components/AddressAutocompleteFields.tsx
 msgid "No address suggestions found."
 msgstr "Keine Adressvorschläge gefunden."
+
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Scope identifier"
+msgstr "Kennung des Geltungsbereichs"
 
 #: src/pages/ActivityLog/ActivityLogList.tsx
 msgid "More options"
@@ -502,6 +519,11 @@ msgstr "MFA-Aktion konnte nicht abgeschlossen werden."
 msgid "Imprint"
 msgstr "Impressum"
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Recipient membership"
+msgstr "Empfänger-Mitgliedschaft"
+
 #: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Invalid onboarding link. Please check your email and try again."
 msgstr "Ungültiger Onboarding-Link. Bitte prüfen Sie Ihre E-Mail und versuchen Sie es erneut."
@@ -546,6 +568,10 @@ msgstr "Name des Notfallkontakts ist erforderlich."
 #: src/components/CustomerEstablishmentFields.tsx
 msgid "Local contact name {number}"
 msgstr "Name des lokalen Kontakts {number}"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Access updated."
+msgstr "Der Zugriff wurde aktualisiert."
 
 #: src/components/OrganizationalUnitTree.tsx
 #: src/components/RouteGuardState.tsx
@@ -687,6 +713,8 @@ msgid "Maximum Assignable Rank"
 msgstr "Maximal zuordenbarer Rang"
 
 #: src/components/DomainAssignmentFields.tsx
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Sites/SiteDetail.tsx
 #: src/pages/Sites/SitesPage.tsx
@@ -821,6 +849,7 @@ msgstr "SecPal konnte Ihre Sitzung nicht bestätigen, weil die Sitzungsprüfung 
 msgid "Resided Until"
 msgstr "Wohnhaft bis"
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/ActivityLog/ActivityLogList.tsx
 #: src/pages/Customers/CustomersPage.tsx
 #: src/pages/Employees/EmployeeList.tsx
@@ -929,6 +958,10 @@ msgstr "Keine Ergebnisse gefunden"
 msgid "Enter your Bewacher ID or indicate that you do not know it."
 msgstr "Geben Sie Ihre Bewacher-ID ein, oder geben Sie an, dass Sie sie nicht kennen."
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Access assignments"
+msgstr "Zugriffszuweisungen"
+
 #: src/pages/Employees/EmployeeCreate.tsx
 msgid "Create New Employee"
 msgstr "Neuen Mitarbeiter anlegen"
@@ -945,6 +978,10 @@ msgstr "MFA-Status konnte nicht geladen werden."
 #: src/components/OrganizationalUnitFormDialog.tsx
 msgid "Help for {label}"
 msgstr "Hilfe zu „{label}“"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "First page"
+msgstr "Erste Seite"
 
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Delete Site"
@@ -1110,6 +1147,10 @@ msgstr "Niedrigste Rangnummer, die der Benutzer sehen kann (1 = CEO, höhere Zah
 msgid "Some establishment details could not be loaded."
 msgstr "Einige Details zu Betriebsstätten konnten nicht geladen werden."
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Revoke access"
+msgstr "Zugriff widerrufen"
+
 #: src/pages/SourcePage.tsx
 msgid "Copyright SecPal Contributors."
 msgstr "Copyright SecPal Contributors."
@@ -1163,6 +1204,10 @@ msgstr "Löschen"
 #: src/components/ScopeAssignmentForm.tsx
 msgid "Allow user to view/edit their own HR data"
 msgstr "Benutzer können ihre eigenen HR-Daten anzeigen/bearbeiten"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Checking recipient access…"
+msgstr "Zugriff auf Empfänger wird geprüft …"
 
 #: src/components/ScopeAssignmentForm.tsx
 msgid "Minimum Viewable Rank"
@@ -1223,6 +1268,11 @@ msgstr "Vorheriger Hash"
 msgid "Step 3: Self-access control"
 msgstr "Schritt 3: Kontrolle des Selbstzugriffs"
 
+#: src/components/application-layout.tsx
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Access administration"
+msgstr "Zugriffsverwaltung"
+
 #: src/components/ScopeAssignmentForm.tsx
 msgid "Step 1: Configure viewing permissions"
 msgstr "Schritt 1: Konfigurieren der Anzeigeberechtigungen"
@@ -1239,6 +1289,7 @@ msgstr "Vielen Dank für die Einreichung Ihrer Onboarding-Angaben. Unser HR-Team
 #: src/components/MoveOrganizationalUnitDialog.tsx
 #: src/components/OrganizationalUnitFormDialog.tsx
 #: src/components/ScopeAssignmentForm.tsx
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/Customers/CustomerCreate.tsx
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Customers/CustomerEdit.tsx
@@ -1258,6 +1309,10 @@ msgstr "Abbrechen"
 #: src/pages/Customers/CustomerCreate.tsx
 msgid "Failed to load establishments"
 msgstr "Betriebsstätten konnten nicht geladen werden"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Assignments are unavailable."
+msgstr "Die Zuweisungen sind nicht verfügbar."
 
 #: src/pages/ActivityLog/ActivityLogList.tsx
 #: src/pages/Customers/CustomersPage.tsx
@@ -1373,6 +1428,8 @@ msgstr "Dokumente"
 msgid "Added {0}"
 msgstr "Hinzugefügt am {0}"
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Site"
 msgstr "Objekt"
@@ -1449,6 +1506,7 @@ msgid "Enter the expiry date if the residence title is limited."
 msgstr "Geben Sie das Ablaufdatum an, wenn der Aufenthaltstitel befristet ist."
 
 #: src/components/OrganizationalUnitTree.tsx
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/Customers/CustomerCreate.tsx
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Customers/CustomerEdit.tsx
@@ -1491,6 +1549,10 @@ msgstr "Öffentliches Repository für {0} öffnen"
 #: src/pages/Onboarding/OnboardingSubmitted.tsx
 msgid "You're all set"
 msgstr "Onboarding abgeschlossen"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "This recipient is no longer available."
+msgstr "Dieser Empfänger ist nicht mehr verfügbar."
 
 #: src/pages/Customers/CustomerDetail.tsx
 msgid "Delete Customer"
@@ -1547,6 +1609,7 @@ msgstr "Kunde auswählen..."
 msgid "My Organization"
 msgstr "Meine Organisation"
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/Employees/EmployeeBwrPanel.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Suspended"
@@ -1572,6 +1635,10 @@ msgstr "Validierungsfehler"
 msgid "Required information"
 msgstr "Erforderliche Angaben"
 
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Valid until (local time, optional)"
+msgstr "Gültig bis (Ortszeit, optional)"
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "We couldn't prepare this step for file uploads. Please try saving your draft again."
 msgstr "Wir konnten diesen Schritt nicht für Dateiuploads vorbereiten. Bitte versuchen Sie erneut, Ihren Entwurf zu speichern."
@@ -1583,6 +1650,10 @@ msgstr "Der Kunde wurde angelegt, aber seine Betriebsstättenzuordnungen konnten
 #: src/components/MembershipAccess.tsx
 msgid "Open workspace"
 msgstr "Mandant öffnen"
+
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Role"
+msgstr "Rolle"
 
 #: src/components/MembershipAccess.tsx
 msgid "Choose a workspace"
@@ -1853,6 +1924,10 @@ msgstr "Rechtsträger-Stammdaten"
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Upload File"
 msgstr "Datei hochladen"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Planned"
+msgstr "Geplant"
 
 #: src/components/OrganizationalUnitFormDialog.tsx
 msgid "Controls whether this unit can receive new operational assignments."
@@ -2205,6 +2280,10 @@ msgstr "Keine Objekte gefunden"
 msgid "{label}: Valid"
 msgstr "{label}: Gültig"
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "No visible assignments."
+msgstr "Keine sichtbaren Zuweisungen."
+
 #: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Failed to complete onboarding. Please try again or contact support."
 msgstr "Das Onboarding konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut oder kontaktieren Sie den Support."
@@ -2548,6 +2627,10 @@ msgstr "E-Mail-Adresse ist erforderlich"
 msgid "Administrative status"
 msgstr "Administrativer Status"
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Confirm revocation"
+msgstr "Widerruf bestätigen"
+
 #: src/components/MoveOrganizationalUnitDialog.tsx
 msgid "Moving organizational units is not possible while offline. Please reconnect to make changes."
 msgstr "Das Verschieben von Organisationseinheiten ist im Offline-Modus nicht möglich. Bitte stellen Sie die Verbindung wieder her, um Änderungen vorzunehmen."
@@ -2572,6 +2655,10 @@ msgstr "Dieses Programm ist freie Software: Sie können es unter den Bedingungen
 msgid "Please upload at least one identity document file before continuing."
 msgstr "Bitte laden Sie mindestens eine Datei zum Ausweisdokument hoch, bevor Sie fortfahren."
 
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Right type"
+msgstr "Art des Rechts"
+
 #: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Please try again in about {retryAfterMinutes} minutes."
 msgstr "Bitte versuchen Sie es in etwa {retryAfterMinutes} Minuten erneut."
@@ -2595,6 +2682,14 @@ msgstr "Bitte geben Sie Ihre Bewacher-ID ein oder geben Sie an, dass Sie sie nic
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Invitation Mail Sent"
 msgstr "Einladungsmail verschickt"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "The requested right, targets or validity interval are invalid."
+msgstr "Das angeforderte Recht, die Ziele oder der Gültigkeitszeitraum sind ungültig."
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "SecPal could not update access. Try again."
+msgstr "SecPal konnte den Zugriff nicht aktualisieren. Versuche es erneut."
 
 #: src/pages/SourcePage.tsx
 msgid "Shared OpenAPI contracts and interface definitions used across SecPal components."
@@ -2680,6 +2775,10 @@ msgstr "E-Mail-Adresse"
 msgid "Current password to remove passkey"
 msgstr "Aktuelles Passwort zum Entfernen des Passkeys"
 
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Check the right, scope identifiers and validity interval."
+msgstr "Prüfe das Recht, die Kennungen und den Gültigkeitszeitraum."
+
 #: src/components/ScopeAssignmentForm.tsx
 msgid "User's own rank (FE{userRank}) is within viewable range. Should this user be able to view/edit their own HR data?"
 msgstr "Der eigene Rang des Benutzers (FE{userRank}) liegt im sichtbaren Bereich. Sollte dieser Benutzer seine eigenen HR-Daten einsehen/bearbeiten können?"
@@ -2708,6 +2807,8 @@ msgstr "Ich habe diese Wiederherstellungscodes sicher gespeichert und weiß, das
 #: src/components/DomainAssignmentFields.tsx
 #: src/components/OrganizationalUnitFormDialog.test.tsx
 #: src/components/OrganizationalUnitFormDialog.tsx
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
 #: src/pages/Employees/EmployeeList.tsx
 #: src/pages/Organization/OrganizationPage.test.tsx
@@ -2783,6 +2884,10 @@ msgstr "Instanz prüfen"
 #: src/pages/Sites/SiteEdit.tsx
 msgid "Loading site form"
 msgstr "Objektformular wird geladen"
+
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Grant access"
+msgstr "Zugriff erteilen"
 
 #: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Confirm Password"
@@ -3103,6 +3208,10 @@ msgstr "Bitte korrigieren Sie die hervorgehobenen Felder vor dem Absenden."
 msgid "A Bewacher ID is issued for registration in the Bewacherregister."
 msgstr "Eine Bewacher-ID wird für die Meldung im Bewacherregister ausgestellt."
 
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Remove scope"
+msgstr "Geltungsbereich entfernen"
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Submit for Review"
 msgstr "Zur Überprüfung einreichen"
@@ -3284,6 +3393,10 @@ msgstr "Aufenthaltstitel gültig bis"
 msgid "Save"
 msgstr "Speichern"
 
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Permission"
+msgstr "Berechtigung"
+
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "No postal address stored yet."
 msgstr "Noch keine Postanschrift hinterlegt."
@@ -3303,6 +3416,11 @@ msgstr "© OpenStreetMap-Mitwirkende"
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "Ask your supervisor for the SecPal instance URL before continuing."
 msgstr "Fragen Sie Ihren Vorgesetzten nach der SecPal Instanz-URL, bevor Sie fortfahren."
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Entire workspace"
+msgstr "Gesamter Arbeitsbereich"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Failed to save draft"
@@ -3383,6 +3501,10 @@ msgstr "Optionale Beschreibung..."
 #: src/pages/Login.tsx
 msgid "Checking passkey availability…"
 msgstr "Passkey-Verfügbarkeit wird geprüft…"
+
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Permission or role name"
+msgstr "Name der Berechtigung oder Rolle"
 
 #: src/lib/errorUtils.ts
 msgid "This action could not be completed because the data changed in the meantime. Please reload and try again."
@@ -3509,9 +3631,21 @@ msgstr "Kunde nicht gefunden"
 msgid "About"
 msgstr "Über uns"
 
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Valid from (local time, optional)"
+msgstr "Gültig ab (Ortszeit, optional)"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Loading assignments…"
+msgstr "Zuweisungen werden geladen …"
+
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Passkeys"
 msgstr "Passkeys"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Checking the selected recipient…"
+msgstr "Ausgewählter Empfänger wird geprüft …"
 
 #: src/components/NotificationPreferences.tsx
 msgid "Send Test"
@@ -3585,6 +3719,10 @@ msgstr "Rechtliches"
 #: src/pages/Organization/OrganizationPage.tsx
 msgid "Assignment status"
 msgstr "Zuweisungsstatus"
+
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Scope type"
+msgstr "Art des Geltungsbereichs"
 
 #: src/components/NotificationPreferences.tsx
 msgid "SecPal could not sync this browser's notification registration with the server. Refresh the app and try again."
@@ -3667,6 +3805,14 @@ msgstr "Passkey hinzufügen"
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Emergency Contact Relationship"
 msgstr "Beziehung des Notfallkontakts"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "Access changed while you were working. Review the current selection and try again."
+msgstr "Der Zugriff hat sich geändert. Prüfe die aktuelle Auswahl und versuche es erneut."
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "No recipients are available."
+msgstr "Es sind keine Empfänger verfügbar."
 
 #: src/components/ScopeAssignmentForm.tsx
 msgid "0 or empty for non-leadership only"
@@ -3822,10 +3968,15 @@ msgstr "Der Passkey wurde entfernt, aber die aktualisierte Liste konnte nicht ge
 msgid "Validating onboarding link"
 msgstr "Onboarding-Link wird geprüft"
 
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/Employees/EmployeeBwrPanel.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Revoked"
 msgstr "Widerrufen"
+
+#: src/pages/AccessAdministration/AccessAdministrationPage.tsx
+msgid "This access operation is unavailable."
+msgstr "Diese Zugriffsaktion ist nicht verfügbar."
 
 #: src/pages/Employees/EmployeeList.tsx
 msgid "Employee Management"
@@ -3997,6 +4148,10 @@ msgstr "Einige Namen von Rechtsträgern oder Betriebsstätten sind vorübergehen
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "File upload failed with HTTP status {0}."
 msgstr "Datei-Upload fehlgeschlagen (HTTP-Status {0})."
+
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Add scope"
+msgstr "Geltungsbereich hinzufügen"
 
 #: src/components/notificationInstallationsErrorMessage.ts
 msgid "This deployment's notification configuration changed. Refresh SecPal and enable notifications again if the browser prompts you."

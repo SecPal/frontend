@@ -9,6 +9,7 @@ import { useLocation, useNavigate } from "react-router";
 import {
   CircleUserRound,
   Home,
+  KeyRound,
   MapPinned,
   Settings,
   SquareChartGantt,
@@ -29,6 +30,10 @@ import {
 } from "@/ui/breadcrumb";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/ui/sidebar";
 import { useAuth } from "../hooks/useAuth";
+import {
+  useAccessAdministrationContext,
+  useAccessRecipientPage,
+} from "../hooks/useAccessRecipientPage";
 import { usePrefetch } from "../hooks/usePrefetch";
 import { useUserCapabilities } from "../hooks/useUserCapabilities";
 import { getAuthTransport } from "../services/authTransport";
@@ -65,6 +70,13 @@ export function ApplicationLayout({ children }: { children: React.ReactNode }) {
   const { i18n } = useLingui();
   const activeLocale = i18n.locale;
   const capabilities = useUserCapabilities();
+  const administration = useAccessAdministrationContext();
+  const discovery = useAccessRecipientPage(
+    administration?.id ?? null,
+    administration?.generation,
+    administration?.id ?? ""
+  );
+  const canDiscoverRecipients = discovery.status === "ready";
   const { prefetchPathsOnIdle } = usePrefetch();
   const authTransport = useMemo(() => getAuthTransport(), []);
   const navigate = useNavigate();
@@ -176,6 +188,14 @@ export function ApplicationLayout({ children }: { children: React.ReactNode }) {
             isActive: isCurrentPath("/activity-logs"),
           }
         : null,
+      canDiscoverRecipients
+        ? {
+            title: t`Access administration`,
+            url: "/access-administration",
+            icon: KeyRound,
+            isActive: isCurrentPath("/access-administration"),
+          }
+        : null,
     ].filter(isDefined);
   }, [
     activeLocale,
@@ -184,6 +204,7 @@ export function ApplicationLayout({ children }: { children: React.ReactNode }) {
     capabilities.employees,
     capabilities.organization,
     capabilities.sites,
+    canDiscoverRecipients,
     isCurrentPath,
     location.pathname,
   ]);
