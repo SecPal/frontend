@@ -6,8 +6,7 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react";
 import { Trans } from "@lingui/react/macro";
 import { useResourceRead } from "@/hooks/useResourceRead";
-import { useUserCapabilities } from "@/hooks/useUserCapabilities";
-import { getAuthTransport } from "@/services/authTransport";
+import { useMayRequestEstablishmentData } from "@/hooks/useMayRequestEstablishmentData";
 import { listCustomerLookups } from "@/services/customerDomainApi";
 import { listEstablishments } from "@/services/establishmentApi";
 import { Field, FieldError, FieldLabel } from "@/ui";
@@ -35,10 +34,7 @@ export function SiteAssignmentFields({
   errors,
 }: SiteAssignmentFieldsProps) {
   const { _ } = useLingui();
-  const { organization } = useUserCapabilities();
-  // The protected native Site route can ask the API for its scoped catalog.
-  const canListEstablishments =
-    organization || getAuthTransport().kind === "native-bridge";
+  const canListEstablishments = useMayRequestEstablishmentData();
   const readEstablishments = useCallback(
     (signal: AbortSignal) =>
       canListEstablishments ? listEstablishments(signal) : Promise.resolve([]),
@@ -72,22 +68,32 @@ export function SiteAssignmentFields({
     existing !== undefined &&
     existing.establishment_id === value.establishment_id &&
     existing.customer_id === value.customer_id;
-  const ready =
-    keepExisting ||
-    (selectedEstablishmentAvailable &&
-      selectableCustomers.some((item) => item.id === value.customer_id));
+  function canSelectCustomer(customerId: string): boolean {
+    return (
+      (existing?.establishment_id === value.establishment_id &&
+        existing.customer_id === customerId) ||
+      (selectedEstablishmentAvailable &&
+        selectableCustomers.some((item) => item.id === customerId))
+    );
+  }
+  const ready = canSelectCustomer(value.customer_id);
 
   useEffect(() => onReadyChange(ready), [onReadyChange, ready]);
 
   function changeEstablishment(establishmentId: string) {
-    onReadyChange(false);
+    const keepsRelationship = establishmentId === existing?.establishment_id;
+    onReadyChange(keepsRelationship);
     onChange({
       establishment_id: establishmentId,
-      customer_id:
-        establishmentId === existing?.establishment_id
-          ? existing.customer_id
-          : (fixedCustomerId ?? ""),
+      customer_id: keepsRelationship
+        ? existing.customer_id
+        : (fixedCustomerId ?? ""),
     });
+  }
+
+  function changeCustomer(customerId: string) {
+    onReadyChange(canSelectCustomer(customerId));
+    onChange({ ...value, customer_id: customerId });
   }
 
   return (
@@ -143,10 +149,7 @@ export function SiteAssignmentFields({
           aria-describedby={
             errors.customer_id?.length ? "site-customer-error" : undefined
           }
-          onChange={(event) => {
-            onReadyChange(false);
-            onChange({ ...value, customer_id: event.target.value });
-          }}
+          onChange={(event) => changeCustomer(event.target.value)}
           disabled={
             Boolean(fixedCustomerId) || selectableCustomers.length === 0
           }

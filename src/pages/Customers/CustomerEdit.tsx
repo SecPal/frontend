@@ -38,7 +38,7 @@ import {
 } from "../../services/customersApi";
 import { listEstablishments } from "@/services/establishmentApi";
 import { useResourceRead } from "@/hooks/useResourceRead";
-import { useUserCapabilities } from "@/hooks/useUserCapabilities";
+import { useMayRequestEstablishmentData } from "@/hooks/useMayRequestEstablishmentData";
 import {
   customerEditIntentFromCustomer,
   emptyCustomerAssignment,
@@ -72,7 +72,7 @@ export default function CustomerEdit() {
   const [editBaseline, setEditBaseline] = useState<CustomerEditIntent | null>(
     null
   );
-  const canLoadOptions = useUserCapabilities().organization;
+  const canLoadOptions = useMayRequestEstablishmentData();
   const readEstablishments = useCallback(
     (signal: AbortSignal) =>
       canLoadOptions ? listEstablishments(signal) : Promise.resolve([]),

@@ -81,12 +81,16 @@ describe("SiteCreate", () => {
     ]);
   });
 
-  it("creates a site using only the selected authorized flat relationship and existing address entry", async () => {
+  it("submits the final approved relationship after switching between eligible customers", async () => {
     const user = userEvent.setup();
     const establishment = establishmentFixture();
+    vi.mocked(listCustomerLookups).mockResolvedValueOnce([
+      { id: "customer-1", name: "Customer One" },
+      { id: "customer-2", name: "Customer Two" },
+    ]);
     vi.mocked(createSite).mockResolvedValue({
       id: "site-1",
-      customer_id: "customer-1",
+      customer_id: "customer-2",
       establishment_id: establishment.id,
       site_number: "OBJ-2026-001",
       name: "Terminal",
@@ -104,6 +108,9 @@ describe("SiteCreate", () => {
     await user.selectOptions(screen.getByLabelText("Establishment"), "est-1");
     await screen.findByRole("option", { name: "Customer One" });
     await user.selectOptions(screen.getByLabelText("Customer"), "customer-1");
+    expect(screen.getByRole("button", { name: "Create Site" })).toBeEnabled();
+    await user.selectOptions(screen.getByLabelText("Customer"), "customer-2");
+    expect(screen.getByRole("button", { name: "Create Site" })).toBeEnabled();
     fillSiteFields();
 
     await user.click(screen.getByRole("button", { name: "Create Site" }));
@@ -113,7 +120,7 @@ describe("SiteCreate", () => {
       expect.any(AbortSignal)
     );
     expect(createSite).toHaveBeenCalledExactlyOnceWith({
-      customer_id: "customer-1",
+      customer_id: "customer-2",
       establishment_id: "est-1",
       name: "Terminal",
       type: "permanent",

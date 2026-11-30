@@ -10,6 +10,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import CustomerEdit from "./CustomerEdit";
 import * as customersApi from "../../services/customersApi";
 import * as domainApi from "../../services/customerDomainApi";
+import { useUserCapabilities } from "@/hooks/useUserCapabilities";
+import * as authTransport from "@/services/authTransport";
 import { listEstablishments } from "@/services/establishmentApi";
 import { establishmentFixture } from "@/testUtils/establishmentFixture";
 import type { CustomerTransactionalEditResult as Customer } from "@/types/api/customers";
@@ -26,7 +28,7 @@ vi.mock("../../services/customersApi", async (importOriginal) => {
 vi.mock("../../services/customerDomainApi");
 vi.mock("@/services/establishmentApi", () => ({ listEstablishments: vi.fn() }));
 vi.mock("@/hooks/useUserCapabilities", () => ({
-  useUserCapabilities: () => ({ organization: true }),
+  useUserCapabilities: vi.fn(),
 }));
 const navigate = vi.fn();
 vi.mock("react-router", async () => ({
@@ -108,6 +110,9 @@ function expectNoLegacyWrites() {
 describe("CustomerEdit", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(useUserCapabilities).mockReturnValue({
+      organization: true,
+    } as ReturnType<typeof useUserCapabilities>);
     vi.mocked(listEstablishments).mockResolvedValue([
       establishmentFixture(),
       establishmentFixture({ id: "est-2", name: "Hamburg" }),
@@ -147,6 +152,34 @@ describe("CustomerEdit", () => {
     );
     expect(domainApi.listAllCustomerEstablishments).not.toHaveBeenCalled();
     expect(screen.queryByText(/legal entity/i)).toBeNull();
+  });
+
+  it("loads the independently authorized establishment catalog for a native customer editor", async () => {
+    vi.mocked(useUserCapabilities).mockReturnValue({
+      organization: false,
+    } as ReturnType<typeof useUserCapabilities>);
+    const browser = authTransport.getAuthTransport();
+    const bridge = vi.spyOn(authTransport, "getAuthTransport").mockReturnValue({
+      ...browser,
+      kind: "native-bridge",
+    });
+
+    try {
+      renderPage();
+      const add = await screen.findByRole("button", {
+        name: /add establishment/i,
+      });
+      await waitFor(() => expect(add).toBeEnabled());
+      expect(listEstablishments).toHaveBeenCalledExactlyOnceWith(
+        expect.any(AbortSignal)
+      );
+      await userEvent.click(add);
+      expect(
+        screen.getByRole("combobox", { name: "Establishment 2" })
+      ).toBeVisible();
+    } finally {
+      bridge.mockRestore();
+    }
   });
 
   it("submits master data and the complete desired assignments atomically", async () => {

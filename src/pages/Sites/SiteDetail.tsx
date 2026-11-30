@@ -47,6 +47,7 @@ import { formatDate } from "../../lib/dateUtils";
 import { isSafeMailtoTarget, isSafeTelTarget } from "../../utils/safeUrl";
 import { useUserCapabilities } from "../../hooks/useUserCapabilities";
 import { useResourceRead } from "@/hooks/useResourceRead";
+import { useMayRequestEstablishmentData } from "@/hooks/useMayRequestEstablishmentData";
 import { getEstablishment } from "@/services/establishmentApi";
 
 import { formatBusinessAddress, formatStreetLine } from "@/lib/businessAddress";
@@ -64,8 +65,9 @@ export default function SiteDetail() {
   const [deleting, setDeleting] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const customer = site?.id === id ? site?.customer : undefined;
+  const canReadEstablishments = useMayRequestEstablishmentData();
   const establishmentId =
-    capabilities.organization && site?.id === id
+    canReadEstablishments && site?.id === id
       ? site?.establishment_id
       : undefined;
   const readEstablishment = useCallback(

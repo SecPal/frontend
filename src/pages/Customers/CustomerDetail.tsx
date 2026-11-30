@@ -24,6 +24,7 @@ import { SectionSkeleton } from "@/ui";
 import { deleteCustomer, getCustomer } from "../../services/customersApi";
 import type { Customer } from "@/types/api/customers";
 import { useResourceRead } from "@/hooks/useResourceRead";
+import { useMayRequestEstablishmentData } from "@/hooks/useMayRequestEstablishmentData";
 import { listEstablishments } from "@/services/establishmentApi";
 import {
   Alert,
@@ -77,8 +78,9 @@ export default function CustomerDetail() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const customerEstablishments =
     customer?.id === id ? customer?.customer_establishments : undefined;
+  const canReadEstablishments = useMayRequestEstablishmentData();
   const canLoadNames =
-    capabilities.organization && Boolean(customerEstablishments?.length);
+    canReadEstablishments && Boolean(customerEstablishments?.length);
   const readEstablishments = useCallback(
     (signal: AbortSignal) =>
       canLoadNames ? listEstablishments(signal) : Promise.resolve([]),
