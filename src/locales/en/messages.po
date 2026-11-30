@@ -334,6 +334,10 @@ msgid "More options"
 msgstr "More options"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
+msgid "The contractual employment start is unavailable. Please contact HR."
+msgstr "The contractual employment start is unavailable. Please contact HR."
+
+#: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Failed to delete file"
 msgstr "Failed to delete file"
 
@@ -1407,6 +1411,10 @@ msgstr "The selected instance could not be applied. Please try again."
 #: src/components/VerificationDots.tsx
 msgid "{label}: Pending"
 msgstr "{label}: Pending"
+
+#: src/pages/Onboarding/OnboardingWizard.tsx
+msgid "Several employment periods could apply. Please contact HR."
+msgstr "Several employment periods could apply. Please contact HR."
 
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Coordinates"

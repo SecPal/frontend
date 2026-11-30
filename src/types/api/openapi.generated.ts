@@ -392,6 +392,42 @@ export interface components {
       authorization: components["schemas"]["ResourceUiAuthorization"] | null;
     };
 
+    NullableApiTimestamp: components["schemas"]["ApiTimestamp"] | null;
+    EmployeeStatus:
+      "applicant" | "pre_contract" | "active" | "on_leave" | "terminated";
+    OnboardingEmploymentStart:
+      | {
+          /** @constant */
+          status: "available";
+          /** Format: date */
+          date: string;
+        }
+      | {
+          /** @enum {string} */
+          status: "missing" | "ambiguous";
+          date: null;
+        };
+    OnboardingStepsResponse: {
+      data: {
+        /**
+         * Format: uuid
+         * @example 550e8400-e29b-41d4-a716-446655440000
+         */
+        employee_id: string;
+        status: components["schemas"]["EmployeeStatus"];
+        employment_start: components["schemas"]["OnboardingEmploymentStart"];
+        /** @description Runtime onboarding steps payload stored on the employee record. */
+        onboarding_steps?: {
+          [key: string]: unknown;
+        } | null;
+        /** @example 2025-03-08T10:00:00Z */
+        onboarding_started_at?: components["schemas"]["NullableApiTimestamp"];
+        /** @example false */
+        onboarding_completed: boolean;
+        /** @example null */
+        onboarding_completed_at?: components["schemas"]["NullableApiTimestamp"];
+      };
+    };
     MembershipUnavailable: {
       /** @constant */
       message: "This membership is unavailable.";

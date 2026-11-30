@@ -334,6 +334,10 @@ msgid "More options"
 msgstr "weitere Optionen"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
+msgid "The contractual employment start is unavailable. Please contact HR."
+msgstr "Der vertragliche Beschäftigungsbeginn ist nicht verfügbar. Bitte wenden Sie sich an die Personalabteilung."
+
+#: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Failed to delete file"
 msgstr "Datei konnte nicht gelöscht werden"
 
@@ -1407,6 +1411,10 @@ msgstr "Die ausgewählte Instanz konnte nicht angewendet werden. Bitte versuchen
 #: src/components/VerificationDots.tsx
 msgid "{label}: Pending"
 msgstr "{label}: Ausstehend"
+
+#: src/pages/Onboarding/OnboardingWizard.tsx
+msgid "Several employment periods could apply. Please contact HR."
+msgstr "Mehrere Beschäftigungsperioden kommen infrage. Bitte wenden Sie sich an die Personalabteilung."
 
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Coordinates"

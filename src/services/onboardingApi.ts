@@ -1,10 +1,15 @@
 // SPDX-FileCopyrightText: 2025-2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { EmployeeStatus } from "@/types/api";
+import type {
+  EmployeeStatus,
+  OnboardingEmploymentStart,
+  OnboardingStepsResponse,
+} from "@/types/api";
 import { apiConfig } from "../config";
 import { detectLocale } from "../i18n";
 import { createSecureRandomToken } from "../lib/secureRandom";
+import { isValidIsoCalendarDate } from "../utils/localDate";
 import { ApiError } from "./ApiError";
 import { apiFetch, getCsrfTokenFromCookie } from "./csrf";
 
@@ -322,6 +327,45 @@ export async function completeOnboarding(
   }
 
   return response.json();
+}
+
+export async function fetchOnboardingEmploymentStart(
+  expectedEmployeeId: string,
+  signal: AbortSignal
+): Promise<OnboardingEmploymentStart> {
+  const response = await apiFetch(`${apiConfig.baseUrl}/v1/onboarding/steps`, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (!response.ok) {
+    const error = await parseErrorData(response);
+    throw buildOnboardingApiError(response, error);
+  }
+
+  const payload =
+    (await response.json()) as Partial<OnboardingStepsResponse> | null;
+  const progress = payload?.data;
+  const start = progress?.employment_start;
+  if (
+    progress?.employee_id === expectedEmployeeId &&
+    progress.status === "pre_contract"
+  ) {
+    if (
+      start?.status === "available" &&
+      typeof start.date === "string" &&
+      isValidIsoCalendarDate(start.date)
+    ) {
+      return { status: start.status, date: start.date };
+    }
+    if (
+      (start?.status === "missing" || start?.status === "ambiguous") &&
+      start.date === null
+    ) {
+      return { status: start.status, date: null };
+    }
+  }
+  throw new ApiError("Invalid linked onboarding employment start");
 }
 
 /**

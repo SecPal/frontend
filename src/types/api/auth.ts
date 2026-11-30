@@ -27,6 +27,8 @@ export type UiAuthorizationContext = Schemas["UiAuthorizationContext"];
 export type UiResourceAction = Schemas["UiResourceAction"];
 export type UiResourceKind = Schemas["UiResourceKind"];
 export type UiTargetlessAction = Schemas["UiTargetlessAction"];
+export type OnboardingEmploymentStart = Schemas["OnboardingEmploymentStart"];
+export type OnboardingStepsResponse = Schemas["OnboardingStepsResponse"];
 
 export type AuthenticatedUserId = number | string;
 
