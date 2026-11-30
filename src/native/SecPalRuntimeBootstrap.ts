@@ -68,6 +68,10 @@ function getRuntimeBootstrapBridge(): SecPalRuntimeBootstrapBridge | null {
   return candidate as SecPalRuntimeBootstrapBridge;
 }
 
+export function hasNativeRuntimeBootstrapBridge(): boolean {
+  return getRuntimeBootstrapBridge() !== null;
+}
+
 function resolveApiOrigin(rawApiBaseUrl: string): string {
   const url = new URL(rawApiBaseUrl);
 

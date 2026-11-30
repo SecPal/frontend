@@ -112,6 +112,10 @@ msgstr "Kunde bearbeiten"
 msgid "Delete \"{unitName}\"?"
 msgstr "\"{unitName}\" löschen?"
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Open this account link in your browser."
+msgstr "Öffnen Sie diesen Kontolink in Ihrem Browser."
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Skip this step"
 msgstr "Diesen Schritt überspringen"

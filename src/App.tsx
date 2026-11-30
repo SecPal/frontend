@@ -44,10 +44,15 @@ import {
   type IdentityLink,
   type IdentityLinkKind,
 } from "./lib/identityLink";
-import { SecPalRuntimeBootstrap, type SecPalRuntimeInfo } from "./native";
+import {
+  hasNativeRuntimeBootstrapBridge,
+  SecPalRuntimeBootstrap,
+  type SecPalRuntimeInfo,
+} from "./native";
 import { Login, type LoginRuntimeBootstrapSummary } from "./pages/Login";
 import {
   ForgotPasswordPage,
+  IdentityLinkBrowserRequiredPage,
   IdentityOperationPage,
 } from "./pages/Identity/IdentityOperationPage";
 import { SourcePage } from "./pages/SourcePage";
@@ -57,7 +62,7 @@ import {
   getApiBaseUrl,
   setRuntimeApiBaseUrlOverride,
 } from "./config";
-import { isAndroidMockSurface } from "./platform/appSurface";
+import { isAndroidMockSurface, isWebSurface } from "./platform/appSurface";
 import type { BootstrapConfiguration } from "@/types/api";
 
 const LOGIN_ROUTE_BOOTSTRAP_INTERACTIVE_DELAY_MS = 1000;
@@ -183,6 +188,11 @@ const IdentityProofContext = createContext<{
   discardProof: () => void;
 }>({ proof: null, revision: 0, discardProof: () => undefined });
 
+function allowsIdentityProofs() {
+  // Mailbox links belong to the issuing web application and carry no instance binding.
+  return isWebSurface && !hasNativeRuntimeBootstrapBridge();
+}
+
 function IdentityProofEntry({
   pathname,
   hash,
@@ -194,7 +204,7 @@ function IdentityProofEntry({
 }) {
   const location = useLocation();
   const [attempt, setAttempt] = useState(() => ({
-    proof: readIdentityLink(hash),
+    proof: allowsIdentityProofs() ? readIdentityLink(hash) : null,
     revision: 0,
   }));
 
@@ -214,7 +224,7 @@ function IdentityProofEntry({
       }
       const hash = window.location.hash;
       if (!hash && event.type === "hashchange") return;
-      const proof = readIdentityLink(hash);
+      const proof = allowsIdentityProofs() ? readIdentityLink(hash) : null;
       if (hash || window.location.search) scrubUrl();
       setAttempt(({ revision }) => ({ proof, revision: revision + 1 }));
     }
@@ -274,6 +284,9 @@ function IdentityProofBoundary({ children }: { children: ReactNode }) {
 
 function IdentityFlowRoute({ kind }: { kind: IdentityLinkKind }) {
   const { proof, revision, discardProof } = useContext(IdentityProofContext);
+  if (!allowsIdentityProofs()) {
+    return <IdentityLinkBrowserRequiredPage />;
+  }
   return (
     <IdentityOperationPage
       key={revision}
@@ -492,7 +505,9 @@ function NativeRuntimeDiscoveryGate({
   const effectiveLoginRuntimeBootstrap =
     loginRuntimeBootstrap ?? androidMockRuntimeBootstrap;
   const normalizedPathname = normalizePathname(pathname);
-  const bypassRuntimeDiscovery = normalizedPathname === "/source";
+  const bypassRuntimeDiscovery =
+    normalizedPathname === "/source" ||
+    (isIdentityLinkRoute(normalizedPathname) && !allowsIdentityProofs());
 
   const revokeCurrentRuntimeSession = useCallback(async () => {
     try {

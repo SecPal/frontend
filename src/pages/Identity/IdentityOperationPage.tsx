@@ -7,6 +7,10 @@ import { Link, useNavigate } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
 import type { IdentityLink, IdentityLinkKind } from "@/lib/identityLink";
 import { useIdentitySubmission } from "@/hooks/useIdentitySubmission";
+import {
+  LoginHeaderControls,
+  LoginLegalFooter,
+} from "@/components/LoginLegalMenu";
 import { PublicRouteLoader } from "@/components/PublicRouteLoader";
 import { getAuthTransport } from "@/services/authTransport";
 import {
@@ -17,7 +21,17 @@ import {
   resetPassword,
 } from "@/services/identityOperationsApi";
 import type { components } from "@/types/api/openapi.generated";
-import { Button, Card, CardContent, Field, FieldLabel, Input } from "@/ui";
+import {
+  Button,
+  Card,
+  CardContent,
+  Field,
+  FieldLabel,
+  Input,
+  LoginCardHeader,
+  LoginCardTitle,
+  LoginShell,
+} from "@/ui";
 
 import { OperationFeedback } from "./OperationFeedback";
 
@@ -51,6 +65,21 @@ function LoginLink() {
     <Link replace to="/login" className="text-primary underline">
       <Trans>Back to sign-in</Trans>
     </Link>
+  );
+}
+
+export function IdentityLinkBrowserRequiredPage() {
+  return (
+    <LoginShell>
+      <LoginHeaderControls />
+      <LoginCardHeader className="w-full max-w-sm flex-1 justify-center py-16">
+        <LoginCardTitle>
+          <Trans>Open this account link in your browser.</Trans>
+        </LoginCardTitle>
+        <LoginLink />
+      </LoginCardHeader>
+      <LoginLegalFooter />
+    </LoginShell>
   );
 }
 

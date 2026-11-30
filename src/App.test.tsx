@@ -498,15 +498,31 @@ describe("App", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("requires a configured instance before opening account proof flows in native mode", async () => {
-    window.history.replaceState({}, "", "/verify-email");
-    createAndroidRuntimeBootstrapBridge({ configured: false });
-    clearXsrfCookie();
+  it.each([false, true])(
+    "directs a mailbox link to the browser with Android configured=%s",
+    async (configured) => {
+      const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+      clearXsrfCookie();
+      createAndroidRuntimeBootstrapBridge({ configured });
+      window.history.replaceState(
+        {},
+        "",
+        `/reset-password#operationId=${id}&token=synthetic-native-mailbox-proof`
+      );
 
-    await renderWithI18n(<App />);
+      await renderWithI18n(<App />);
 
-    expect(await screen.findByLabelText(/instance url/i)).toBeInTheDocument();
-  });
+      expect(
+        await screen.findByText("Open this account link in your browser.")
+      ).toBeVisible();
+      expect(window.location.hash).toBe("");
+      expect(
+        screen.queryByLabelText("New password", { exact: true })
+      ).toBeNull();
+      expect(screen.queryByLabelText(/instance url/i)).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    }
+  );
 
   it("scrubs mailbox proof before any request and keeps it only in the active flow", async () => {
     clearXsrfCookie();
