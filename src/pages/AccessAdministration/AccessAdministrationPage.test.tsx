@@ -3,13 +3,21 @@
 
 import { setupI18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AccessAssignmentListEntry,
   AccessRecipient,
+  AccessRecipientPage,
   MembershipUiAuthorization,
 } from "@/types/api";
 import type { AuthContextType } from "../../contexts/auth-context";
@@ -67,8 +75,8 @@ const authorization: MembershipUiAuthorization = {
 };
 const i18n = setupI18n({ locale: "en", messages: { en: {} } });
 
-function showPage(
-  administration: MembershipUiAuthorization["administration"] = authorization.administration
+function mockAuthority(
+  administration: MembershipUiAuthorization["administration"]
 ) {
   const auth = {
     membershipContext: {
@@ -88,13 +96,24 @@ function showPage(
     },
   } satisfies Pick<AuthContextType, "membershipContext" | "uiAuthorization">;
   vi.mocked(useAuth).mockReturnValue(auth as AuthContextType);
-  render(
+}
+
+function showPage(
+  administration: MembershipUiAuthorization["administration"] = authorization.administration
+) {
+  mockAuthority(administration);
+  const view = () => (
     <I18nProvider i18n={i18n}>
       <MemoryRouter>
         <AccessAdministrationPage />
       </MemoryRouter>
     </I18nProvider>
   );
+  const rendered = render(view());
+  return (next: MembershipUiAuthorization["administration"]) => {
+    mockAuthority(next);
+    rendered.rerender(view());
+  };
 }
 
 beforeEach(() => {
@@ -247,5 +266,100 @@ describe("access administration recipient selection", () => {
     expect(
       screen.queryByRole("button", { name: /Future auditor|Grant access/ })
     ).not.toBeInTheDocument();
+  });
+
+  it("switches to the remaining authorized right type when permission assignment is revoked", async () => {
+    const user = userEvent.setup();
+    const update = showPage();
+    await user.click(
+      await screen.findByRole("button", { name: /Future auditor/ })
+    );
+    await screen.findByLabelText("Right type");
+    await user.type(
+      screen.getByLabelText("Permission or role name"),
+      "reports.view"
+    );
+    update({
+      ...authorization.administration,
+      assign_permission: "none",
+      assign_role: "tenant",
+    });
+    expect(screen.getByLabelText("Right type")).toHaveValue("role");
+    expect(screen.getByLabelText("Permission or role name")).toHaveValue("");
+    await user.type(
+      screen.getByLabelText("Permission or role name"),
+      "reports-auditor"
+    );
+    await user.selectOptions(screen.getByLabelText("Scope type"), "tenant");
+    await user.click(screen.getByRole("button", { name: "Grant access" }));
+    await waitFor(() =>
+      expect(createAccessAssignment).toHaveBeenCalledWith(
+        recipient.membership_id,
+        expect.objectContaining({
+          right: { kind: "role", name: "reports-auditor" },
+        }),
+        expect.any(AbortSignal)
+      )
+    );
+  });
+
+  it("keeps the recipient draft while old discovery data is being revalidated", async () => {
+    const user = userEvent.setup();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const visibility = vi
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("visible");
+    try {
+      showPage();
+      await user.click(
+        await screen.findByRole("button", { name: /Future auditor/ })
+      );
+      await user.type(
+        await screen.findByLabelText("Permission or role name"),
+        "customers.read"
+      );
+      await user.selectOptions(screen.getByLabelText("Scope type"), "customer");
+      await user.type(screen.getByLabelText("Scope identifier"), activeId);
+      fireEvent.change(
+        screen.getByLabelText("Valid until (local time, optional)"),
+        {
+          target: { value: "2027-03-01T13:30" },
+        }
+      );
+
+      const pending: Array<(payload: AccessRecipientPage) => void> = [];
+      vi.mocked(listAccessRecipients).mockImplementation(
+        () => new Promise((resolve) => pending.push(resolve))
+      );
+      clock.mockReturnValue(12_000);
+      fireEvent(document, new Event("visibilitychange"));
+      expect(
+        screen.queryByRole("button", { name: "Grant access" })
+      ).not.toBeInTheDocument();
+      expect(createAccessAssignment).not.toHaveBeenCalled();
+      expect(pending).toHaveLength(2);
+
+      await act(async () => {
+        pending.forEach((resolve) =>
+          resolve({
+            active_membership_id: activeId,
+            data: [recipient],
+            next_cursor: null,
+          })
+        );
+        await Promise.resolve();
+      });
+      expect(
+        await screen.findByLabelText("Permission or role name")
+      ).toHaveValue("customers.read");
+      expect(screen.getByLabelText("Scope type")).toHaveValue("customer");
+      expect(screen.getByLabelText("Scope identifier")).toHaveValue(activeId);
+      expect(
+        screen.getByLabelText("Valid until (local time, optional)")
+      ).toHaveValue("2027-03-01T13:30");
+    } finally {
+      clock.mockRestore();
+      visibility.mockRestore();
+    }
   });
 });

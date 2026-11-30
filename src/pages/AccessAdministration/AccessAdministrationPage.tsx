@@ -1,13 +1,20 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react";
 import { Trans } from "@lingui/react/macro";
 import type {
   AccessAssignmentListEntry,
   AccessRecipient,
+  AccessRecipientPage,
   MembershipUiAuthorization,
 } from "@/types/api";
 import { Button } from "@/ui/button";
@@ -27,7 +34,7 @@ import {
   revokeAccessAssignment,
 } from "../../services/accessAssignmentsApi";
 import { isOnline } from "../../services/sessionEvents";
-import { AccessGrantForm } from "./AccessGrantForm";
+import { AccessGrantForm, type AccessGrantDraft } from "./AccessGrantForm";
 
 const recipientStatus = {
   active: msg`Active`,
@@ -71,11 +78,15 @@ function RecipientAssignments({
   activeId,
   recipient,
   administration,
+  draft,
+  onDraftChange,
   onSelectionUnavailable,
 }: {
   activeId: string;
   recipient: AccessRecipient;
   administration: Administration;
+  draft?: AccessGrantDraft;
+  onDraftChange: (draft: AccessGrantDraft) => void;
   onSelectionUnavailable: () => void;
 }) {
   const { _, i18n } = useLingui();
@@ -193,6 +204,8 @@ function RecipientAssignments({
         <AccessGrantForm
           administration={administration}
           busy={busy}
+          draft={draft}
+          onDraftChange={onDraftChange}
           onGrant={(grant) =>
             void mutate((signal) => createAccessAssignment(id, grant, signal))
           }
@@ -301,17 +314,32 @@ export default function AccessAdministrationPage() {
   const [after, setAfter] = useState<string>();
   const [selected, setSelected] = useState<string>();
   const [stale, setStale] = useState(false);
+  const [draft, setDraft] = useState<AccessGrantDraft>();
   const activeId = context?.id ?? null;
+  const onDiscovery = useCallback((page: AccessRecipientPage | null) => {
+    if (!page) setDraft(undefined);
+  }, []);
+  const onExactSelection = useCallback(
+    (page: AccessRecipientPage | null) => {
+      if (!page?.data.some((entry) => entry.membership_id === selected)) {
+        setDraft(undefined);
+      }
+    },
+    [selected]
+  );
   const visible = useAccessRecipientPage(
     activeId,
     context?.generation,
     search,
-    after
+    after,
+    onDiscovery
   );
   const exact = useAccessRecipientPage(
     selected ? activeId : null,
     context?.generation,
-    selected ?? ""
+    selected ?? "",
+    undefined,
+    onExactSelection
   );
   const recipient = exact.page?.data.find(
     (entry) => entry.membership_id === selected
@@ -323,12 +351,13 @@ export default function AccessAdministrationPage() {
     setSearch(String(data.get("search") ?? "").trim());
     setAfter(undefined);
     setSelected(undefined);
+    setDraft(undefined);
     setStale(false);
   }
 
   if (!context || visible.status === "unavailable")
     return <RouteAccessDeniedState />;
-  if (visible.status === "loading")
+  if (visible.status === "loading" || visible.status === "revalidating")
     return (
       <p role="status">
         <Trans>Checking recipient access…</Trans>
@@ -373,6 +402,7 @@ export default function AccessAdministrationPage() {
                     className="w-full px-3 py-2 text-start hover:bg-muted focus-visible:outline-2 aria-pressed:bg-muted"
                     aria-pressed={selected === entry.membership_id}
                     onClick={() => {
+                      if (selected !== entry.membership_id) setDraft(undefined);
                       setSelected(entry.membership_id);
                       setStale(false);
                     }}
@@ -410,12 +440,16 @@ export default function AccessAdministrationPage() {
             )}
           </div>
         </section>
-        {selected && exact.status === "loading" && (
-          <p role="status">
-            <Trans>Checking the selected recipient…</Trans>
-          </p>
-        )}
-        {(stale || (selected && exact.status !== "loading" && !recipient)) && (
+        {selected &&
+          (exact.status === "loading" || exact.status === "revalidating") && (
+            <p role="status">
+              <Trans>Checking the selected recipient…</Trans>
+            </p>
+          )}
+        {(stale ||
+          (selected &&
+            (exact.status === "ready" || exact.status === "unavailable") &&
+            !recipient)) && (
           <p role="alert">
             <Trans>This recipient is no longer available.</Trans>
           </p>
@@ -426,8 +460,11 @@ export default function AccessAdministrationPage() {
             activeId={context.id}
             recipient={recipient}
             administration={context.administration}
+            draft={draft}
+            onDraftChange={setDraft}
             onSelectionUnavailable={() => {
               setSelected(undefined);
+              setDraft(undefined);
               setStale(true);
             }}
           />

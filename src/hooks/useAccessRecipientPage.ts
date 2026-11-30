@@ -35,6 +35,7 @@ export function useAccessAdministrationContext() {
 
 type Status =
   | { status: "loading"; page: null }
+  | { status: "revalidating"; page: null }
   | { status: "unavailable"; page: null }
   | { status: "ready"; page: AccessRecipientPage };
 
@@ -42,7 +43,8 @@ export function useAccessRecipientPage(
   activeId: string | null,
   generation: string | null | undefined,
   search: string,
-  after?: string
+  after?: string,
+  onResult?: (page: AccessRecipientPage | null) => void
 ): Status {
   const key = useMemo(
     () => ({ activeId, generation, search, after }),
@@ -59,8 +61,8 @@ export function useAccessRecipientPage(
     let request: AbortController | undefined;
     let active = true;
     let lastValid = 0;
-    const clear = () =>
-      setResult({ key, value: { status: "unavailable", page: null } });
+    const revalidate = () =>
+      setResult({ key, value: { status: "revalidating", page: null } });
 
     function load() {
       if (request || !active || !ownsGeneration() || !isOnline()) return;
@@ -78,10 +80,15 @@ export function useAccessRecipientPage(
           if (ownsRequest() && !signal.aborted) {
             lastValid = performance.now();
             setResult({ key, value: { status: "ready", page } });
+            onResult?.(page);
           }
         })
         .catch(() => {
-          if (ownsRequest()) clear();
+          if (ownsRequest()) {
+            lastValid = 0;
+            setResult({ key, value: { status: "unavailable", page: null } });
+            onResult?.(null);
+          }
         })
         .finally(() => {
           if (request === controller) request = undefined;
@@ -90,7 +97,8 @@ export function useAccessRecipientPage(
 
     function refresh() {
       if (document.visibilityState !== "visible") return;
-      if (lastValid > 0 && performance.now() - lastValid >= 10_000) clear();
+      if (lastValid > 0 && performance.now() - lastValid >= 10_000)
+        revalidate();
       load();
     }
 
@@ -100,7 +108,7 @@ export function useAccessRecipientPage(
     const unsubscribe = sessionEvents.on("session:authorization-denied", () => {
       request?.abort();
       request = undefined;
-      clear();
+      revalidate();
       load();
     });
     return () => {
@@ -110,7 +118,7 @@ export function useAccessRecipientPage(
       document.removeEventListener("visibilitychange", refresh);
       unsubscribe();
     };
-  }, [key]);
+  }, [key, onResult]);
 
   if (!activeId) return { status: "unavailable", page: null };
   return result?.key === key ? result.value : { status: "loading", page: null };

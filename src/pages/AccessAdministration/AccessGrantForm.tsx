@@ -12,6 +12,23 @@ import { Input } from "@/ui/input";
 type ScopeKind = AccessGrant["scopes"][number]["kind"];
 type RightKind = AccessGrant["right"]["kind"];
 type Administration = MembershipUiAuthorization["administration"];
+type DraftScope = { kind: ScopeKind; target: string };
+
+export type AccessGrantDraft = {
+  rightKind?: RightKind;
+  name: string;
+  scopes: DraftScope[];
+  start: string;
+  end: string;
+};
+
+const initialScope: DraftScope = { kind: "establishment", target: "" };
+const initialDraft: AccessGrantDraft = {
+  name: "",
+  scopes: [initialScope],
+  start: "",
+  end: "",
+};
 
 const scopeLabels = {
   tenant: msg`Entire workspace`,
@@ -32,35 +49,36 @@ function timestamp(value: string): string | null {
     : null;
 }
 
-function scopeFromForm(
-  kind: ScopeKind,
-  data: FormData,
-  row: number
-): AccessGrant["scopes"][number] {
+function grantScope({
+  kind,
+  target,
+}: DraftScope): AccessGrant["scopes"][number] {
   return kind === "tenant" || kind === "linked_employee"
     ? { kind }
-    : {
-        kind,
-        target_id: String(data.get(`target-${row}`) ?? "").toLowerCase(),
-      };
+    : { kind, target_id: target.toLowerCase() };
 }
 
 export function AccessGrantForm({
   administration,
   busy,
+  draft = initialDraft,
+  onDraftChange,
   onGrant,
 }: {
   administration: Administration;
   busy: boolean;
+  draft?: AccessGrantDraft;
+  onDraftChange: (draft: AccessGrantDraft) => void;
   onGrant: (grant: AccessGrant) => void;
 }) {
   const { _ } = useLingui();
   const canAssignPermission = administration.assign_permission !== "none";
   const canAssignRole = administration.assign_role !== "none";
-  const [rightKind, setRightKind] = useState<RightKind>(
-    canAssignPermission ? "permission" : "role"
-  );
-  const [rows, setRows] = useState<ScopeKind[]>(["establishment"]);
+  const rightKind =
+    canAssignRole && (draft.rightKind === "role" || !canAssignPermission)
+      ? "role"
+      : "permission";
+  const name = draft.rightKind === rightKind ? draft.name : "";
   const [invalid, setInvalid] = useState(false);
   const tenantWide =
     administration.assign_scope === "tenant" &&
@@ -70,26 +88,36 @@ export function AccessGrantForm({
   const scopeKinds = (Object.keys(scopeLabels) as ScopeKind[]).filter(
     (kind) => kind !== "tenant" || tenantWide
   );
+  const rows = draft.scopes.map((row) =>
+    scopeKinds.includes(row.kind) ? row : initialScope
+  );
+
+  function updateDraft(change: Partial<AccessGrantDraft>) {
+    onDraftChange({ ...draft, rightKind, name, ...change });
+  }
+
+  function updateScope(index: number, scope: DraftScope) {
+    updateDraft({
+      scopes: rows.map((row, rowIndex) => (rowIndex === index ? scope : row)),
+    });
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const startInput = String(data.get("valid-from") ?? "");
-    const endInput = String(data.get("valid-until") ?? "");
+    const { start: startInput, end: endInput } = draft;
     const start = startInput
       ? timestamp(startInput)
       : new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
     const end = timestamp(endInput);
-    const scopes = rows.map((kind, index) => scopeFromForm(kind, data, index));
-    const name = String(data.get("right-name") ?? "").trim();
+    const scopes = rows.map(grantScope);
+    const rightName = name.trim();
     const validKind =
       rightKind === "permission" ? canAssignPermission : canAssignRole;
     if (
       !validKind ||
-      !name ||
+      !rightName ||
       !start ||
       (endInput && (!end || end <= start)) ||
-      rows.some((kind) => !scopeKinds.includes(kind)) ||
       new Set(scopes.map((scope) => JSON.stringify(scope))).size !==
         scopes.length
     ) {
@@ -99,7 +127,7 @@ export function AccessGrantForm({
 
     setInvalid(false);
     onGrant({
-      right: { kind: rightKind, name },
+      right: { kind: rightKind, name: rightName },
       scopes,
       valid_from: start,
       valid_until: end,
@@ -118,12 +146,14 @@ export function AccessGrantForm({
             <select
               className={plainInput}
               value={rightKind}
-              onChange={(event) => {
-                setRightKind(
-                  event.target.value === "role" ? "role" : "permission"
-                );
-                setRows(["establishment"]);
-              }}
+              onChange={(event) =>
+                updateDraft({
+                  rightKind:
+                    event.target.value === "role" ? "role" : "permission",
+                  name: "",
+                  scopes: [initialScope],
+                })
+              }
             >
               {canAssignPermission && (
                 <option value="permission">{_(msg`Permission`)}</option>
@@ -138,10 +168,12 @@ export function AccessGrantForm({
               required
               maxLength={255}
               autoComplete="off"
+              value={name}
+              onChange={(event) => updateDraft({ name: event.target.value })}
             />
           </label>
         </div>
-        {rows.map((kind, index) => (
+        {rows.map(({ kind, target }, index) => (
           <div className="flex flex-wrap items-end gap-2" key={index}>
             <label className="grid gap-1">
               <Trans>Scope type</Trans>
@@ -152,12 +184,7 @@ export function AccessGrantForm({
                   const next = scopeKinds.find(
                     (item) => item === event.target.value
                   );
-                  if (next)
-                    setRows(
-                      rows.map((row, rowIndex) =>
-                        index === rowIndex ? next : row
-                      )
-                    );
+                  if (next) updateScope(index, { kind: next, target: "" });
                 }}
               >
                 {scopeKinds.map((option) => (
@@ -176,6 +203,10 @@ export function AccessGrantForm({
                   required
                   pattern={uuid}
                   autoComplete="off"
+                  value={target}
+                  onChange={(event) =>
+                    updateScope(index, { kind, target: event.target.value })
+                  }
                 />
               </label>
             )}
@@ -183,7 +214,7 @@ export function AccessGrantForm({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setRows(rows.slice(0, -1))}
+                onClick={() => updateDraft({ scopes: rows.slice(0, -1) })}
               >
                 <Trans>Remove scope</Trans>
               </Button>
@@ -193,18 +224,28 @@ export function AccessGrantForm({
         <Button
           type="button"
           variant="outline"
-          onClick={() => setRows([...rows, "establishment"])}
+          onClick={() => updateDraft({ scopes: [...rows, initialScope] })}
         >
           <Trans>Add scope</Trans>
         </Button>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1">
             <Trans>Valid from (local time, optional)</Trans>
-            <Input name="valid-from" type="datetime-local" />
+            <Input
+              name="valid-from"
+              type="datetime-local"
+              value={draft.start}
+              onChange={(event) => updateDraft({ start: event.target.value })}
+            />
           </label>
           <label className="grid gap-1">
             <Trans>Valid until (local time, optional)</Trans>
-            <Input name="valid-until" type="datetime-local" />
+            <Input
+              name="valid-until"
+              type="datetime-local"
+              value={draft.end}
+              onChange={(event) => updateDraft({ end: event.target.value })}
+            />
           </label>
         </div>
         {invalid && (
