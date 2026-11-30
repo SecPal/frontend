@@ -6,7 +6,21 @@ import { awaitAbortable, throwIfAborted } from "./abortablePromise";
 
 export const AUTH_VAULT_LIFECYCLE_TIMEOUT_MS = 5_000;
 
-export async function runWithOfflineVaultLifecycleLock<T>(
+export function runWithOfflineVaultLifecycleLock<T>(
+  operation: (signal: AbortSignal) => Promise<T>,
+  signal?: AbortSignal
+): Promise<T> {
+  return runWithAuthLifecycleLock(
+    AUTH_VAULT_LIFECYCLE_LOCK_NAME,
+    AUTH_VAULT_LIFECYCLE_TIMEOUT_MS,
+    operation,
+    signal
+  );
+}
+
+export async function runWithAuthLifecycleLock<T>(
+  lockName: string,
+  timeoutMs: number,
   operation: (signal: AbortSignal) => Promise<T>,
   signal?: AbortSignal
 ): Promise<T> {
@@ -26,12 +40,12 @@ export async function runWithOfflineVaultLifecycleLock<T>(
     : deadline.signal;
   const timeout = globalThis.setTimeout(() => {
     deadline.abort(
-      new DOMException("Vault lifecycle lock timed out.", "TimeoutError")
+      new DOMException("Auth lifecycle lock timed out.", "TimeoutError")
     );
-  }, AUTH_VAULT_LIFECYCLE_TIMEOUT_MS);
+  }, timeoutMs);
   try {
     const request = lockManager.request(
-      AUTH_VAULT_LIFECYCLE_LOCK_NAME,
+      lockName,
       { mode: "exclusive", signal: lockSignal },
       () => {
         throwIfAborted(lockSignal);

@@ -41,6 +41,10 @@ vi.mock("../services/authApi", async () => {
   return {
     ...actual,
     getCurrentUser: mockGetCurrentUser,
+    getMembershipContext: vi.fn().mockResolvedValue({
+      preference: "ask",
+      memberships: [],
+    }),
   };
 });
 
@@ -64,7 +68,7 @@ vi.mock("react-router", async () => {
 });
 
 const verifiedPersistedUser = {
-  id: "1",
+  id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
   name: "Test",
   email: "test@secpal.dev",
   emailVerified: true,
@@ -122,7 +126,7 @@ const LockingTestComponent = () => {
 };
 const AUTH_ROUTE_TIMEOUT_MS = 20_000;
 const unverifiedUser = {
-  id: 1,
+  id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
   name: "Test",
   email: "test@secpal.dev",
   emailVerified: false,
@@ -267,14 +271,14 @@ describe("ProtectedRoute", () => {
 
   it("renders children when authenticated", async () => {
     mockGetCurrentUser.mockResolvedValueOnce({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test",
       email: "test@secpal.dev",
       emailVerified: true,
     });
 
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test",
       email: "test@secpal.dev",
       emailVerified: true,
@@ -297,7 +301,7 @@ describe("ProtectedRoute", () => {
     mockGetCurrentUser.mockReturnValueOnce(new Promise(() => undefined));
 
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test",
       email: "test@secpal.dev",
       emailVerified: true,
@@ -347,7 +351,7 @@ describe("ProtectedRoute", () => {
       isAuthenticated: true,
       bootstrapRecoveryReason: null,
       user: {
-        id: "1",
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Test",
         email: "test@secpal.dev",
         emailVerified: false,
@@ -395,7 +399,7 @@ describe("ProtectedRoute", () => {
     );
 
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test",
       email: "test@secpal.dev",
       emailVerified: true,
@@ -416,7 +420,7 @@ describe("ProtectedRoute", () => {
 
   it("recovers browser-session auth when the persisted record becomes unreadable after CSRF rotation", async () => {
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Recovered User",
       email: "recovered@secpal.dev",
       emailVerified: true,
@@ -424,7 +428,7 @@ describe("ProtectedRoute", () => {
 
     setCsrfTokenCookie("rotated-csrf-token");
     mockGetCurrentUser.mockResolvedValueOnce({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Recovered User",
       email: "recovered@secpal.dev",
       emailVerified: true,
@@ -451,7 +455,7 @@ describe("ProtectedRoute", () => {
       .mockReturnValueOnce(stalledBootstrap);
 
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test",
       email: "test@secpal.dev",
       emailVerified: true,
@@ -483,14 +487,14 @@ describe("ProtectedRoute", () => {
     mockGetCurrentUser
       .mockReturnValueOnce(new Promise(() => undefined))
       .mockResolvedValueOnce({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Recovered User",
         email: "recovered@secpal.dev",
         emailVerified: true,
       });
 
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test",
       email: "test@secpal.dev",
       emailVerified: true,
@@ -517,14 +521,14 @@ describe("ProtectedRoute", () => {
       .mockReturnValueOnce(pendingBootstrap)
       .mockReturnValueOnce(pendingBootstrap)
       .mockResolvedValueOnce({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Recovered User",
         email: "recovered@secpal.dev",
         emailVerified: true,
       });
 
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test",
       email: "test@secpal.dev",
       emailVerified: true,
@@ -550,15 +554,15 @@ describe("ProtectedRoute", () => {
   });
 
   it("shows a locked-screen flow after the user locks the offline vault and restores access on unlock", async () => {
-    mockGetCurrentUser.mockResolvedValueOnce({
-      id: 1,
+    mockGetCurrentUser.mockResolvedValue({
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test",
       email: "test@secpal.dev",
       emailVerified: true,
     });
 
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test",
       email: "test@secpal.dev",
       emailVerified: true,
@@ -580,16 +584,6 @@ describe("ProtectedRoute", () => {
     expect(screen.queryByText("Protected Content")).not.toBeInTheDocument();
     expect(screen.queryByText("test@secpal.dev")).not.toBeInTheDocument();
 
-    vi.spyOn(authStorage, "unlockVault").mockResolvedValueOnce({
-      status: "unlocked",
-      user: {
-        id: "1",
-        name: "Test",
-        email: "test@secpal.dev",
-        emailVerified: true,
-      },
-    });
-
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /unlock/i }));
     });
@@ -597,11 +591,12 @@ describe("ProtectedRoute", () => {
     await waitFor(() => {
       expect(screen.getByText("Protected Content")).toBeInTheDocument();
     });
+    expect(mockGetCurrentUser).toHaveBeenCalledTimes(2);
   });
 
   it("shows a visual privacy shield without exposing the vault unlock flow", async () => {
     const persistedUser = {
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test",
       email: "test@secpal.dev",
       emailVerified: true,
@@ -648,7 +643,7 @@ describe("ProtectedRoute", () => {
       isPrivacyShielded: true,
       bootstrapRecoveryReason: null,
       user: {
-        id: "1",
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "User",
         email: "user@secpal.dev",
         emailVerified: true,
@@ -685,7 +680,7 @@ describe("ProtectedRoute", () => {
       sensitiveUiState: "privacy-shield",
       bootstrapRecoveryReason: null,
       user: {
-        id: "1",
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "User",
         email: "user@secpal.dev",
         emailVerified: false,

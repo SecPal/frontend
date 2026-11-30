@@ -273,5 +273,243 @@ export interface components {
     CustomerTransactionalEditResponse: {
       data: components["schemas"]["CustomerTransactionalEditResult"];
     };
+    /** @description Authenticated caller's global identity. Functional authorization belongs to the active membership. */
+    GlobalIdentity: {
+      id: components["schemas"]["IdentityIdentifier"];
+      /** @example John Doe */
+      name: string;
+      /**
+       * Format: email
+       * @example john.doe@secpal.app
+       */
+      email: string;
+      /**
+       * @description Whether the caller's current email version has been verified.
+       * @example true
+       */
+      emailVerified: boolean;
+    };
+    /**
+     * Format: uuid
+     * @example 550e8400-e29b-41d4-a716-446655440001
+     */
+    IdentityIdentifier: string;
+    /**
+     * @description For several active memberships, ask after sign-in or resume the last still-active membership of this session or device.
+     * @enum {string}
+     */
+    MembershipPreference: "ask" | "resume_last";
+    MembershipSummary: {
+      /** @description Canonical lowercase membership UUID. */
+      membership_id: components["schemas"]["IdentityIdentifier"];
+      /** @description Display name of the tenant represented by the caller's own membership. */
+      tenant_name: string;
+      /** @enum {string} */
+      status: "active" | "planned";
+      /** @description Whether this active membership provides the current credential's tenant context. */
+      selected: boolean;
+      /** @description Present only when this membership links to a tenant-local Employee. The link confers no rights. */
+      employee_id?: components["schemas"]["IdentityIdentifier"];
+    };
+    /**
+     * @description The caller's active and planned memberships, each represented once by membership_id.
+     *     Only active memberships are selectable. The selected entry, if present, is the active
+     *     context of the current credential. With one active membership, it is selected
+     *     automatically. With no active memberships, only global flows are available.
+     *     Suspended and ended memberships are excluded. Before publishing any context, the server
+     *     must reject repeated membership IDs using the keyed uniqueness rule below. A duplicate
+     *     rejects the whole response with a generic server error before issuing a credential or
+     *     committing a membership switch.
+     */
+    MembershipContext: {
+      preference: components["schemas"]["MembershipPreference"];
+      memberships: components["schemas"]["MembershipSummary"][];
+    };
+    /**
+     * @description Selection at the end of sign-in. With several active memberships, ask waits for an
+     *     explicit choice. Resume_last selects only the last still-active membership for this
+     *     session or device. If it is no longer selectable, an explicit choice is required.
+     */
+    SignInMembershipContext: components["schemas"]["MembershipContext"] &
+      unknown;
+    SelectMembershipRequest: {
+      /** @description Membership to resolve within the authenticated caller's currently selectable memberships. */
+      membership_id: components["schemas"]["IdentityIdentifier"];
+    };
+    UpdateMembershipPreferenceRequest: {
+      preference: components["schemas"]["MembershipPreference"];
+    };
+    ApiTimestamp: string;
+    UiAuthorizationCoverage: "none" | "scoped" | "tenant";
+    UiAuthorizationContext: {
+      /**
+       * Format: uuid
+       * @description The selected active membership of the credential used for this response.
+       */
+      membership_id: string;
+      checked_at: components["schemas"]["ApiTimestamp"];
+      expires_at: components["schemas"]["ApiTimestamp"];
+    };
+    UiCollectionAuthorization: {
+      customers: components["schemas"]["UiAuthorizationCoverage"];
+      sites: components["schemas"]["UiAuthorizationCoverage"];
+      employees: components["schemas"]["UiAuthorizationCoverage"];
+      establishments: components["schemas"]["UiAuthorizationCoverage"];
+      activity_logs: components["schemas"]["UiAuthorizationCoverage"];
+    };
+    UiAccessAdministration: {
+      read: components["schemas"]["UiAuthorizationCoverage"];
+      assign_permission: components["schemas"]["UiAuthorizationCoverage"];
+      assign_role: components["schemas"]["UiAuthorizationCoverage"];
+      assign_scope: components["schemas"]["UiAuthorizationCoverage"];
+      revoke: components["schemas"]["UiAuthorizationCoverage"];
+    };
+    UiTargetlessAction:
+      "customers.create" | "sites.create" | "employees.create";
+    MembershipUiAuthorization: {
+      context: components["schemas"]["UiAuthorizationContext"];
+      collections: components["schemas"]["UiCollectionAuthorization"];
+      targetless_actions: components["schemas"]["UiTargetlessAction"][];
+      administration: components["schemas"]["UiAccessAdministration"];
+    };
+    MembershipUiAuthorizationResponse: {
+      authorization: components["schemas"]["MembershipUiAuthorization"] | null;
+    };
+    UiResourceKind: "customer" | "site" | "employee";
+    UiResourceAction:
+      | "customers.transactional_edit"
+      | "customers.delete"
+      | "sites.update"
+      | "sites.delete"
+      | "employees.update"
+      | "employees.delete"
+      | "onboarding.confirm";
+    ResourceUiAuthorization: {
+      context: components["schemas"]["UiAuthorizationContext"];
+      actions: components["schemas"]["UiResourceAction"][];
+    };
+    ResourceUiAuthorizationResponse: {
+      authorization: components["schemas"]["ResourceUiAuthorization"] | null;
+    };
+
+    NullableApiTimestamp: components["schemas"]["ApiTimestamp"] | null;
+    EmployeeStatus:
+      "applicant" | "pre_contract" | "active" | "on_leave" | "terminated";
+    OnboardingEmploymentStart:
+      | {
+          /** @constant */
+          status: "available";
+          /** Format: date */
+          date: string;
+        }
+      | {
+          /** @enum {string} */
+          status: "missing" | "ambiguous";
+          date: null;
+        };
+    OnboardingStepsResponse: {
+      data: {
+        /**
+         * Format: uuid
+         * @example 550e8400-e29b-41d4-a716-446655440000
+         */
+        employee_id: string;
+        status: components["schemas"]["EmployeeStatus"];
+        employment_start: components["schemas"]["OnboardingEmploymentStart"];
+        /** @description Runtime onboarding steps payload stored on the employee record. */
+        onboarding_steps?: {
+          [key: string]: unknown;
+        } | null;
+        /** @example 2025-03-08T10:00:00Z */
+        onboarding_started_at?: components["schemas"]["NullableApiTimestamp"];
+        /** @example false */
+        onboarding_completed: boolean;
+        /** @example null */
+        onboarding_completed_at?: components["schemas"]["NullableApiTimestamp"];
+      };
+    };
+    MembershipUnavailable: {
+      /** @constant */
+      message: "This membership is unavailable.";
+      /** @constant */
+      code: "MEMBERSHIP_UNAVAILABLE";
+    };
+    SessionLoginResponse: {
+      user: components["schemas"]["GlobalIdentity"];
+      membership_context: components["schemas"]["SignInMembershipContext"];
+    };
+    CompletedLoginResponse:
+      | {
+          user: components["schemas"]["GlobalIdentity"];
+          membership_context: components["schemas"]["SignInMembershipContext"];
+          authentication: {
+            /**
+             * @example session
+             * @enum {string}
+             */
+            mode: "session";
+            /** @example true */
+            mfa_completed: boolean;
+          };
+        }
+      | {
+          /**
+           * @description Bearer token for the completed token-based login.
+           * @example 1|abcdefghijklmnopqrstuvwxyz1234567890
+           */
+          token: string;
+          user: components["schemas"]["GlobalIdentity"];
+          membership_context: components["schemas"]["SignInMembershipContext"];
+          authentication: {
+            /**
+             * @example token
+             * @enum {string}
+             */
+            mode: "token";
+            /** @example true */
+            mfa_completed: boolean;
+          };
+        };
+    PasskeyAuthenticationResult: {
+      /**
+       * @example passkey
+       * @enum {string}
+       */
+      method: "passkey";
+      /**
+       * @description Passkey verification satisfies the phishing-resistant sign-in path directly, so no additional phase-1 MFA challenge is returned from these endpoints.
+       * @example true
+       */
+      mfa_completed: boolean;
+    };
+    PasskeySessionAuthenticationResult: components["schemas"]["PasskeyAuthenticationResult"] & {
+      /**
+       * @example session
+       * @enum {string}
+       */
+      mode: "session";
+    };
+    PasskeyTokenAuthenticationResult: components["schemas"]["PasskeyAuthenticationResult"] & {
+      /**
+       * @example token
+       * @enum {string}
+       */
+      mode: "token";
+    };
+    PasskeySessionLoginResponse: {
+      user: components["schemas"]["GlobalIdentity"];
+      membership_context: components["schemas"]["SignInMembershipContext"];
+      authentication: components["schemas"]["PasskeySessionAuthenticationResult"];
+    };
+    PasskeyTokenLoginResponse: {
+      /**
+       * @description Bearer token for the completed token-based passkey login.
+       * @example 1|abcdefghijklmnopqrstuvwxyz1234567890
+       */
+      token: string;
+      user: components["schemas"]["GlobalIdentity"];
+      membership_context: components["schemas"]["SignInMembershipContext"];
+      authentication: components["schemas"]["PasskeyTokenAuthenticationResult"];
+    };
   };
 }

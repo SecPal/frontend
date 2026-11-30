@@ -4,6 +4,7 @@
 /// <reference lib="webworker" />
 
 import { clientsClaim } from "workbox-core";
+import { awaitAbortable } from "./lib/abortablePromise";
 import {
   DEFAULT_NOTIFICATION_BADGE,
   DEFAULT_NOTIFICATION_ICON,
@@ -13,9 +14,9 @@ import { registerRoute, NavigationRoute } from "workbox-routing";
 import { CacheFirst, NetworkFirst } from "workbox-strategies";
 import {
   isAuthSessionChangedMessage,
+  OFFLINE_SESSION_STATE_TIMEOUT_MS,
   readOfflineSessionState,
   shouldRedirectOpenClientsForAuthSessionChangedMessage,
-  writeOfflineSessionState,
   type AuthSessionChangedMessage,
 } from "./lib/offlineSessionState";
 import {
@@ -45,21 +46,17 @@ async function redirectProtectedClientsToLogin(): Promise<void> {
 async function handleAuthSessionChanged(
   message: AuthSessionChangedMessage
 ): Promise<void> {
-  try {
-    await writeOfflineSessionState(message.isAuthenticated);
-  } catch (error) {
-    console.error("[SW] Failed to persist offline auth session state:", error);
+  if (!shouldRedirectOpenClientsForAuthSessionChangedMessage(message)) {
+    return;
   }
-
-  if (shouldRedirectOpenClientsForAuthSessionChangedMessage(message)) {
-    try {
+  try {
+    // The page publishes state before posting. A delayed worker message must
+    // never write an older generation over that state.
+    if ((await readOfflineSessionState())?.isAuthenticated === false) {
       await redirectProtectedClientsToLogin();
-    } catch (error) {
-      console.error(
-        "[SW] Failed to redirect protected clients to login:",
-        error
-      );
     }
+  } catch (error) {
+    console.error("[SW] Failed to redirect protected clients to login:", error);
   }
 }
 
@@ -68,6 +65,17 @@ clientsClaim();
 
 // Cleanup old caches
 cleanupOutdatedCaches();
+
+self.addEventListener("activate", (event: ExtendableEvent) => {
+  event.waitUntil(
+    awaitAbortable(
+      caches.delete("auth-session-state"),
+      AbortSignal.timeout(OFFLINE_SESSION_STATE_TIMEOUT_MS)
+    ).catch((error: unknown) => {
+      console.warn("[SW] Failed to remove obsolete session cache:", error);
+    })
+  );
+});
 
 // Precache all build assets (injected by Vite PWA plugin)
 precacheAndRoute(self.__WB_MANIFEST);
@@ -99,13 +107,7 @@ const navigationHandler = new NetworkFirst({
 });
 const navigationRoute = new NavigationRoute(
   async (context) => {
-    let sessionState = null;
-
-    try {
-      sessionState = await readOfflineSessionState();
-    } catch {
-      // If the Cache API fails, default to allowing navigation (fail-open).
-    }
+    const sessionState = await readOfflineSessionState();
 
     const pathname = new URL(context.request.url).pathname;
 
@@ -183,7 +185,15 @@ self.addEventListener("push", (event: PushEvent) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, notificationOptions)
+    (async () => {
+      const session = await readOfflineSessionState();
+      if (session?.isAuthenticated === true) {
+        await self.registration.showNotification(
+          payload.title,
+          notificationOptions
+        );
+      }
+    })()
   );
 });
 

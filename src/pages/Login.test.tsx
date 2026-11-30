@@ -27,6 +27,8 @@ import * as i18nModule from "../i18n";
 import { createRecoverableLazyModuleError } from "../lib/lazyModuleErrors";
 import type { LoginProps } from "./Login";
 
+import { installSerializedWebLocks } from "../testUtils/serializedWebLocks";
+
 const { mockLoadLoginMfaDialogModule } = vi.hoisted(() => ({
   mockLoadLoginMfaDialogModule: vi.fn(() => import("./LoginMfaDialog")),
 }));
@@ -158,8 +160,10 @@ const createUnhealthyResponse = (): healthApi.HealthStatus => ({
   timestamp: "2025-11-29T10:00:00Z",
 });
 
-const createAuthUser = (overrides?: Partial<AuthenticatedUser>) => ({
-  id: "1",
+const createAuthUser = (
+  overrides?: Partial<AuthenticatedUser & { id: string }>
+) => ({
+  id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
   name: "Test User",
   email: "test@secpal.dev",
   emailVerified: true,
@@ -170,6 +174,8 @@ const createAuthUser = (overrides?: Partial<AuthenticatedUser>) => ({
   hasSiteAccess: false,
   ...overrides,
 });
+
+const globalOnlyContext = { preference: "ask" as const, memberships: [] };
 
 const mfaChallengeFixture = {
   id: "550e8400-e29b-41d4-a716-446655440099",
@@ -254,7 +260,10 @@ async function openLoginLegalMenu() {
 }
 
 describe("Login", () => {
+  let restoreWebLocks: () => void;
+
   beforeEach(() => {
+    restoreWebLocks = installSerializedWebLocks();
     vi.clearAllMocks();
     mockLoadLoginMfaDialogModule.mockReset();
     mockLoadLoginMfaDialogModule.mockImplementation(
@@ -276,6 +285,7 @@ describe("Login", () => {
   });
 
   afterEach(() => {
+    restoreWebLocks();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -520,6 +530,7 @@ describe("Login", () => {
     const mockLogin = vi.mocked(authApi.login);
     const mockResponse = {
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
     };
     mockLogin.mockResolvedValueOnce(mockResponse);
 
@@ -545,10 +556,13 @@ describe("Login", () => {
     fireEvent.click(submitButton);
 
     await waitFor(() => {
-      expect(mockLogin).toHaveBeenCalledWith({
-        email: "test@secpal.dev",
-        password: "password123",
-      });
+      expect(mockLogin).toHaveBeenCalledWith(
+        {
+          email: "test@secpal.dev",
+          password: "password123",
+        },
+        expect.any(AbortSignal)
+      );
     });
   });
 
@@ -1245,6 +1259,7 @@ describe("Login", () => {
       authApi.verifyPasskeyAuthenticationChallenge
     ).mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "session",
         method: "passkey",
@@ -1269,7 +1284,8 @@ describe("Login", () => {
           credential: expect.objectContaining({
             id: "credential-id",
           }),
-        })
+        }),
+        expect.any(AbortSignal)
       );
     });
   });
@@ -1306,6 +1322,7 @@ describe("Login", () => {
       authApi.verifyPasskeyAuthenticationChallenge
     ).mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "session",
         method: "passkey",
@@ -1359,6 +1376,7 @@ describe("Login", () => {
       authApi.verifyPasskeyAuthenticationChallenge
     ).mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "session",
         method: "passkey",
@@ -1384,7 +1402,8 @@ describe("Login", () => {
     expect(authApi.startPasskeyAuthenticationChallenge).toHaveBeenCalledWith();
     expect(authApi.verifyPasskeyAuthenticationChallenge).toHaveBeenCalledWith(
       "550e8400-e29b-41d4-a716-446655440100",
-      expect.anything()
+      expect.anything(),
+      expect.any(AbortSignal)
     );
   });
 
@@ -1662,6 +1681,7 @@ describe("Login", () => {
     await act(async () => {
       resolveVerify({
         user: createAuthUser(),
+        membership_context: globalOnlyContext,
         authentication: {
           mode: "session",
           method: "passkey",
@@ -1707,6 +1727,7 @@ describe("Login", () => {
       authApi.verifyPasskeyAuthenticationChallenge
     ).mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "session",
         method: "passkey",
@@ -1769,6 +1790,7 @@ describe("Login", () => {
       authApi.verifyPasskeyAuthenticationChallenge
     ).mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "session",
         method: "passkey",
@@ -1815,6 +1837,7 @@ describe("Login", () => {
     });
     mockVerifyMfaChallenge.mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "session",
         mfa_completed: true,
@@ -1850,7 +1873,8 @@ describe("Login", () => {
         {
           method: "totp",
           code: "123456",
-        }
+        },
+        expect.any(AbortSignal)
       );
     });
 
@@ -1870,6 +1894,7 @@ describe("Login", () => {
     });
     mockVerifyMfaChallenge.mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "session",
         mfa_completed: true,
@@ -1948,6 +1973,7 @@ describe("Login", () => {
     });
     mockVerifyMfaChallenge.mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "session",
         mfa_completed: true,
@@ -1993,7 +2019,8 @@ describe("Login", () => {
         {
           method: "totp",
           code: "123456",
-        }
+        },
+        expect.any(AbortSignal)
       );
     });
   });
@@ -2060,6 +2087,7 @@ describe("Login", () => {
     );
     mockVerifyMfaChallenge.mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "session",
         mfa_completed: true,
@@ -2232,6 +2260,7 @@ describe("Login", () => {
     const mockVerifyMfaChallenge = vi.mocked(authApi.verifyMfaChallenge);
     mockVerifyMfaChallenge.mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "session",
         mfa_completed: true,
@@ -2253,7 +2282,8 @@ describe("Login", () => {
         {
           method: "recovery_code",
           code: "B6F42Q8P",
-        }
+        },
+        expect.any(AbortSignal)
       );
     });
   });
@@ -2307,6 +2337,7 @@ describe("Login", () => {
       .mockImplementation(() => {});
     vi.mocked(authApi.verifyMfaChallenge).mockResolvedValueOnce({
       user: createAuthUser(),
+      membership_context: globalOnlyContext,
       authentication: {
         mode: "token" as unknown as "session",
         mfa_completed: true,
@@ -2776,6 +2807,7 @@ describe("Login", () => {
     // Second call: success
     mockLogin.mockResolvedValueOnce({
       user: createAuthUser({ name: "Test" }),
+      membership_context: globalOnlyContext,
     });
 
     // Second submission should clear error
@@ -3028,6 +3060,7 @@ describe("Login", () => {
     it("does not count secure persistence failures as credential failures", async () => {
       vi.mocked(authApi.login).mockResolvedValueOnce({
         user: createAuthUser(),
+        membership_context: globalOnlyContext,
       });
       const setUserSpy = vi
         .spyOn(authStorage, "setUser")
@@ -3281,6 +3314,7 @@ describe("Login", () => {
       const mockLogin = vi.mocked(authApi.login);
       mockLogin.mockResolvedValueOnce({
         user: createAuthUser({ name: "Test" }),
+        membership_context: globalOnlyContext,
       });
 
       renderLogin();

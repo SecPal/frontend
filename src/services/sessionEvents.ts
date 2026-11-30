@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 SecPal Contributors
+// SPDX-FileCopyrightText: 2025-2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
@@ -17,7 +17,8 @@ export function isOnline(): boolean {
  * importing React context (avoiding circular dependencies).
  */
 
-export type SessionEventType = "session:expired";
+export type SessionEventType =
+  "session:expired" | "session:authorization-denied";
 
 type SessionEventCallback = () => void;
 

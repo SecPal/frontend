@@ -304,6 +304,10 @@ msgstr "Showing <0>{0}</0> to <1>{1}</1> of <2>{2}</2> employees"
 msgid "Not Now"
 msgstr "Not Now"
 
+#: src/components/MembershipAccess.tsx
+msgid "Ask me each time"
+msgstr "Ask me each time"
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Passport"
 msgstr "Passport"
@@ -328,6 +332,10 @@ msgstr "No address suggestions found."
 #: src/pages/ActivityLog/ActivityLogList.tsx
 msgid "More options"
 msgstr "More options"
+
+#: src/pages/Onboarding/OnboardingWizard.tsx
+msgid "The contractual employment start is unavailable. Please contact HR."
+msgstr "The contractual employment start is unavailable. Please contact HR."
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Failed to delete file"
@@ -386,6 +394,10 @@ msgstr "Editing organizational units is not possible while offline. Please recon
 #: src/pages/Employees/EmployeeEdit.tsx
 msgid "Error Loading Employee"
 msgstr "Error Loading Employee"
+
+#: src/components/MembershipAccess.tsx
+msgid "Your account has no active workspace."
+msgstr "Your account has no active workspace."
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Failed to upload file"
@@ -1400,6 +1412,10 @@ msgstr "The selected instance could not be applied. Please try again."
 msgid "{label}: Pending"
 msgstr "{label}: Pending"
 
+#: src/pages/Onboarding/OnboardingWizard.tsx
+msgid "Several employment periods could apply. Please contact HR."
+msgstr "Several employment periods could apply. Please contact HR."
+
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Coordinates"
 msgstr "Coordinates"
@@ -1563,6 +1579,14 @@ msgstr "We couldn't prepare this step for file uploads. Please try saving your d
 #: src/pages/Customers/CustomerCreate.tsx
 msgid "The customer was created, but its establishment assignments could not be completed. Review and save the assignments again."
 msgstr "The customer was created, but its establishment assignments could not be completed. Review and save the assignments again."
+
+#: src/components/MembershipAccess.tsx
+msgid "Open workspace"
+msgstr "Open workspace"
+
+#: src/components/MembershipAccess.tsx
+msgid "Choose a workspace"
+msgstr "Choose a workspace"
 
 #: src/pages/Employees/EmployeeList.tsx
 msgid "Assignment names could not be loaded"
@@ -1957,6 +1981,10 @@ msgstr "Select establishment..."
 msgid "Applicant"
 msgstr "Applicant"
 
+#: src/components/MembershipAccess.tsx
+msgid "Workspace at sign-in"
+msgstr "Workspace at sign-in"
+
 #: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Password must be at least 12 characters"
 msgstr "Password must be at least 12 characters"
@@ -2108,6 +2136,10 @@ msgstr "Passkey registered, but the enrolled passkey list could not be refreshed
 msgid "Site Number"
 msgstr "Site Number"
 
+#: src/components/MembershipAccess.tsx
+msgid "Reconnect or reload to check your workspace access."
+msgstr "Reconnect or reload to check your workspace access."
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "You can upload now or continue and add documents later before final submission."
 msgstr "You can upload now or continue and add documents later before final submission."
@@ -2215,6 +2247,10 @@ msgstr "Rollout Expectations"
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Complete on your device…"
 msgstr "Complete on your device…"
+
+#: src/components/MembershipAccess.tsx
+msgid "This workspace is unavailable. Choose an available workspace."
+msgstr "This workspace is unavailable. Choose an available workspace."
 
 #: src/pages/Employees/EmployeeCreate.tsx
 msgid "Management level must be between 1 and 255"
@@ -2831,6 +2867,7 @@ msgid "Password must include at least one symbol"
 msgstr "Password must include at least one symbol"
 
 #: src/components/app-sidebar.tsx
+#: src/components/MembershipAccess.tsx
 #: src/components/team-switcher.tsx
 msgid "Workspace"
 msgstr "Workspace"
@@ -2987,6 +3024,10 @@ msgstr "All Status"
 #: src/pages/Login.tsx
 msgid "The MFA challenge completed with an unsupported login mode."
 msgstr "The MFA challenge completed with an unsupported login mode."
+
+#: src/components/MembershipAccess.tsx
+msgid "Open onboarding"
+msgstr "Open onboarding"
 
 #: src/pages/ActivityLog/ActivityLogList.tsx
 msgid "Search in descriptions..."
@@ -3236,6 +3277,7 @@ msgstr "Loading employee details"
 msgid "Residence title valid until"
 msgstr "Residence title valid until"
 
+#: src/components/MembershipAccess.tsx
 #: src/components/ScopeAssignmentForm.tsx
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
@@ -3704,10 +3746,6 @@ msgstr "Please review the highlighted fields and try again."
 msgid "Highest rank number the user can view (set to 255 for all, 0 or empty for non-leadership only). Range: 0-255"
 msgstr "Highest rank number the user can view (set to 255 for all, 0 or empty for non-leadership only). Range: 0-255"
 
-#: src/pages/Login.tsx
-msgid "The passkey sign-in completed with an invalid user payload."
-msgstr "The passkey sign-in completed with an invalid user payload."
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Save Draft"
 msgstr "Save Draft"
@@ -3736,6 +3774,10 @@ msgstr "If this deployment does not publish source releases here, the project re
 msgid "The domain assignment is still loading."
 msgstr "The domain assignment is still loading."
 
+#: src/components/MembershipAccess.tsx
+msgid "Checking your workspace access…"
+msgstr "Checking your workspace access…"
+
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 msgid "Merkle Root"
 msgstr "Merkle Root"
@@ -3743,6 +3785,10 @@ msgstr "Merkle Root"
 #: src/pages/Employees/EmployeeList.tsx
 msgid "Add Employee"
 msgstr "Add Employee"
+
+#: src/components/MembershipAccess.tsx
+msgid "Resume my last workspace"
+msgstr "Resume my last workspace"
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Passkey registration was cancelled or not permitted by the browser."
@@ -3784,6 +3830,10 @@ msgstr "Revoked"
 #: src/pages/Employees/EmployeeList.tsx
 msgid "Employee Management"
 msgstr "Employee Management"
+
+#: src/components/MembershipAccess.tsx
+msgid "SecPal could not update your workspace. Try again."
+msgstr "SecPal could not update your workspace. Try again."
 
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 #: src/pages/ActivityLog/ActivityLogList.tsx
@@ -3853,10 +3903,6 @@ msgstr "Optional description for this unit."
 #: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Missing token and email. Please use the link from your email."
 msgstr "Missing token and email. Please use the link from your email."
-
-#: src/pages/Login.tsx
-msgid "The MFA challenge completed with an invalid user payload."
-msgstr "The MFA challenge completed with an invalid user payload."
 
 #: src/components/RouteGuardState.tsx
 #: src/pages/Onboarding/OnboardingComplete.tsx

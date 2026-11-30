@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, type BrowserContext, type Page } from "@playwright/test";
+import type { MembershipContext } from "../../src/types/api";
+import {
+  OFFLINE_SESSION_DB_NAME,
+  OFFLINE_SESSION_STATE_KEY,
+  OFFLINE_SESSION_STORE_NAME,
+} from "../../src/lib/offlineSessionState";
 import { installStoredAuthUser } from "../utils/passkeyAuthStorage";
 import {
   resolvePlaywrightApiBaseUrl,
@@ -64,7 +70,7 @@ async function ensureMockXsrfCookie(context: BrowserContext): Promise<void> {
 }
 
 export const offlineLiveMockUser = {
-  id: "42",
+  id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
   name: "Jane Example",
   email: "test@example.com",
   emailVerified: true,
@@ -129,8 +135,15 @@ export const offlineLiveMockOrganizationUnit = {
 
 export async function installMockAuthRoutes(
   context: BrowserContext,
-  user = offlineLiveMockUser
+  user = offlineLiveMockUser,
+  membershipContext: MembershipContext = { preference: "ask", memberships: [] }
 ): Promise<void> {
+  const identity = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    emailVerified: user.emailVerified,
+  };
   await ensureMockXsrfCookie(context);
 
   await context.route("**/health/ready", async (route) => {
@@ -188,7 +201,10 @@ export async function installMockAuthRoutes(
       headers: {
         "set-cookie": `${MOCK_SESSION_COOKIE_NAME}=authenticated; Path=/; SameSite=Lax${isHttps ? "; Secure" : ""}; HttpOnly`,
       },
-      body: JSON.stringify({ user }),
+      body: JSON.stringify({
+        user: identity,
+        membership_context: membershipContext,
+      }),
     });
   });
 
@@ -208,7 +224,18 @@ export async function installMockAuthRoutes(
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(user),
+      body: JSON.stringify(identity),
+    });
+  });
+
+  await context.route("**/v1/auth/membership-context", async (route) => {
+    const signedIn = requestHasMockSessionCookie(
+      await route.request().headerValue("cookie")
+    );
+    await route.fulfill({
+      status: signedIn ? 200 : 401,
+      json: signedIn ? membershipContext : { message: "Unauthenticated." },
+      headers: { "cache-control": "no-store" },
     });
   });
 
@@ -271,6 +298,47 @@ export async function installMockOrganizationRoutes(
       }),
     });
   });
+}
+
+export async function accessWorkerSessionState(
+  page: Page,
+  isAuthenticated?: boolean
+): Promise<unknown> {
+  return page.evaluate(
+    ({ databaseName, storeName, key, isAuthenticated }) =>
+      new Promise<unknown>((resolve, reject) => {
+        const connection = indexedDB.open(databaseName, 1);
+        connection.onupgradeneeded = () =>
+          connection.result.createObjectStore(storeName);
+        connection.onerror = () => reject(connection.error);
+        connection.onsuccess = () => {
+          const database = connection.result;
+          const reading = isAuthenticated === undefined;
+          const transaction = database.transaction(
+            storeName,
+            reading ? "readonly" : "readwrite"
+          );
+          const store = transaction.objectStore(storeName);
+          const request = reading
+            ? store.get(key)
+            : store.put({ isAuthenticated }, key);
+          transaction.onabort = () => {
+            database.close();
+            reject(transaction.error);
+          };
+          transaction.oncomplete = () => {
+            database.close();
+            resolve(reading ? request.result : undefined);
+          };
+        };
+      }),
+    {
+      databaseName: OFFLINE_SESSION_DB_NAME,
+      storeName: OFFLINE_SESSION_STORE_NAME,
+      key: OFFLINE_SESSION_STATE_KEY,
+      isAuthenticated,
+    }
+  );
 }
 
 export async function ensureActiveServiceWorker(page: Page): Promise<void> {

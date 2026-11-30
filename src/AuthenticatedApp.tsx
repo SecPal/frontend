@@ -11,6 +11,10 @@ import {
   OnboardingOnlyRoute,
 } from "./components/OnboardingAccessRoute";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import {
+  MembershipAccess,
+  MembershipSelector,
+} from "./components/MembershipAccess";
 import { FeatureRoute } from "./components/FeatureRoute";
 import { RouteLoader } from "./components/RouteLoader";
 import { RouteNotFoundState } from "./components/RouteGuardState";
@@ -18,6 +22,7 @@ import { OnboardingLayout } from "./components/onboarding-layout";
 import { buttonVariants } from "./ui/styles";
 import { RouteContentFallback } from "./components/RouteContentFallback";
 import { routeModuleLoaders } from "./routeModules";
+import { useAuth } from "./hooks/useAuth";
 import { useNotifications } from "./hooks/useNotifications";
 import { OfflineIndicator } from "./components/OfflineIndicator";
 
@@ -106,18 +111,28 @@ function AppLayoutRoute({ children }: { children: React.ReactNode }) {
   );
 }
 
-function AppFeatureRoute(props: React.ComponentProps<typeof FeatureRoute>) {
+function AppFeatureRoute({
+  children,
+  ...props
+}: React.ComponentProps<typeof FeatureRoute>) {
   return (
     <AppAccessRoute>
       <FeatureRoute
         {...props}
+        membershipFallback={
+          <ApplicationLayout>
+            <MembershipSelector />
+          </ApplicationLayout>
+        }
         missingFeatureElement={<HiddenAppRouteState />}
         revalidatingFallback={
           <ApplicationLayout>
             <RouteContentFallback />
           </ApplicationLayout>
         }
-      />
+      >
+        {children}
+      </FeatureRoute>
     </AppAccessRoute>
   );
 }
@@ -128,9 +143,19 @@ function NotificationLifecycleCoordinator() {
 }
 
 export default function AuthenticatedApp() {
+  const { membershipContext, membershipGeneration, isMembershipChanging } =
+    useAuth();
+  const selected = membershipContext?.memberships.find(
+    (membership) => membership.selected
+  );
+
   return (
     <>
-      <NotificationLifecycleCoordinator />
+      {membershipContext !== null && !isMembershipChanging && (
+        <NotificationLifecycleCoordinator
+          key={membershipGeneration ?? selected?.membership_id}
+        />
+      )}
       <Suspense
         fallback={
           <>
@@ -144,6 +169,7 @@ export default function AuthenticatedApp() {
             path="/"
             element={
               <AppLayoutRoute>
+                <MembershipSelector />
                 <Home />
               </AppLayoutRoute>
             }
@@ -184,7 +210,7 @@ export default function AuthenticatedApp() {
           <Route
             path="/customers/:id"
             element={
-              <AppFeatureRoute feature="customers">
+              <AppFeatureRoute feature="customers" resourceKind="customer">
                 <ApplicationLayout>
                   <CustomerDetail />
                 </ApplicationLayout>
@@ -196,6 +222,7 @@ export default function AuthenticatedApp() {
             element={
               <AppFeatureRoute
                 feature="customers"
+                resourceKind="customer"
                 requiredAction={(capabilities) =>
                   capabilities.actions.customers.update
                 }
@@ -259,7 +286,7 @@ export default function AuthenticatedApp() {
           <Route
             path="/sites/:id"
             element={
-              <AppFeatureRoute feature="sites">
+              <AppFeatureRoute feature="sites" resourceKind="site">
                 <ApplicationLayout>
                   <SiteDetail />
                 </ApplicationLayout>
@@ -271,6 +298,7 @@ export default function AuthenticatedApp() {
             element={
               <AppFeatureRoute
                 feature="sites"
+                resourceKind="site"
                 requiredAction={(capabilities) =>
                   capabilities.actions.sites.update
                 }
@@ -329,6 +357,7 @@ export default function AuthenticatedApp() {
             element={
               <AppFeatureRoute
                 feature="employees"
+                resourceKind="employee"
                 requiredAction={(capabilities) =>
                   capabilities.actions.employees.update
                 }
@@ -344,6 +373,7 @@ export default function AuthenticatedApp() {
             element={
               <AppFeatureRoute
                 feature="employees"
+                resourceKind="employee"
                 requiredAction={(capabilities) =>
                   capabilities.actions.employees.update
                 }
@@ -357,7 +387,7 @@ export default function AuthenticatedApp() {
           <Route
             path="/employees/:id"
             element={
-              <AppFeatureRoute feature="employees">
+              <AppFeatureRoute feature="employees" resourceKind="employee">
                 <ApplicationLayout>
                   <EmployeeDetail />
                 </ApplicationLayout>
@@ -378,7 +408,9 @@ export default function AuthenticatedApp() {
               >
                 <OnboardingOnlyRoute>
                   <OnboardingLayout>
-                    <OnboardingWizard />
+                    <MembershipAccess>
+                      <OnboardingWizard />
+                    </MembershipAccess>
                   </OnboardingLayout>
                 </OnboardingOnlyRoute>
               </ProtectedRoute>
@@ -398,7 +430,9 @@ export default function AuthenticatedApp() {
               >
                 <OnboardingOnlyRoute>
                   <OnboardingLayout>
-                    <OnboardingSubmitted />
+                    <MembershipAccess>
+                      <OnboardingSubmitted />
+                    </MembershipAccess>
                   </OnboardingLayout>
                 </OnboardingOnlyRoute>
               </ProtectedRoute>

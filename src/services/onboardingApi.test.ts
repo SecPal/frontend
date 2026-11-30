@@ -3,7 +3,10 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as csrf from "./csrf";
-import { uploadOnboardingFile } from "./onboardingApi";
+import {
+  fetchOnboardingEmploymentStart,
+  uploadOnboardingFile,
+} from "./onboardingApi";
 
 vi.mock("./csrf");
 
@@ -46,4 +49,68 @@ describe("uploadOnboardingFile", () => {
     expect(secondKey).not.toBe(firstKey);
     expect(differentOperationKey).not.toBe(firstKey);
   });
+});
+
+describe("fetchOnboardingEmploymentStart", () => {
+  const employeeId = "0193c0c4-9c00-7000-8000-000000000001";
+
+  it.each([
+    { status: "available", date: "2026-12-01" },
+    { status: "missing", date: null },
+    { status: "ambiguous", date: null },
+  ])(
+    "reads the selected employee response without a caller-supplied resource",
+    async (employment_start) => {
+      vi.mocked(csrf.apiFetch).mockResolvedValueOnce(
+        Response.json({
+          data: {
+            employee_id: employeeId,
+            status: "pre_contract",
+            employment_start,
+          },
+        })
+      );
+      const signal = new AbortController().signal;
+
+      await expect(
+        fetchOnboardingEmploymentStart(employeeId, signal)
+      ).resolves.toEqual(employment_start);
+      expect(csrf.apiFetch).toHaveBeenLastCalledWith(
+        expect.stringMatching(/\/v1\/onboarding\/steps$/),
+        expect.objectContaining({ cache: "no-store", signal })
+      );
+    }
+  );
+
+  it.each([
+    {
+      employee_id: "other-employee",
+      status: "pre_contract",
+      employment_start: { status: "available", date: "2026-12-01" },
+    },
+    {
+      employee_id: employeeId,
+      status: "active",
+      employment_start: { status: "available", date: "2026-12-01" },
+    },
+    {
+      employee_id: employeeId,
+      status: "pre_contract",
+      employment_start: { status: "available", date: "2026-02-30" },
+    },
+    {
+      employee_id: employeeId,
+      status: "pre_contract",
+      employment_start: { status: "ambiguous", date: "2026-12-01" },
+    },
+  ])(
+    "fails closed on an invalid or foreign onboarding response",
+    async (data) => {
+      vi.mocked(csrf.apiFetch).mockResolvedValueOnce(Response.json({ data }));
+
+      await expect(
+        fetchOnboardingEmploymentStart(employeeId, new AbortController().signal)
+      ).rejects.toThrow("Invalid linked onboarding employment start");
+    }
+  );
 });

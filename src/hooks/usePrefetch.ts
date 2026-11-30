@@ -261,6 +261,7 @@ function prefetchRouteModule(routeModule: RouteModuleKey): Promise<void> {
 function prefetchApiPath(path: string): Promise<void> {
   const requestInit: LowPriorityRequestInit = {
     method: "GET",
+    cache: "no-store",
     credentials: "include",
     headers: {
       Accept: "application/json",

@@ -3,7 +3,15 @@
 
 import { buildApiUrl } from "../config";
 import { detectLocale } from "../i18n";
+import { authLifecycle } from "../lib/authLifecycle";
 import { sessionEvents, isOnline } from "./sessionEvents";
+
+// These endpoints back the collection, record and action hints in the UI
+// projection. Independent lookups and subresources have their own policies.
+const projectedResourcePath =
+  /^(?:customers|sites|employees|establishments|activity-logs)(?:\/[^/]+)?\/?$/;
+const projectedActionPath =
+  /^(?:customers\/[^/]+\/transactional-edit|memberships\/[^/]+\/access-assignments(?:\/[^/]+)?|onboarding-review\/employees\/[^/]+\/confirm)\/?$/;
 
 /**
  * Custom error class for CSRF-related errors
@@ -27,13 +35,14 @@ export class CsrfError extends Error {
  *
  * @throws {CsrfError} If CSRF token fetch fails
  */
-export async function fetchCsrfToken(): Promise<void> {
+export async function fetchCsrfToken(signal?: AbortSignal): Promise<void> {
   try {
     const headers = new Headers();
     applyAcceptLanguageHeader(headers);
 
     const response = await fetch(buildApiUrl("/sanctum/csrf-cookie"), {
       credentials: "include",
+      signal,
       headers,
     });
 
@@ -129,6 +138,46 @@ export async function apiFetch(
   url: string,
   options: RequestInit = {}
 ): Promise<Response> {
+  const generation = authLifecycle.browserSessionGeneration();
+  if (generation?.startsWith("pending:")) {
+    const requestUrl = new URL(url, window.location.href);
+    const authUrl = new URL(buildApiUrl("/v1/auth/"), window.location.href);
+    if (
+      requestUrl.origin !== authUrl.origin ||
+      !requestUrl.pathname.startsWith(authUrl.pathname)
+    ) {
+      throw new DOMException("Browser session is changing.", "AbortError");
+    }
+  }
+  const assertSessionGeneration = () => {
+    if (authLifecycle.browserSessionGeneration() !== generation) {
+      throw new DOMException(
+        "Browser session changed during request.",
+        "AbortError"
+      );
+    }
+  };
+  const observeAuthorizationResponse = (response: Response) => {
+    if (!isOnline()) {
+      return;
+    }
+    if (response.status === 401) {
+      sessionEvents.emit("session:expired");
+      return;
+    }
+    if (response.status === 403) {
+      const base = new URL(buildApiUrl("/v1/"), window.location.href);
+      const request = new URL(url, window.location.href);
+      const path = request.pathname.slice(base.pathname.length);
+      if (
+        request.origin === base.origin &&
+        request.pathname.startsWith(base.pathname) &&
+        (projectedResourcePath.test(path) || projectedActionPath.test(path))
+      ) {
+        sessionEvents.emit("session:authorization-denied");
+      }
+    }
+  };
   const method = (options.method ?? "GET").toUpperCase();
   const needsCsrf = CSRF_REQUIRED_METHODS.includes(method);
 
@@ -142,7 +191,7 @@ export async function apiFetch(
 
     if (requestOrigin !== window.location.origin && !csrfToken) {
       try {
-        await fetchCsrfToken();
+        await fetchCsrfToken(options.signal ?? undefined);
         csrfToken = getCsrfTokenFromCookie();
       } catch {
         // The explicit error below describes the browser-side requirement.
@@ -160,22 +209,22 @@ export async function apiFetch(
     }
   }
 
+  assertSessionGeneration();
   const response = await fetch(url, {
     ...options,
+    cache: options.cache ?? "no-store",
     credentials: "include",
     headers,
   });
 
-  // Handle session expiry (401 Unauthorized)
-  // Only emit when online - offline 401s might be from stale cache
-  if (response.status === 401 && isOnline()) {
-    sessionEvents.emit("session:expired");
-  }
+  assertSessionGeneration();
+
+  observeAuthorizationResponse(response);
 
   // Retry on CSRF token mismatch (only for methods that send CSRF)
   if (response.status === 419 && needsCsrf) {
     try {
-      await fetchCsrfToken();
+      await fetchCsrfToken(options.signal ?? undefined);
     } catch (error) {
       if (error instanceof CsrfError) {
         throw new CsrfError(
@@ -194,11 +243,16 @@ export async function apiFetch(
       newHeaders.set("X-XSRF-TOKEN", newCsrfToken);
     }
 
-    return fetch(url, {
+    assertSessionGeneration();
+    const retry = await fetch(url, {
       ...options,
+      cache: options.cache ?? "no-store",
       credentials: "include",
       headers: newHeaders,
     });
+    assertSessionGeneration();
+    observeAuthorizationResponse(retry);
+    return retry;
   }
 
   return response;

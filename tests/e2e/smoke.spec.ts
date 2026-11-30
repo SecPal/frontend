@@ -5,6 +5,7 @@ import { loginViaUI, test, expect } from "./auth.setup";
 import { isRemoteE2ETarget } from "./auth-helpers";
 import type { BrowserContext, Page } from "@playwright/test";
 import {
+  accessWorkerSessionState,
   buildOfflineLiveMockUser,
   ensureActiveServiceWorker,
   installMockAuthRoutes,
@@ -110,23 +111,7 @@ test.describe("Application Smoke Tests", () => {
       await page.goto("/login");
       await ensureActiveServiceWorker(page);
 
-      await page.evaluate(async () => {
-        const cache = await caches.open("auth-session-state");
-        const stateUrl = new URL(
-          "/__session-state__",
-          window.location.origin
-        ).toString();
-
-        await cache.put(
-          stateUrl,
-          new Response(JSON.stringify({ isAuthenticated: false }), {
-            headers: {
-              "content-type": "application/json",
-              "cache-control": "no-store",
-            },
-          })
-        );
-      });
+      await accessWorkerSessionState(page, false);
 
       await page.goto("/source");
       await page.waitForLoadState("domcontentloaded");

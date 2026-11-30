@@ -25,7 +25,23 @@ test("runs the production PWA without CSP violations", async ({ page }) => {
     ],
   });
 
-  await installMockAuthRoutes(page.context(), authenticatedUser);
+  await installMockAuthRoutes(page.context(), authenticatedUser, {
+    preference: "ask",
+    memberships: [
+      {
+        membership_id: "0193c0c4-9c00-7000-8000-000000000001",
+        tenant_name: "Workspace One",
+        status: "active",
+        selected: false,
+      },
+      {
+        membership_id: "0193c0c4-9c00-7000-8000-000000000002",
+        tenant_name: "Workspace Two",
+        status: "active",
+        selected: false,
+      },
+    ],
+  });
   await installMockOrganizationRoutes(page.context());
   const onboardingTemplate = {
     id: "csp-template",
@@ -147,7 +163,25 @@ test("runs the production PWA without CSP violations", async ({ page }) => {
   await expect(page.getByRole("form", { name: /login form/i })).toBeVisible();
 
   await loginWithMockedBrowserSession(page);
+  await expect(
+    page.getByRole("combobox", { name: /choose a workspace/i })
+  ).toBeVisible();
+
+  // Exercise the existing native-bridge screens under the same strict Web
+  // policy as the membership-based browser session above.
+  await page.addInitScript((user) => {
+    Object.defineProperty(window, "SecPalNativeAuthBridge", {
+      configurable: true,
+      value: {
+        login: async () => ({ user }),
+        logout: async () => {},
+        getCurrentUser: async () => user,
+        isNetworkAvailable: async () => true,
+      },
+    });
+  }, authenticatedUser);
   await installStoredMockBrowserSession(page, authenticatedUser);
+  await page.reload();
   await page.waitForLoadState("networkidle");
   await expect(
     page.getByRole("heading", { name: /welcome to secpal/i })

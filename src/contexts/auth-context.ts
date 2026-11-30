@@ -6,7 +6,11 @@ import type {
   Employee,
   EmployeeOnboardingWorkflowStatus,
   EmployeeStatus,
+  MembershipContext,
+  MembershipPreference,
+  MembershipUiAuthorization,
 } from "@/types/api";
+import type { UiProjectionState } from "../hooks/useBoundUiAuthorization";
 import type { SensitiveUiState } from "../lib/sensitiveUiState";
 
 export type AuthUserId = string;
@@ -36,7 +40,17 @@ export interface AuthContextType {
   isPrivacyShielded?: boolean;
   sensitiveUiState?: SensitiveUiState;
   bootstrapRecoveryReason: AuthBootstrapRecoveryReason | null;
-  login: (user: User) => Promise<void>;
+  membershipContext?: MembershipContext | null;
+  membershipGeneration?: string | null;
+  uiAuthorization?: UiProjectionState<MembershipUiAuthorization>;
+  isMembershipChanging?: boolean;
+  selectMembership?: (membershipId: string) => Promise<void>;
+  setMembershipPreference?: (preference: MembershipPreference) => Promise<void>;
+  login: (
+    user: User,
+    membershipContext?: MembershipContext,
+    sessionGeneration?: string
+  ) => Promise<void>;
   logout: () => Promise<void> | void;
   lock?: () => void;
   unlock?: () => Promise<boolean>;
@@ -52,6 +66,14 @@ export interface AuthContextType {
    * Check if user has any organizational scopes (for org/customer management)
    */
   hasOrganizationalAccess: () => boolean;
+}
+
+export function getSelectedActiveMembership(
+  context: MembershipContext | null | undefined
+) {
+  return context?.memberships.find(
+    ({ selected, status }) => selected && status === "active"
+  );
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(

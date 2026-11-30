@@ -63,6 +63,10 @@ vi.mock("../services/authApi", async () => {
   return {
     ...actual,
     getCurrentUser: mockGetCurrentUser,
+    getMembershipContext: vi.fn().mockResolvedValue({
+      preference: "ask",
+      memberships: [],
+    }),
   };
 });
 
@@ -111,7 +115,7 @@ function installNativeAuthBridge(
     login: vi.fn(),
     logout: logoutSpy,
     getCurrentUser: vi.fn().mockResolvedValue({
-      id: "42",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
       name: "Native User",
       email: "native@secpal.dev",
       emailVerified: true,
@@ -236,7 +240,7 @@ describe("useAuth", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     sessionEvents.reset();
     mockGetCurrentUser.mockResolvedValue({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
     });
@@ -311,7 +315,7 @@ describe("useAuth", () => {
     });
 
     expect(result.current.user).toEqual({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
       emailVerified: false,
@@ -333,7 +337,7 @@ describe("useAuth", () => {
     });
 
     expect(result.current.user).toEqual({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
       emailVerified: false,
@@ -378,7 +382,7 @@ describe("useAuth", () => {
 
       expect(native.getCurrentUser).toHaveBeenCalledTimes(1);
       expect(result.current.user).toEqual({
-        id: "42",
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
         name: "Native User",
         email: "native@secpal.dev",
         emailVerified: true,
@@ -653,7 +657,7 @@ describe("useAuth", () => {
     window.history.replaceState({}, "", "/");
     clearCsrfTokenCookie();
     const deferred = createDeferredPromise<{
-      id: number;
+      id: string;
       name: string;
       email: string;
     }>();
@@ -685,7 +689,7 @@ describe("useAuth", () => {
 
       await act(async () => {
         deferred.resolve({
-          id: 1,
+          id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
           name: "Late Bootstrap User",
           email: "late-bootstrap@secpal.dev",
         });
@@ -707,7 +711,7 @@ describe("useAuth", () => {
     window.history.replaceState({}, "", "/");
     clearCsrfTokenCookie();
     mockGetCurrentUser.mockResolvedValue({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
     });
@@ -775,7 +779,7 @@ describe("useAuth", () => {
   it("bootstraps browser-session auth on the login route with a trailing slash when no local auth snapshot exists", async () => {
     window.history.replaceState({}, "", "/login/");
     mockGetCurrentUser.mockResolvedValueOnce({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Recovered Login User",
       email: "recovered-login@secpal.dev",
       emailVerified: true,
@@ -792,7 +796,7 @@ describe("useAuth", () => {
     });
 
     expect(result.current.user).toEqual({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Recovered Login User",
       email: "recovered-login@secpal.dev",
       emailVerified: true,
@@ -867,13 +871,14 @@ describe("useAuth", () => {
     expect(result.current.isAuthenticated).toBe(false);
 
     const crossTabUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Recovered Login User",
       email: "recovered-login@secpal.dev",
       emailVerified: true,
     };
 
     await authStorage.setUser(crossTabUser);
+    mockGetCurrentUser.mockResolvedValue(crossTabUser);
 
     const storedVaultState = localStorage.getItem(AUTH_VAULT_STORAGE_KEY);
 
@@ -902,7 +907,7 @@ describe("useAuth", () => {
 
   it("revalidates a stored user before completing bootstrap", async () => {
     const mockUser = {
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -912,7 +917,7 @@ describe("useAuth", () => {
       ...mockUser,
       permissions: ["employees.read"],
     };
-    const expectedRevalidatedUser = { ...revalidatedUser, id: "1" };
+    const expectedRevalidatedUser = mockUser;
     const deferred = createDeferredPromise<typeof revalidatedUser>();
 
     expect(storedUser).not.toBeNull();
@@ -925,12 +930,9 @@ describe("useAuth", () => {
 
     expect(result.current.isLoading).toBe(true);
 
-    // Encrypted storage is read asynchronously; wait for getUser() to decrypt
-    // and set the cached user before bootstrap revalidation completes.
-    await waitFor(() => {
-      expect(result.current.user).toEqual({ ...mockUser, id: "1" });
-    });
-    expect(result.current.isAuthenticated).toBe(true);
+    await waitFor(() => expect(mockGetCurrentUser).toHaveBeenCalledOnce());
+    expect(result.current.user).toBeNull();
+    expect(result.current.isAuthenticated).toBe(false);
     expect(result.current.isLoading).toBe(true);
 
     deferred.resolve(revalidatedUser);
@@ -946,7 +948,7 @@ describe("useAuth", () => {
 
   it("does not restore auth state when bootstrap revalidation resolves after logout", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     };
@@ -966,7 +968,7 @@ describe("useAuth", () => {
     // Encrypted storage is read asynchronously; wait for getUser() to decrypt
     // and set the cached user before proceeding.
     await waitFor(() => {
-      expect(result.current.isAuthenticated).toBe(true);
+      expect(mockGetCurrentUser).toHaveBeenCalled();
     });
     expect(result.current.isLoading).toBe(true);
 
@@ -993,7 +995,7 @@ describe("useAuth", () => {
 
   it("reconciles bootstrap persistence after sensitive logout cleanup", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     };
@@ -1027,7 +1029,7 @@ describe("useAuth", () => {
       });
 
       await waitFor(() => {
-        expect(result.current.isAuthenticated).toBe(true);
+        expect(mockGetCurrentUser).toHaveBeenCalled();
       });
 
       await waitFor(() => {
@@ -1078,7 +1080,7 @@ describe("useAuth", () => {
 
   it("keeps stale bootstrap writes blocked after sensitive logout cleanup fails", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     };
@@ -1110,7 +1112,7 @@ describe("useAuth", () => {
       });
 
       await waitFor(() => {
-        expect(result.current.isAuthenticated).toBe(true);
+        expect(mockGetCurrentUser).toHaveBeenCalled();
       });
 
       await waitFor(() => {
@@ -1152,7 +1154,7 @@ describe("useAuth", () => {
 
   it("clears stale stored auth data when revalidation fails", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     };
@@ -1185,7 +1187,7 @@ describe("useAuth", () => {
 
   it("clears stale stored auth data when localized API revalidation returns 401", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     };
@@ -1217,7 +1219,7 @@ describe("useAuth", () => {
 
   it("keeps cached auth state when bootstrap revalidation fails for a transient error after an automatic retry", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1246,8 +1248,8 @@ describe("useAuth", () => {
       expect(result.current.isLoading).toBe(false);
     });
 
-    expect(result.current.user).toEqual(mockUser);
-    expect(result.current.isAuthenticated).toBe(true);
+    expect(result.current.user).toBeNull();
+    expect(result.current.isAuthenticated).toBe(false);
     expect(result.current.bootstrapRecoveryReason).toBe("network");
     expect(mockGetCurrentUser).toHaveBeenCalledTimes(2);
     await expect(authStorage.getUser()).resolves.toEqual(mockUser);
@@ -1260,7 +1262,7 @@ describe("useAuth", () => {
 
   it("holds routes behind recovery UI when the offline vault chunk is temporarily unavailable", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1303,9 +1305,9 @@ describe("useAuth", () => {
     }
   });
 
-  it("keeps cached auth state when Android bootstrap reports missing connectivity", async () => {
+  it("keeps cached auth state when browser bootstrap reports missing connectivity", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1331,8 +1333,8 @@ describe("useAuth", () => {
       expect(result.current.isLoading).toBe(false);
     });
 
-    expect(result.current.user).toEqual(mockUser);
-    expect(result.current.isAuthenticated).toBe(true);
+    expect(result.current.user).toBeNull();
+    expect(result.current.isAuthenticated).toBe(false);
     expect(result.current.bootstrapRecoveryReason).toBeNull();
     await expect(authStorage.getUser()).resolves.toEqual(mockUser);
     expect(clearDestructiveSensitiveClientState).not.toHaveBeenCalled();
@@ -1340,13 +1342,13 @@ describe("useAuth", () => {
 
   it("does not restore a superseded native user after replacement persistence fails", async () => {
     const storedUser = {
-      id: "stored-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb47",
       name: "Stored User",
       email: "stored-user@secpal.dev",
       emailVerified: true,
     };
     const confirmedUser = {
-      id: "confirmed-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb48",
       name: "Confirmed User",
       email: "confirmed-user@secpal.dev",
       emailVerified: true,
@@ -1415,13 +1417,13 @@ describe("useAuth", () => {
 
   it("clears the cached vault session before persisting a revalidated native identity", async () => {
     const storedUser = {
-      id: "stored-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb47",
       name: "Stored User",
       email: "stored-user@secpal.dev",
       emailVerified: true,
     };
     const confirmedUser = {
-      id: "confirmed-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb48",
       name: "Confirmed User",
       email: "confirmed-user@secpal.dev",
       emailVerified: true,
@@ -1463,13 +1465,13 @@ describe("useAuth", () => {
 
   it("invalidates a superseded native user when randomUUID is unavailable", async () => {
     const storedUser = {
-      id: "stored-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb47",
       name: "Stored User",
       email: "stored-user@secpal.dev",
       emailVerified: true,
     };
     const confirmedUser = {
-      id: "confirmed-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb48",
       name: "Confirmed User",
       email: "confirmed-user@secpal.dev",
       emailVerified: true,
@@ -1517,7 +1519,7 @@ describe("useAuth", () => {
 
   it("skips stored-session revalidation when the native bridge reports the device offline", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1561,7 +1563,7 @@ describe("useAuth", () => {
 
   it("stops blocking protected routes when bootstrap revalidation exceeds the startup deadline after an automatic retry", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1601,8 +1603,8 @@ describe("useAuth", () => {
         await vi.advanceTimersByTimeAsync(BOOTSTRAP_REVALIDATION_TIMEOUT_MS);
       });
       expect(result.current.isLoading).toBe(false);
-      expect(result.current.user).toEqual(mockUser);
-      expect(result.current.isAuthenticated).toBe(true);
+      expect(result.current.user).toBeNull();
+      expect(result.current.isAuthenticated).toBe(false);
       expect(result.current.bootstrapRecoveryReason).toBe("timeout");
       expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
       expect(consoleWarnSpy).toHaveBeenCalledWith(
@@ -1617,7 +1619,7 @@ describe("useAuth", () => {
 
   it("keeps the silent timeout retry in control when the original bootstrap request rejects afterward", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1678,7 +1680,7 @@ describe("useAuth", () => {
 
   it("grants a fresh silent retry for each manual retryBootstrap cycle after the recovery UI was shown", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1784,7 +1786,7 @@ describe("useAuth", () => {
 
   it("does not silently retry deterministic bootstrap API client errors", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1811,7 +1813,7 @@ describe("useAuth", () => {
       expect(result.current.bootstrapRecoveryReason).toBe("network");
     });
 
-    expect(result.current.user).toEqual(mockUser);
+    expect(result.current.user).toBeNull();
     expect(mockGetCurrentUser).toHaveBeenCalledTimes(1);
     expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
     expect(consoleWarnSpy.mock.calls[0]?.[0]).toBe(
@@ -1827,7 +1829,7 @@ describe("useAuth", () => {
       404
     );
     const recoveredUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Recovered User",
       email: "recovered@secpal.dev",
       emailVerified: true,
@@ -1866,7 +1868,7 @@ describe("useAuth", () => {
 
   it("does not silently retry an AuthApiError without a numeric status field", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1891,7 +1893,7 @@ describe("useAuth", () => {
       expect(result.current.bootstrapRecoveryReason).toBe("network");
     });
 
-    expect(result.current.user).toEqual(mockUser);
+    expect(result.current.user).toBeNull();
     expect(mockGetCurrentUser).toHaveBeenCalledTimes(1);
     expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
     expect(consoleWarnSpy.mock.calls[0]?.[0]).toBe(
@@ -1901,7 +1903,7 @@ describe("useAuth", () => {
 
   it("does not silently retry API base URL configuration failures", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1924,7 +1926,7 @@ describe("useAuth", () => {
       expect(result.current.bootstrapRecoveryReason).toBe("network");
     });
 
-    expect(result.current.user).toEqual(mockUser);
+    expect(result.current.user).toBeNull();
     expect(mockGetCurrentUser).toHaveBeenCalledTimes(1);
     expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
     expect(consoleWarnSpy.mock.calls[0]?.[0]).toBe(
@@ -1934,7 +1936,7 @@ describe("useAuth", () => {
 
   it("stops the loading spinner when the browser goes offline during the automatic bootstrap retry", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -1974,8 +1976,8 @@ describe("useAuth", () => {
       await vi.waitFor(() => {
         expect(result.current.isLoading).toBe(false);
       });
-      expect(result.current.user).toEqual(mockUser);
-      expect(result.current.isAuthenticated).toBe(true);
+      expect(result.current.user).toBeNull();
+      expect(result.current.isAuthenticated).toBe(false);
       expect(result.current.bootstrapRecoveryReason).toBeNull();
       // The offline shortcut must not issue another revalidation after the
       // automatic retry re-runs the bootstrap effect.
@@ -1991,7 +1993,7 @@ describe("useAuth", () => {
 
   it("keeps stored auth when offline without revalidation", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -2010,16 +2012,16 @@ describe("useAuth", () => {
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
     });
-    expect(result.current.user).toEqual(mockUser);
-    expect(result.current.isAuthenticated).toBe(true);
+    expect(result.current.user).toBeNull();
+    expect(result.current.isAuthenticated).toBe(false);
     expect(mockGetCurrentUser).not.toHaveBeenCalled();
 
     onLineSpy.mockRestore();
   });
 
-  it("keeps user authenticated when the CSRF token rotates while offline", async () => {
+  it("retains the encrypted user without authenticating after an offline CSRF rotation", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -2044,8 +2046,8 @@ describe("useAuth", () => {
         expect(result.current.isLoading).toBe(false);
       });
 
-      expect(result.current.user).toEqual(mockUser);
-      expect(result.current.isAuthenticated).toBe(true);
+      expect(result.current.user).toBeNull();
+      expect(result.current.isAuthenticated).toBe(false);
       expect(mockGetCurrentUser).not.toHaveBeenCalled();
     } finally {
       onLineSpy.mockRestore();
@@ -2114,7 +2116,7 @@ describe("useAuth", () => {
     });
 
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -2130,7 +2132,11 @@ describe("useAuth", () => {
   });
 
   it("logout clears user", async () => {
-    const mockUser = { id: "1", name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
 
     await persistAuthUser(mockUser);
 
@@ -2153,7 +2159,7 @@ describe("useAuth", () => {
 
   it("starts destructive logout before deferred analytics work", async () => {
     await persistAuthUser({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     });
@@ -2190,7 +2196,7 @@ describe("useAuth", () => {
 
   it("keeps discovery and persistence blocked when the logout barrier cannot be written", async () => {
     const user = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -2224,7 +2230,11 @@ describe("useAuth", () => {
   });
 
   it("does not run destructive logout cleanup when lifecycle lock acquisition fails", async () => {
-    const mockUser = { id: "1", name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
     const lockError = new DOMException(
       "Secure offline vault lifecycle coordination requires Web Locks.",
       "NotSupportedError"
@@ -2261,7 +2271,11 @@ describe("useAuth", () => {
   });
 
   it("logout resolves only after sensitive client cleanup settles", async () => {
-    const mockUser = { id: "1", name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
 
     await persistAuthUser(mockUser);
 
@@ -2302,7 +2316,7 @@ describe("useAuth", () => {
 
   it("commits logout when analytics reset never settles", async () => {
     await persistAuthUser({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     });
@@ -2335,7 +2349,11 @@ describe("useAuth", () => {
   });
 
   it("logs sensitive cleanup failures when logout cleanup rejects before the timeout", async () => {
-    const mockUser = { id: "1", name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
     const sensitiveCleanupError = new Error("cleanup failed");
     const consoleErrorSpy = vi
       .spyOn(console, "warn")
@@ -2372,11 +2390,15 @@ describe("useAuth", () => {
 
   it("holds UI login until the destructive logout commits", async () => {
     await persistAuthUser({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     });
-    const next = { id: "2", name: "Next User", email: "next@secpal.dev" };
+    const next = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb62",
+      name: "Next User",
+      email: "next@secpal.dev",
+    };
     const started = createDeferredPromise<void>();
     const release = createDeferredPromise<void>();
     vi.mocked(clearDestructiveSensitiveClientState).mockImplementationOnce(
@@ -2411,12 +2433,12 @@ describe("useAuth", () => {
 
   it("does not redirect a newer cross-tab login after trailing logout cleanup", async () => {
     await persistAuthUser({
-      id: "first-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb49",
       name: "First User",
       email: "first@secpal.dev",
     });
     const secondUser = {
-      id: "second-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb4a",
       name: "Second User",
       email: "second@secpal.dev",
     };
@@ -2466,12 +2488,12 @@ describe("useAuth", () => {
 
   it("does not accept a new login after destructive cleanup fails", async () => {
     const firstUser = {
-      id: "cleanup-owner",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb4b",
       name: "Cleanup Owner",
       email: "cleanup-owner@secpal.dev",
     };
     const secondUser = {
-      id: "next-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb4c",
       name: "Next User",
       email: "next-user@secpal.dev",
     };
@@ -2506,7 +2528,7 @@ describe("useAuth", () => {
 
   it("redirects once after the trailing cleanup deadline", async () => {
     await persistAuthUser({
-      id: "logout-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb4d",
       name: "Logout User",
       email: "logout@secpal.dev",
     });
@@ -2546,7 +2568,7 @@ describe("useAuth", () => {
 
   it("lets a newer logout supersede a login waiting for cleanup", async () => {
     await persistAuthUser({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Current User",
       email: "current@secpal.dev",
     });
@@ -2569,7 +2591,7 @@ describe("useAuth", () => {
       firstLogout = Promise.resolve(result.current.logout());
       login = Promise.resolve(
         result.current.login({
-          id: "2",
+          id: "019d30f1-767e-7210-bc31-2b8c1985bb62",
           name: "Next User",
           email: "next@secpal.dev",
         })
@@ -2582,18 +2604,22 @@ describe("useAuth", () => {
       await Promise.all([firstLogout, login, newerLogout]);
     });
 
-    expect(setUserSpy).toHaveBeenCalledOnce();
+    expect(setUserSpy).not.toHaveBeenCalled();
     expect(result.current.user).toBeNull();
     expect(authStorage.hasLogoutBarrier()).toBe(true);
   });
 
   it("starts a fresh logout after a new login during trailing work", async () => {
     await persistAuthUser({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     });
-    const next = { id: "2", name: "Next User", email: "next@secpal.dev" };
+    const next = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb62",
+      name: "Next User",
+      email: "next@secpal.dev",
+    };
     const started = createDeferredPromise<void>();
     const trailing = createDeferredPromise<void>();
     vi.mocked(clearTrailingSensitiveClientState).mockImplementationOnce(() => {
@@ -2629,7 +2655,7 @@ describe("useAuth", () => {
 
   it("skips vault-table cleanup when a cross-tab logout upgrades an in-flight restore clear", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -2697,7 +2723,7 @@ describe("useAuth", () => {
 
   it("supersedes the in-flight vault-only cleanup before full logout", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -2744,7 +2770,7 @@ describe("useAuth", () => {
 
   it("does not restore persisted auth state when logout lands during initial restore", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -2787,7 +2813,11 @@ describe("useAuth", () => {
   });
 
   it("continues logout cleanup when analytics reset fails", async () => {
-    const mockUser = { id: "1", name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
     const analyticsError = new Error("analytics reset failed");
     const consoleWarnSpy = vi
       .spyOn(console, "warn")
@@ -2820,7 +2850,11 @@ describe("useAuth", () => {
   });
 
   it("logout stores the logout barrier", async () => {
-    const mockUser = { id: "1", name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
 
     await persistAuthUser(mockUser);
 
@@ -2845,7 +2879,7 @@ describe("useAuth", () => {
 
   it("shares one destructive cleanup for overlapping logout requests", async () => {
     await persistAuthUser({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     });
@@ -2880,20 +2914,20 @@ describe("useAuth", () => {
 
   it("locks the vault locally without deleting wrapped offline data and unlocks it again", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
     };
     const revalidatedUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
       emailVerified: false,
     };
 
     await authStorage.setUser(mockUser);
-    mockGetCurrentUser.mockResolvedValueOnce(revalidatedUser);
+    mockGetCurrentUser.mockResolvedValue(revalidatedUser);
 
     const { result } = renderHook(() => useAuth(), {
       wrapper: AuthProvider,
@@ -2925,13 +2959,13 @@ describe("useAuth", () => {
 
     expect(result.current.isVaultLocked).toBe(false);
     expect(result.current.sensitiveUiState).toBe("clear");
-    expect(result.current.isAuthenticated).toBe(true);
+    await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
     expect(result.current.user).toEqual(revalidatedUser);
   });
 
   it("keeps a locked vault recoverable when its wrapper is temporarily unavailable", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -2968,7 +3002,7 @@ describe("useAuth", () => {
 
   it("lets a logout barrier supersede a successful in-flight vault unlock", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -3011,13 +3045,13 @@ describe("useAuth", () => {
 
   it("does not let an older vault unlock overwrite a completed cross-tab revalidation", async () => {
     const storedUser = {
-      id: "stored-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb47",
       name: "Stored User",
       email: "stored-user@secpal.dev",
       emailVerified: true,
     };
     const confirmedUser = {
-      id: "confirmed-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb48",
       name: "Confirmed User",
       email: "confirmed-user@secpal.dev",
       emailVerified: true,
@@ -3043,7 +3077,7 @@ describe("useAuth", () => {
     vi.spyOn(authStorage, "unlockVault").mockReturnValueOnce(
       deferredUnlock.promise
     );
-    vi.spyOn(authStorage, "getUser").mockResolvedValueOnce(confirmedUser);
+    mockGetCurrentUser.mockResolvedValue(confirmedUser);
     let unlockPromise: Promise<boolean> | undefined;
 
     await act(async () => {
@@ -3058,6 +3092,7 @@ describe("useAuth", () => {
         "new-owner"
       );
 
+      localStorage.removeItem(AUTH_VAULT_LOCK_KEY);
       localStorage.removeItem(AUTH_USER_REVALIDATION_REQUIRED_KEY);
       dispatchLocalStorageEvent(
         AUTH_USER_REVALIDATION_REQUIRED_KEY,
@@ -3083,7 +3118,7 @@ describe("useAuth", () => {
 
   it("shows a visual privacy shield without locking or clearing the offline vault session", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -3132,7 +3167,7 @@ describe("useAuth", () => {
 
   it("keeps offline session access enabled when bootstrap restores a locked vault", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -3163,20 +3198,20 @@ describe("useAuth", () => {
 
   it("unlocks the vault after a browser-session CSRF token rotation while locked", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
     };
     const revalidatedUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
       emailVerified: false,
     };
 
     await authStorage.setUser(mockUser);
-    mockGetCurrentUser.mockResolvedValueOnce(revalidatedUser);
+    mockGetCurrentUser.mockResolvedValue(revalidatedUser);
 
     const { result } = renderHook(() => useAuth(), {
       wrapper: AuthProvider,
@@ -3199,14 +3234,14 @@ describe("useAuth", () => {
     });
 
     expect(result.current.isVaultLocked).toBe(false);
-    expect(result.current.isAuthenticated).toBe(true);
+    await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
     expect(result.current.user).toEqual(revalidatedUser);
     expect(clearDestructiveSensitiveClientState).not.toHaveBeenCalled();
   });
 
   it("keeps the vault unlockable after a locked tab receives a cross-tab vault rewrite and the CSRF token rotates again", async () => {
     const user = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -3234,7 +3269,7 @@ describe("useAuth", () => {
     clearOfflineVaultSession();
     localStorage.setItem(AUTH_VAULT_STORAGE_KEY, initialVaultState as string);
 
-    mockGetCurrentUser.mockResolvedValueOnce(user);
+    mockGetCurrentUser.mockResolvedValue(user);
 
     const { result } = renderHook(() => useAuth(), {
       wrapper: AuthProvider,
@@ -3291,20 +3326,20 @@ describe("useAuth", () => {
     });
 
     expect(result.current.isVaultLocked).toBe(false);
-    expect(result.current.isAuthenticated).toBe(true);
+    await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
     expect(result.current.user).toEqual(user);
     expect(clearDestructiveSensitiveClientState).not.toHaveBeenCalled();
   });
 
   it("propagates vault lock and unlock state across tabs", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
     };
     const revalidatedUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
       emailVerified: false,
@@ -3369,7 +3404,7 @@ describe("useAuth", () => {
 
   it("does not logout when auth vault storage changes while the vault is locked", async () => {
     const mockUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -3426,7 +3461,7 @@ describe("useAuth", () => {
 
     await act(async () => {
       await result.current.login({
-        id: "1",
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "User",
         email: "u@e.com",
       });
@@ -3442,7 +3477,11 @@ describe("useAuth", () => {
   });
 
   it("logs out when session:expired event is emitted", async () => {
-    const mockUser = { id: 1, name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
     await persistAuthUser(mockUser);
 
     const { result } = renderHook(() => useAuth(), {
@@ -3486,7 +3525,11 @@ describe("useAuth", () => {
   });
 
   it("revalidates browser-session auth when another tab removes local auth storage without a logout barrier", async () => {
-    const mockUser = { id: "1", name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
 
     const storedUser = await persistAuthUser(mockUser);
 
@@ -3515,7 +3558,7 @@ describe("useAuth", () => {
     });
 
     expect(result.current.user).toEqual({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -3525,7 +3568,11 @@ describe("useAuth", () => {
   });
 
   it("drops restored in-memory auth state when pageshow finds no stored user", async () => {
-    const mockUser = { id: 1, name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
 
     await persistAuthUser(mockUser);
 
@@ -3537,6 +3584,7 @@ describe("useAuth", () => {
       expect(result.current.isAuthenticated).toBe(true);
     });
 
+    mockGetCurrentUser.mockRejectedValueOnce({ status: 401 });
     act(() => {
       localStorage.removeItem(AUTH_VAULT_STORAGE_KEY);
       window.dispatchEvent(
@@ -3553,7 +3601,11 @@ describe("useAuth", () => {
   });
 
   it("ignores stale auth storage that reappears after explicit logout", async () => {
-    const mockUser = { id: 1, name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
 
     const staleVault = await persistAuthUser(mockUser);
 
@@ -3598,7 +3650,7 @@ describe("useAuth", () => {
 
   it("adopts a cross-tab user after the logout barrier is retired", async () => {
     const nextUser = {
-      id: "next-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb4c",
       name: "Next User",
       email: "next-user@secpal.dev",
       emailVerified: true,
@@ -3665,7 +3717,11 @@ describe("useAuth", () => {
   });
 
   it("rejects BFCache-style auth restoration after explicit logout", async () => {
-    const mockUser = { id: 1, name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
 
     const staleVault = await persistAuthUser(mockUser);
 
@@ -3705,7 +3761,7 @@ describe("useAuth", () => {
 
   it("observes another tab's cleanup without taking over its IndexedDB writes on BFCache restore", async () => {
     const vault = await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
     });
@@ -3729,7 +3785,11 @@ describe("useAuth", () => {
   });
 
   it("does not bootstrap /v1/me when a logout barrier blocks stale auth storage", async () => {
-    const staleUser = { id: 1, name: "Stale User", email: "stale@secpal.dev" };
+    const staleUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Stale User",
+      email: "stale@secpal.dev",
+    };
 
     await persistAuthUser(staleUser);
     localStorage.setItem("auth_logout_barrier", "1");
@@ -3768,7 +3828,7 @@ describe("useAuth", () => {
 
   it("drops a superseded user when another tab requires revalidation", async () => {
     const storedUser = {
-      id: "stored-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb47",
       name: "Stored User",
       email: "stored-user@secpal.dev",
       emailVerified: true,
@@ -3806,13 +3866,13 @@ describe("useAuth", () => {
 
   it("adopts a cross-tab native user when revalidation completes", async () => {
     const storedUser = {
-      id: "stored-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb47",
       name: "Stored User",
       email: "stored-user@secpal.dev",
       emailVerified: true,
     };
     const confirmedUser = {
-      id: "confirmed-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb48",
       name: "Confirmed User",
       email: "confirmed-user@secpal.dev",
       emailVerified: true,
@@ -3880,13 +3940,13 @@ describe("useAuth", () => {
 
   it("restarts native bootstrap when another tab removes the local snapshot", async () => {
     const storedUser = {
-      id: "stored-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb47",
       name: "Stored User",
       email: "stored-user@secpal.dev",
       emailVerified: true,
     };
     const rehydratedUser = {
-      id: "rehydrated-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb4e",
       name: "Rehydrated User",
       email: "rehydrated-user@secpal.dev",
       emailVerified: true,
@@ -3936,7 +3996,7 @@ describe("useAuth", () => {
 
   it("does not let an older cross-tab restore overwrite a completed newer revalidation", async () => {
     const storedUser = {
-      id: "stored-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb47",
       name: "Stored User",
       email: "stored-user@secpal.dev",
       emailVerified: true,
@@ -3954,7 +4014,7 @@ describe("useAuth", () => {
     });
 
     const confirmedUser = {
-      id: "confirmed-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb48",
       name: "Confirmed User",
       email: "confirmed-user@secpal.dev",
       emailVerified: true,
@@ -3999,13 +4059,13 @@ describe("useAuth", () => {
 
   it("ignores an older cross-tab restore failure after a newer revalidation completes", async () => {
     const storedUser = {
-      id: "stored-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb47",
       name: "Stored User",
       email: "stored-user@secpal.dev",
       emailVerified: true,
     };
     const confirmedUser = {
-      id: "confirmed-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb48",
       name: "Confirmed User",
       email: "confirmed-user@secpal.dev",
       emailVerified: true,
@@ -4060,7 +4120,7 @@ describe("useAuth", () => {
 
   it("does not let an in-flight cross-tab restore undo a local vault lock", async () => {
     const storedUser = {
-      id: "stored-user",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb47",
       name: "Stored User",
       email: "stored-user@secpal.dev",
       emailVerified: true,
@@ -4108,7 +4168,7 @@ describe("useAuth", () => {
     expect(result.current.isAuthenticated).toBe(false);
 
     const newUser = {
-      id: "2",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb62",
       name: "Cross-Tab User",
       email: "cross@secpal.dev",
       emailVerified: false,
@@ -4135,7 +4195,11 @@ describe("useAuth", () => {
   });
 
   it("clears auth state when cross-tab auth storage contains invalid JSON", async () => {
-    const mockUser = { id: 1, name: "Test User", email: "test@secpal.dev" };
+    const mockUser = {
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+      name: "Test User",
+      email: "test@secpal.dev",
+    };
 
     const storedUser = await persistAuthUser(mockUser);
 
@@ -4166,7 +4230,7 @@ describe("useAuth", () => {
     });
 
     expect(result.current.user).toEqual({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
@@ -4177,7 +4241,7 @@ describe("useAuth", () => {
   it("does not log out an authenticated browser session when another /login tab temporarily clears local auth storage", async () => {
     window.history.replaceState({}, "", "/login");
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
     });
@@ -4210,7 +4274,7 @@ describe("useAuth", () => {
     });
 
     expect(result.current.user).toEqual({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
       emailVerified: false,
@@ -4222,7 +4286,7 @@ describe("useAuth", () => {
   it("resets the prefetch cache when cross-tab auth storage removal revalidates to a logged-out browser session", async () => {
     window.history.replaceState({}, "", "/");
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
     });
@@ -4269,7 +4333,7 @@ describe("useAuth", () => {
   it("resets the prefetch cache when cross-tab auth storage removal falls back to logged out after a no-csrf network failure", async () => {
     window.history.replaceState({}, "", "/");
     await persistAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
     });
@@ -4322,7 +4386,7 @@ describe("useAuth", () => {
     // Use the same shape as the beforeEach bootstrap mock so that localStorage
     // stays consistent after the bootstrap revalidation overwrites it.
     const mockUser = {
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
     };
@@ -4358,7 +4422,7 @@ describe("useAuth", () => {
 
   it("clears a visual privacy shield when pageshow restores a real vault lock", async () => {
     const mockUser = {
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Bootstrap User",
       email: "bootstrap@secpal.dev",
     };

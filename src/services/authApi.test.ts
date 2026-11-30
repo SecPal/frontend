@@ -6,9 +6,12 @@ import * as config from "../config";
 import {
   AuthApiError,
   getCurrentUser,
+  getMembershipContext,
   login,
   logout,
   logoutAll,
+  selectBrowserMembership,
+  updateMembershipPreference,
   verifyMfaChallenge,
   startPasskeyAuthenticationChallenge,
   verifyPasskeyAuthenticationChallenge,
@@ -53,6 +56,91 @@ describe("authApi", () => {
     });
     // Set CSRF token cookie for tests
     document.cookie = "XSRF-TOKEN=test-csrf-token";
+  });
+
+  describe("browser membership context", () => {
+    const target = "0193c0c4-9c00-7000-8000-000000000001";
+    const membership = {
+      membership_id: target,
+      tenant_name: "Synthetic Tenant",
+      status: "active",
+      selected: true,
+    };
+    const context = { preference: "ask", memberships: [membership] };
+
+    it("reads authority through the authenticated cookie and never caches the context", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => context,
+      } as Response);
+      const signal = new AbortController().signal;
+
+      await expect(getMembershipContext(signal)).resolves.toEqual(context);
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/v1/auth/membership-context"),
+        expect.objectContaining({
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          signal,
+        })
+      );
+    });
+
+    it("submits only the selected membership and preserves the neutral typed conflict", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          message: "This membership is unavailable.",
+          code: "MEMBERSHIP_UNAVAILABLE",
+        }),
+      } as Response);
+
+      await expect(selectBrowserMembership(target)).rejects.toMatchObject({
+        status: 409,
+        code: "MEMBERSHIP_UNAVAILABLE",
+      });
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/v1/auth/membership-context"),
+        expect.objectContaining({
+          method: "PUT",
+          credentials: "include",
+          cache: "no-store",
+          body: JSON.stringify({ membership_id: target }),
+        })
+      );
+    });
+
+    it("rejects a context that repeats an authority or marks a planned membership selected", async () => {
+      for (const memberships of [
+        [membership, membership],
+        [{ ...membership, status: "planned" }],
+      ]) {
+        mockFetch.mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ ...context, memberships }),
+        } as Response);
+        await expect(getMembershipContext()).rejects.toMatchObject({
+          code: "INVALID_MEMBERSHIP_CONTEXT",
+        });
+      }
+    });
+
+    it("stores a global preference without submitting a tenant or membership identifier", async () => {
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 204 } as Response);
+      await expect(
+        updateMembershipPreference("resume_last")
+      ).resolves.toBeUndefined();
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/v1/me/membership-preference"),
+        expect.objectContaining({
+          method: "PUT",
+          credentials: "include",
+          body: JSON.stringify({ preference: "resume_last" }),
+        })
+      );
+    });
   });
 
   describe("login", () => {
@@ -115,43 +203,23 @@ describe("authApi", () => {
       expect(result).toEqual(mockResponse);
     });
 
-    it("returns user with authorization data when provided", async () => {
-      const mockResponse = {
-        user: {
-          id: 1,
-          name: "Test User",
-          email: "test@secpal.dev",
-          roles: [],
-          permissions: ["users.read", "customers.*"],
-          hasOrganizationalScopes: true,
-          hasCustomerAccess: true,
-          hasSiteAccess: true,
-        },
-      };
-
-      // Mock CSRF token fetch
-      mockFetch.mockResolvedValueOnce({ ok: true } as Response);
-
-      // Mock login request
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => mockResponse,
-      } as Response);
-
-      const result = await login({
+    it("returns global identity with its sign-in membership context", async () => {
+      const identity = {
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+        name: "Test User",
         email: "test@secpal.dev",
-        password: "password123",
-      });
+        emailVerified: true,
+      };
+      const context = { preference: "ask", memberships: [] };
 
-      expect("user" in result).toBe(true);
-      if ("user" in result) {
-        expect(result.user.roles).toEqual([]);
-        expect(result.user.permissions).toEqual(["users.read", "customers.*"]);
-        expect(result.user.hasOrganizationalScopes).toBe(true);
-        expect(result.user.hasCustomerAccess).toBe(true);
-        expect(result.user.hasSiteAccess).toBe(true);
-      }
+      mockFetch.mockResolvedValueOnce({ ok: true } as Response);
+      mockFetch.mockResolvedValueOnce(
+        Response.json({ user: identity, membership_context: context })
+      );
+
+      await expect(
+        login({ email: identity.email, password: "password123" })
+      ).resolves.toEqual({ user: identity, membership_context: context });
     });
 
     it("returns an MFA challenge when the backend requires a second factor", async () => {

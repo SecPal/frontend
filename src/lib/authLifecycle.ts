@@ -3,13 +3,16 @@
 
 import { AUTH_LOGOUT_BARRIER_KEY } from "./offlineVaultKeys";
 import { awaitAbortable, throwIfAborted } from "./abortablePromise";
+import { clearMembershipClientState } from "./clientStateCleanup";
 import {
   AUTH_VAULT_LIFECYCLE_TIMEOUT_MS,
+  runWithAuthLifecycleLock,
   runWithOfflineVaultLifecycleLock,
 } from "./offlineVaultLifecycleLock";
 import { createSecureRandomToken } from "./secureRandom";
 
-type LifecycleEvent = "restore" | "persist" | "unlock" | "lock" | "invalidate";
+type LifecycleEvent =
+  "restore" | "persist" | "unlock" | "lock" | "invalidate" | "membership";
 type CleanupState = "pending" | "committed" | "recovery-blocked" | "retired";
 
 export interface AuthLifecycleOwner {
@@ -26,6 +29,9 @@ type LogoutCleanup =
     };
 
 const CLEANUP_KEY_PREFIX = "auth_logout_cleanup:";
+const BROWSER_SESSION_GENERATION_KEY = "secpal_browser_session_generation";
+const BROWSER_SESSION_LOCK = "secpal-browser-session-transition";
+export const BROWSER_SESSION_TRANSITION_TIMEOUT_MS = 12_000;
 const LOGOUT_BARRIER_KEYS = {
   vault: AUTH_LOGOUT_BARRIER_KEY,
   sensitive: "auth_sensitive_logout_barrier",
@@ -40,6 +46,11 @@ export interface LogoutWork {
   ): Promise<(signal: AbortSignal) => Promise<void>>;
   trailing?: (isCurrent: () => boolean) => Promise<void>;
   afterTrailing?: () => void;
+}
+
+interface BrowserSessionTransitionOptions {
+  expectedGeneration?: string | null;
+  transition?: "authentication" | "membership" | "revocation";
 }
 
 interface ActiveLogout {
@@ -57,6 +68,7 @@ function newGeneration(event: LifecycleEvent) {
 class AuthLifecycle {
   private generation = newGeneration("restore");
   private readonly cleanupListeners = new Set<() => void>();
+  private readonly browserSessionListeners = new Set<() => void>();
   private activeLogout: ActiveLogout | null = null;
   private publicationFailed = false;
 
@@ -100,11 +112,123 @@ class AuthLifecycle {
     const owner = this.current();
     const vault = localStorage.getItem(LOGOUT_BARRIER_KEYS.vault);
     const sensitive = localStorage.getItem(LOGOUT_BARRIER_KEYS.sensitive);
+    const browser = this.browserSessionGeneration();
     return () =>
       this.owns(owner) &&
       !this.hasBarrier() &&
+      !browser?.startsWith("pending:") &&
+      this.browserSessionGeneration() === browser &&
       localStorage.getItem(LOGOUT_BARRIER_KEYS.vault) === vault &&
       localStorage.getItem(LOGOUT_BARRIER_KEYS.sensitive) === sensitive;
+  }
+
+  browserSessionGeneration = (): string | null => {
+    return (
+      globalThis.localStorage?.getItem(BROWSER_SESSION_GENERATION_KEY) ?? null
+    );
+  };
+
+  subscribeBrowserSession = (listener: () => void): (() => void) => {
+    const notifyForStorage = (event: StorageEvent) => {
+      if (this.isBrowserSessionTransition(event)) {
+        listener();
+      }
+    };
+    this.browserSessionListeners.add(listener);
+    window.addEventListener("storage", notifyForStorage);
+    return () => {
+      this.browserSessionListeners.delete(listener);
+      window.removeEventListener("storage", notifyForStorage);
+    };
+  };
+
+  private publishBrowserSessionGeneration(generation: string): void {
+    localStorage.setItem(BROWSER_SESSION_GENERATION_KEY, generation);
+    for (const listener of this.browserSessionListeners) {
+      listener();
+    }
+  }
+
+  isBrowserSessionTransition(event: StorageEvent): boolean {
+    return (
+      event.storageArea === localStorage &&
+      event.key === BROWSER_SESSION_GENERATION_KEY &&
+      event.newValue === this.browserSessionGeneration()
+    );
+  }
+
+  async changeBrowserSession<T>(
+    operation: (signal: AbortSignal) => Promise<T>,
+    {
+      expectedGeneration,
+      transition = "authentication",
+    }: BrowserSessionTransitionOptions = {}
+  ): Promise<{ value: T; generation: string }> {
+    return runWithAuthLifecycleLock(
+      BROWSER_SESSION_LOCK,
+      BROWSER_SESSION_TRANSITION_TIMEOUT_MS,
+      async (lockSignal) => {
+        const previousGeneration = this.browserSessionGeneration();
+        if (
+          expectedGeneration !== undefined &&
+          previousGeneration !== expectedGeneration
+        ) {
+          throw new DOMException(
+            "Browser session change superseded.",
+            "AbortError"
+          );
+        }
+
+        const recoveryPending =
+          previousGeneration !== null &&
+          previousGeneration.startsWith("pending:");
+        const generation = createSecureRandomToken();
+        const pending = recoveryPending
+          ? previousGeneration
+          : `pending:${generation}`;
+        const owner = this.begin("membership");
+        if (pending !== previousGeneration) {
+          this.publishBrowserSessionGeneration(pending);
+        }
+
+        const revoking = transition === "revocation";
+        const needsCleanup = recoveryPending || transition === "membership";
+        let cleanupComplete = !needsCleanup;
+        try {
+          // Local logout can invalidate this tab before the server finishes
+          // revoking its credential. Only the shared lock bounds revocation.
+          const signal = revoking
+            ? lockSignal
+            : AbortSignal.any([owner.signal, lockSignal]);
+          if (needsCleanup && !revoking) {
+            await awaitAbortable(
+              clearMembershipClientState(
+                signal,
+                () =>
+                  !signal.aborted && this.browserSessionGeneration() === pending
+              ),
+              signal
+            );
+            throwIfAborted(signal);
+            cleanupComplete = true;
+          }
+          const value = await awaitAbortable(operation(signal), signal);
+          if (!revoking && !this.owns(owner)) {
+            throw new DOMException(
+              "Browser session change superseded.",
+              "AbortError"
+            );
+          }
+          return { value, generation };
+        } finally {
+          // Keep the shared fence after cleanup failure so another tab cannot
+          // bootstrap against client state that still belongs to the old scope.
+          if (cleanupComplete && this.browserSessionGeneration() === pending) {
+            this.publishBrowserSessionGeneration(generation);
+          }
+        }
+      }
+    );
   }
 
   private beginLogout(barrier: string, mode: LogoutWork["mode"]): void {

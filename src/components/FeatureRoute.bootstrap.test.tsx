@@ -10,8 +10,9 @@ import { FeatureRoute } from "./FeatureRoute";
 import { AuthProvider } from "../contexts/AuthContext";
 
 const mockNavigate = vi.fn();
-const { mockGetCurrentUser } = vi.hoisted(() => ({
+const { mockGetCurrentUser, mockGetMembershipContext } = vi.hoisted(() => ({
   mockGetCurrentUser: vi.fn(),
+  mockGetMembershipContext: vi.fn(),
 }));
 
 vi.mock("../services/authApi", async () => {
@@ -19,6 +20,7 @@ vi.mock("../services/authApi", async () => {
   return {
     ...actual,
     getCurrentUser: mockGetCurrentUser,
+    getMembershipContext: mockGetMembershipContext,
   };
 });
 
@@ -74,9 +76,9 @@ describe("FeatureRoute browser-session bootstrap", () => {
     );
   });
 
-  it("rehydrates a valid browser session on a deep-linked feature route without local auth storage", async () => {
+  it("rehydrates a valid browser session without accepting legacy authorization on a feature deep link", async () => {
     mockGetCurrentUser.mockResolvedValueOnce({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Employee Manager",
       email: "manager@secpal.dev",
       emailVerified: true,
@@ -85,9 +87,23 @@ describe("FeatureRoute browser-session bootstrap", () => {
       roles: [],
     });
 
+    mockGetMembershipContext.mockResolvedValue({
+      preference: "ask",
+      memberships: [
+        {
+          membership_id: "0193c0c4-9c00-7000-8000-000000000001",
+          tenant_name: "Synthetic Tenant",
+          status: "active",
+          selected: true,
+        },
+      ],
+    });
+
     renderEmployeesFeatureRoute();
 
-    expect(await screen.findByText("Employees Content")).toBeInTheDocument();
+    expect(await screen.findByText(/access denied/i)).toBeInTheDocument();
+    expect(screen.queryByText("Employees Content")).not.toBeInTheDocument();
+    expect(mockGetMembershipContext).toHaveBeenCalledOnce();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 

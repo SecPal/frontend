@@ -1,7 +1,11 @@
-// SPDX-FileCopyrightText: 2025 SecPal Contributors
+// SPDX-FileCopyrightText: 2025-2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { buildApiUrl } from "../config";
+import { authLifecycle } from "../lib/authLifecycle";
+import { installSerializedWebLocks } from "../testUtils/serializedWebLocks";
+import { sessionEvents } from "./sessionEvents";
 import {
   fetchCsrfToken,
   getCsrfTokenFromCookie,
@@ -356,6 +360,40 @@ describe("csrf", () => {
       );
     });
 
+    it("rejects late responses from the previous browser session before emitting expiry", async () => {
+      const restoreWebLocks = installSerializedWebLocks();
+      const emit = vi.spyOn(sessionEvents, "emit");
+      try {
+        let respond: (response: Response) => void = () => {};
+        mockFetch.mockImplementationOnce(
+          () =>
+            new Promise<Response>((resolve) => {
+              respond = resolve;
+            })
+        );
+        const pending = fetchWithCsrf("/v1/customers");
+        const rejected = expect(pending).rejects.toMatchObject({
+          name: "AbortError",
+        });
+        await authLifecycle.changeBrowserSession(async () => {
+          await expect(fetchWithCsrf("/v1/customers")).rejects.toMatchObject({
+            name: "AbortError",
+          });
+        });
+        respond(new Response(null, { status: 401 }));
+        await rejected;
+        expect(mockFetch).toHaveBeenCalledExactlyOnceWith(
+          "/v1/customers",
+          expect.objectContaining({ cache: "no-store" })
+        );
+        expect(emit).not.toHaveBeenCalled();
+      } finally {
+        localStorage.clear();
+        emit.mockRestore();
+        restoreWebLocks();
+      }
+    });
+
     it("emits session:expired event on 401 when online", async () => {
       // Mock navigator.onLine to return true
       const mockOnLine = vi
@@ -381,6 +419,30 @@ describe("csrf", () => {
 
       mockOnLine.mockRestore();
       emitSpy.mockRestore();
+    });
+
+    it("invalidates UI authorization only for a denial of a projected operation", async () => {
+      const onDenied = vi.fn();
+      const unsubscribe = sessionEvents.on(
+        "session:authorization-denied",
+        onDenied
+      );
+      try {
+        mockFetch
+          .mockResolvedValueOnce(new Response(null, { status: 403 }))
+          .mockResolvedValueOnce(new Response(null, { status: 403 }));
+
+        await fetchWithCsrf(buildApiUrl("/v1/customers"));
+        expect(onDenied).toHaveBeenCalledTimes(1);
+        mockFetch.mockResolvedValueOnce(new Response(null, { status: 403 }));
+        await fetchWithCsrf(buildApiUrl("/v1/employees/known/qualifications"));
+        await fetchWithCsrf(
+          buildApiUrl("/v1/auth/membership-context/ui-authorization")
+        );
+        expect(onDenied).toHaveBeenCalledTimes(1);
+      } finally {
+        unsubscribe();
+      }
     });
 
     it("does not emit session:expired event on 401 when offline", async () => {

@@ -14,6 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { I18nProvider } from "@lingui/react";
 import { i18n } from "@lingui/core";
+import type { MembershipContext, OnboardingEmploymentStart } from "@/types/api";
 import { ApiError } from "../../services/ApiError";
 import { AuthContext } from "../../contexts/auth-context";
 import * as authApi from "../../services/authApi";
@@ -23,6 +24,7 @@ import { OnboardingWizard } from "./OnboardingWizard";
 const onboardingApiMocks = vi.hoisted(() => ({
   createOnboardingSubmission: vi.fn(),
   fetchOnboardingNationalityOptions: vi.fn(),
+  fetchOnboardingEmploymentStart: vi.fn(),
   fetchOnboardingSteps: vi.fn(),
   fetchOnboardingTemplate: vi.fn(),
   deleteOnboardingFile: vi.fn(),
@@ -102,6 +104,7 @@ function findReactActWarnings(calls: unknown[][]) {
 async function renderWithAuthenticatedProviders(options?: {
   contractStartDate?: string | null;
   employeeId?: string;
+  membershipContext?: MembershipContext;
   onboardingWorkflowStatus?:
     | "account_initialized"
     | "in_progress"
@@ -142,13 +145,18 @@ async function renderWithAuthenticatedProviders(options?: {
               name: "Test User",
               email: "test@example.com",
               emailVerified: true,
-              employeeStatus: "pre_contract",
-              onboardingWorkflowStatus,
-              employee: {
-                id: employeeId,
-                contract_start_date: contractStartDate,
-              },
+              ...(options?.membershipContext === undefined
+                ? {
+                    employeeStatus: "pre_contract" as const,
+                    onboardingWorkflowStatus,
+                    employee: {
+                      id: employeeId,
+                      contract_start_date: contractStartDate,
+                    },
+                  }
+                : {}),
             },
+            membershipContext: options?.membershipContext,
             isAuthenticated: true,
             isLoading: false,
             isVaultLocked: false,
@@ -992,102 +1000,178 @@ describe("OnboardingWizard", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("loads contract start date from the authenticated employee when the step payload omits employee_id", async () => {
-    const user = userEvent.setup();
-    onboardingApiMocks.fetchOnboardingSteps.mockResolvedValueOnce([
-      {
-        step_number: 1,
-        title: "Personal Information",
-        description: "Tell us who you are.",
-        template_id: "template-1",
-        is_required: true,
-        is_completed: false,
-        submission: {
-          id: "submission-1",
-          form_template_id: "template-1",
-          form_data: {
-            gender: "female",
-            nationalities: ["TR"],
-          },
-          status: "draft",
-          created_at: "2026-04-30T00:00:00Z",
-          updated_at: "2026-04-30T00:00:00Z",
+  it.each([
+    ["native employee", undefined],
+    [
+      "first-time browser onboarding",
+      { status: "available", date: "2026-06-01" },
+    ],
+    [
+      "browser onboarding with ambiguous employment",
+      { status: "ambiguous", date: null },
+    ],
+    [
+      "browser onboarding without employment",
+      { status: "missing", date: null },
+    ],
+  ] as const)(
+    "uses the correct contractual start for %s",
+    async (_label, browserStart) => {
+      const user = userEvent.setup();
+      const employeeId = "0193c0c4-9c00-7000-8000-000000000002";
+      onboardingApiMocks.fetchOnboardingSteps.mockResolvedValueOnce([
+        {
+          step_number: 1,
+          title: "Personal Information",
+          description: "Tell us who you are.",
+          template_id: "template-1",
+          is_required: true,
+          is_completed: false,
+          submission: browserStart
+            ? null
+            : {
+                id: "submission-1",
+                form_template_id: "template-1",
+                form_data: {
+                  gender: "female",
+                  nationalities: ["TR"],
+                },
+                status: "draft",
+                created_at: "2026-04-30T00:00:00Z",
+                updated_at: "2026-04-30T00:00:00Z",
+              },
         },
-      },
-    ]);
-    onboardingApiMocks.fetchOnboardingNationalityOptions.mockResolvedValueOnce([
-      { code: "TR", name: "Turkey" },
-    ]);
-    onboardingApiMocks.fetchOnboardingTemplate.mockResolvedValueOnce({
-      id: "template-1",
-      name: "Personal Information Form",
-      title: "Personal Information Form",
-      description: "BewachV information required for registration.",
-      form_schema: {
+      ]);
+      onboardingApiMocks.fetchOnboardingNationalityOptions.mockResolvedValueOnce(
+        [{ code: "TR", name: "Turkey" }]
+      );
+      onboardingApiMocks.fetchOnboardingTemplate.mockResolvedValueOnce({
+        id: "template-1",
+        name: "Personal Information Form",
         title: "Personal Information Form",
-        type: "object",
-        required: ["gender", "nationalities"],
-        properties: {
-          gender: {
-            type: "string",
-            title: "Gender",
-            enum: ["male", "female", "diverse"],
-          },
-          nationalities: {
-            type: "array",
-            title: "Nationalities",
-            items: {
+        description: "BewachV information required for registration.",
+        form_schema: {
+          title: "Personal Information Form",
+          type: "object",
+          required: ["gender", "nationalities"],
+          properties: {
+            gender: {
               type: "string",
-              enum: ["TR"],
+              title: "Gender",
+              enum: ["male", "female", "diverse"],
+            },
+            nationalities: {
+              type: "array",
+              title: "Nationalities",
+              items: {
+                type: "string",
+                enum: ["TR"],
+              },
             },
           },
         },
-      },
-      is_required: true,
-      is_system_template: true,
-      sort_order: 1,
-      can_be_deleted: false,
-      can_be_edited: false,
-    });
-    employeeApiMocks.fetchEmployee.mockResolvedValueOnce({
-      contract_start_date: "2026-06-01",
-    });
+        is_required: true,
+        is_system_template: true,
+        sort_order: 1,
+        can_be_deleted: false,
+        can_be_edited: false,
+      });
+      if (browserStart) {
+        const response: OnboardingEmploymentStart = browserStart;
+        onboardingApiMocks.fetchOnboardingEmploymentStart.mockResolvedValueOnce(
+          response
+        );
+      } else {
+        employeeApiMocks.fetchEmployee.mockResolvedValueOnce({
+          contract_start_date: "2026-06-01",
+        });
+      }
 
-    await renderWithAuthenticatedProviders({
-      employeeId: "employee-auth-1",
-      contractStartDate: null,
-    });
+      await renderWithAuthenticatedProviders({
+        employeeId,
+        contractStartDate: null,
+        membershipContext: browserStart
+          ? {
+              preference: "ask",
+              memberships: [
+                {
+                  membership_id: "0193c0c4-9c00-7000-8000-000000000003",
+                  tenant_name: "Other",
+                  status: "active",
+                  selected: false,
+                  employee_id: "0193c0c4-9c00-7000-8000-000000000004",
+                },
+                {
+                  membership_id: "0193c0c4-9c00-7000-8000-000000000001",
+                  tenant_name: "Current",
+                  status: "active",
+                  selected: true,
+                  employee_id: employeeId,
+                },
+              ],
+            }
+          : undefined,
+      });
 
-    expect(
-      await screen.findByRole("heading", { name: /personal information form/i })
-    ).toBeInTheDocument();
+      expect(
+        await screen.findByRole("heading", {
+          name: /personal information form/i,
+        })
+      ).toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(employeeApiMocks.fetchEmployee).toHaveBeenCalledWith(
-        "employee-auth-1"
+      if (browserStart) {
+        await waitFor(() =>
+          expect(
+            onboardingApiMocks.fetchOnboardingEmploymentStart
+          ).toHaveBeenCalledWith(employeeId, expect.any(AbortSignal))
+        );
+        expect(employeeApiMocks.fetchEmployee).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() =>
+          expect(employeeApiMocks.fetchEmployee).toHaveBeenCalledWith(
+            employeeId
+          )
+        );
+      }
+
+      await selectOnboardingOption(user, /^gender$/i, "female");
+      await selectNationality(user, "tr");
+      await deferIdentityUpload(user);
+      await selectOnboardingOption(
+        user,
+        /residence title type/i,
+        "Aufenthaltserlaubnis"
       );
-    });
 
-    await selectOnboardingOption(user, /^gender$/i, "female");
-    await selectNationality(user, "tr");
-    await deferIdentityUpload(user);
-    await selectOnboardingOption(
-      user,
-      /residence title type/i,
-      "Aufenthaltserlaubnis"
-    );
+      const expiryInput = screen.getByLabelText(/residence title valid until/i);
+      fireEvent.change(expiryInput, { target: { value: "2030-12-31" } });
+      fireEvent.blur(expiryInput);
 
-    const expiryInput = screen.getByLabelText(/residence title valid until/i);
-    fireEvent.change(expiryInput, { target: { value: "2030-12-31" } });
-    fireEvent.blur(expiryInput);
+      if (
+        browserStart?.status === "ambiguous" ||
+        browserStart?.status === "missing"
+      ) {
+        expect(
+          await screen.findByText(
+            browserStart.status === "ambiguous"
+              ? /several employment periods could apply/i
+              : /the contractual employment start is unavailable/i
+          )
+        ).toBeVisible();
+        expect(
+          screen.queryByLabelText(/employment permitted/i)
+        ).not.toBeInTheDocument();
+        return;
+      }
 
-    expect(
-      await screen.findByLabelText(/employment permitted/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/must remain valid after your contract start date/i)
-    ).not.toBeInTheDocument();
-  });
+      expect(
+        await screen.findByLabelText(/employment permitted/i)
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(/must remain valid after your contract start date/i)
+      ).not.toBeInTheDocument();
+    }
+  );
 
   it("prefers the employee API record contract start date over a user-entered step date for residence-title validation", async () => {
     const user = userEvent.setup();
@@ -3656,7 +3740,7 @@ describe("OnboardingWizard server-side validation feedback", () => {
     expect(screen.queryByText(/form_data:/i)).not.toBeInTheDocument();
   });
 
-  it("refreshes auth state and reloads steps for workflow-conflict 422 responses", async () => {
+  it("reloads authoritative steps without changing browser identity for a workflow conflict", async () => {
     onboardingApiMocks.fetchOnboardingSteps
       .mockResolvedValueOnce([
         {
@@ -3705,7 +3789,7 @@ describe("OnboardingWizard server-side validation feedback", () => {
     await waitFor(() => {
       expect(onboardingApiMocks.fetchOnboardingSteps).toHaveBeenCalledTimes(2);
     });
-    expect(authApi.getCurrentUser).toHaveBeenCalledTimes(1);
+    expect(authApi.getCurrentUser).not.toHaveBeenCalled();
     expect(
       await screen.findByText(
         /Your onboarding state changed on the server while you were editing\. The wizard was refreshed to the current server state\./i

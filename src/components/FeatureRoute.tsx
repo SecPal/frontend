@@ -1,8 +1,14 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Navigate } from "react-router";
+import { Fragment, useCallback } from "react";
+import { Navigate, useParams } from "react-router";
+import type { UiResourceKind } from "@/types/api";
+import { getSelectedActiveMembership } from "../contexts/auth-context";
+import { ResourceUiAuthorizationContext } from "../contexts/resource-ui-authorization";
 import type { RestrictedFeature, UserCapabilities } from "../lib/capabilities";
+import { useBoundUiAuthorization } from "../hooks/useBoundUiAuthorization";
+import { getResourceUiAuthorization } from "../services/uiAuthorizationApi";
 import { useAuth } from "../hooks/useAuth";
 import { useUserCapabilities } from "../hooks/useUserCapabilities";
 import { authStorage } from "../services/storage";
@@ -28,8 +34,10 @@ import {
 interface FeatureRouteProps {
   children: React.ReactNode;
   feature: RestrictedFeature;
+  resourceKind?: UiResourceKind;
   fallbackPath?: string;
   missingFeatureElement?: React.ReactNode;
+  membershipFallback?: React.ReactNode;
   requiredAction?: (capabilities: UserCapabilities) => boolean;
   deniedActionElement?: React.ReactNode;
   /**
@@ -44,8 +52,10 @@ interface FeatureRouteProps {
 export function FeatureRoute({
   children,
   feature,
+  resourceKind,
   fallbackPath,
   missingFeatureElement = <RouteAccessDeniedState />,
+  membershipFallback = <RouteAccessDeniedState />,
   requiredAction,
   deniedActionElement = <RouteAccessDeniedState />,
   revalidatingFallback,
@@ -63,7 +73,32 @@ export function FeatureRoute({
     unlock,
     user,
   } = auth;
-  const capabilities = useUserCapabilities();
+  const memberships = auth.membershipContext;
+  const currentMembershipId =
+    getSelectedActiveMembership(memberships)?.membership_id;
+  const { id } = useParams();
+  const readResource = useCallback(
+    (signal: AbortSignal) =>
+      resourceKind && id
+        ? getResourceUiAuthorization(resourceKind, id, signal)
+        : Promise.resolve(null),
+    [id, resourceKind]
+  );
+  const isBrowser =
+    memberships !== undefined || auth.uiAuthorization !== undefined;
+  const isResourceRoute = isBrowser && resourceKind !== undefined;
+  const resource = useBoundUiAuthorization(
+    isResourceRoute &&
+      auth.uiAuthorization?.authorization?.context.membership_id ===
+        currentMembershipId &&
+      user?.emailVerified
+      ? (currentMembershipId ?? null)
+      : null,
+    auth.membershipGeneration,
+    JSON.stringify([resourceKind, id]),
+    readResource
+  );
+  const capabilities = useUserCapabilities(resource.authorization);
   const routeSensitiveUiState =
     sensitiveUiState ??
     getSensitiveUiState({
@@ -119,16 +154,37 @@ export function FeatureRoute({
             return <>{revalidatingFallback}</>;
           }
 
-          const content = !capabilities[feature] ? (
+          if (isBrowser && !currentMembershipId) {
+            return membershipFallback;
+          }
+
+          if (
+            auth.uiAuthorization?.status === "loading" ||
+            (isResourceRoute && resource.status === "loading")
+          ) {
+            return <RouteLoadingState />;
+          }
+
+          const actionAllowed = requiredAction?.(capabilities);
+          const featureAllowed = isResourceRoute
+            ? resource.authorization !== null
+            : capabilities[feature] || (isBrowser && actionAllowed === true);
+          const content = !featureAllowed ? (
             fallbackPath ? (
               <Navigate to={fallbackPath} replace />
             ) : (
               <>{missingFeatureElement}</>
             )
-          ) : requiredAction && !requiredAction(capabilities) ? (
+          ) : actionAllowed === false ? (
             <>{deniedActionElement}</>
           ) : (
-            <>{children}</>
+            <Fragment key={auth.membershipGeneration ?? currentMembershipId}>
+              <ResourceUiAuthorizationContext.Provider
+                value={resource.authorization}
+              >
+                {children}
+              </ResourceUiAuthorizationContext.Provider>
+            </Fragment>
           );
 
           return content;

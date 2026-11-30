@@ -47,6 +47,9 @@ vi.mock("./services/authApi", async () => {
   return {
     ...actual,
     getCurrentUser: mockGetCurrentUser,
+    getMembershipContext: vi
+      .fn()
+      .mockResolvedValue({ preference: "ask", memberships: [] }),
   };
 });
 
@@ -108,7 +111,7 @@ function setXsrfCookie(token = "test-xsrf-token"): void {
 
 async function seedPersistedAuthUser() {
   const persistedUser = sanitizePersistedAuthUser({
-    id: 1,
+    id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
     name: "Shell User",
     email: "shell@secpal.dev",
     emailVerified: true,
@@ -170,23 +173,22 @@ describe("authenticated app shell loading behavior", () => {
     clearOfflineVaultSession();
   });
 
-  it("keeps the authenticated shell visible during startup revalidation", async () => {
+  it("waits for browser authority before displaying the authenticated shell", async () => {
     await seedPersistedAuthUser();
     mockGetCurrentUser.mockImplementation(() => new Promise(() => {}));
 
     await renderWithI18n();
 
     expect(
-      await screen.findByRole("button", { name: /user menu/i })
+      await screen.findByRole("status", { name: /loading page/i })
     ).toBeInTheDocument();
-    expect(screen.getAllByText("Home").length).toBeGreaterThan(0);
     expect(
-      screen.getByRole("status", { name: /loading page/i })
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: /user menu/i })
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
   });
 
-  it("uses the content fallback instead of a full-screen guard loader for feature routes during startup revalidation", async () => {
+  it("holds bookmarked feature routes behind the browser session check", async () => {
     window.history.replaceState({}, "", "/customers");
     await seedPersistedAuthUser();
     mockGetCurrentUser.mockImplementation(() => new Promise(() => {}));
@@ -194,13 +196,10 @@ describe("authenticated app shell loading behavior", () => {
     await renderWithI18n();
 
     expect(
-      await screen.findByRole("button", { name: /user menu/i })
+      await screen.findByRole("status", { name: /loading page/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("status", { name: /loading page/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("status", { name: /loading application/i })
+      screen.queryByRole("button", { name: /user menu/i })
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
   });

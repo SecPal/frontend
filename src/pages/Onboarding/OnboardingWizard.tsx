@@ -18,6 +18,7 @@ import {
   createOnboardingSubmission,
   deleteOnboardingFile,
   fetchOnboardingNationalityOptions,
+  fetchOnboardingEmploymentStart,
   fetchOnboardingSteps,
   fetchOnboardingTemplate,
   type OnboardingNationalityOption,
@@ -40,7 +41,11 @@ import {
   hasNormalizedOnboardingNavigationState,
   type OnboardingRouteState,
 } from "../../lib/onboardingRouteState";
-import { AuthContext } from "../../contexts/auth-context";
+import {
+  AuthContext,
+  getSelectedActiveMembership,
+} from "../../contexts/auth-context";
+import type { OnboardingEmploymentStart } from "@/types/api";
 import { getAuthTransport } from "../../services/authTransport";
 import {
   getOnboardingStepState,
@@ -632,8 +637,9 @@ function validateAdditionalRequiredFields(
   expiredResidenceTitleMessage: string,
   residenceTitleBeforeContractStartMessage: string,
   employmentNotPermittedMessage: string,
-  enforceExpiryBusinessRules = true,
-  contractStartDateFallback: string | null = null
+  enforceExpiryBusinessRules: boolean,
+  contractStartDate: string | null,
+  unavailableContractStartMessage: string
 ): FieldErrors {
   if (!schema || !("nationalities" in schema.properties)) {
     return {};
@@ -650,10 +656,6 @@ function validateAdditionalRequiredFields(
   const residenceTitleExpiry = getTextValue(
     formData[RESIDENCE_TITLE_EXPIRY_FIELD]
   ).trim();
-  const contractStartDate = getContractStartDateFromFormData(
-    formData,
-    contractStartDateFallback
-  );
   const shouldAskEmploymentQuestion = canAskEmploymentForResidenceTitle(
     selectedResidenceTitle,
     residenceTitleExpiry,
@@ -689,8 +691,7 @@ function validateAdditionalRequiredFields(
         /^\d{4}-\d{2}-\d{2}$/.test(residenceTitleExpiry) &&
         residenceTitleExpiry >= getLocalTodayIsoDate()
       ) {
-        errors[RESIDENCE_TITLE_EXPIRY_FIELD] =
-          residenceTitleBeforeContractStartMessage;
+        errors[RESIDENCE_TITLE_EXPIRY_FIELD] = unavailableContractStartMessage;
       } else if (
         /^\d{4}-\d{2}-\d{2}$/.test(residenceTitleExpiry) &&
         residenceTitleExpiry < getLocalTodayIsoDate()
@@ -1851,9 +1852,6 @@ export function OnboardingWizard() {
   const [uploadedFilesByTemplateId, setUploadedFilesByTemplateId] = useState<
     Record<string, UploadedOnboardingFile[]>
   >({});
-  const [employeeContractStartDate, setEmployeeContractStartDate] = useState<
-    string | null
-  >(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const onboardingErrorRef = useRef<HTMLDivElement | null>(null);
   const feedbackErrorRef = useRef<HTMLDivElement | null>(null);
@@ -1863,9 +1861,15 @@ export function OnboardingWizard() {
   );
   const currentStepTemplateId = steps[currentStepIndex]?.template_id;
   const schema = template ? getObjectSchema(template.form_schema) : null;
-  const contractStartDateFromAuth =
-    authContext?.user?.employee?.contract_start_date ?? null;
-  const employeeIdFromAuth = authContext?.user?.employee?.id ?? null;
+  const isBrowser = authContext?.membershipContext !== undefined;
+  const activeMembership = getSelectedActiveMembership(
+    authContext?.membershipContext
+  );
+  const membershipId = activeMembership?.membership_id;
+  const membershipGeneration = authContext?.membershipGeneration;
+  const contractStartDateFromAuth = isBrowser
+    ? null
+    : (authContext?.user?.employee?.contract_start_date ?? null);
   const currentOnboardingWorkflowStatus = getAuthOnboardingWorkflowStatus(
     authContext?.user
   );
@@ -1873,20 +1877,53 @@ export function OnboardingWizard() {
     () => getEmployeeIdFromSteps(steps),
     [steps]
   );
-  const employeeIdForContractStartLookup =
-    employeeIdFromSteps ?? employeeIdFromAuth;
+  const employeeIdForContractStartLookup = isBrowser
+    ? (activeMembership?.employee_id ?? null)
+    : (employeeIdFromSteps ?? authContext?.user?.employee?.id ?? null);
+  const employmentLookup = useMemo(
+    () =>
+      employeeIdForContractStartLookup
+        ? {
+            employeeId: employeeIdForContractStartLookup,
+            membershipId,
+            membershipGeneration,
+          }
+        : null,
+    [employeeIdForContractStartLookup, membershipId, membershipGeneration]
+  );
+  const [employmentStart, setEmploymentStart] = useState<{
+    lookup: NonNullable<typeof employmentLookup>;
+    result: OnboardingEmploymentStart;
+  } | null>(null);
+  const currentEmploymentStart =
+    employmentStart?.lookup === employmentLookup
+      ? employmentStart.result
+      : null;
   const contractStartDateFromOtherSteps = getContractStartDateFromSteps(steps);
   const hasValidAuthContractStart =
     typeof contractStartDateFromAuth === "string" &&
     /^\d{4}-\d{2}-\d{2}$/.test(contractStartDateFromAuth);
-  const hasValidFetchedEmployeeContractStart =
-    typeof employeeContractStartDate === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(employeeContractStartDate);
   const contractStartDateFallback = hasValidAuthContractStart
     ? contractStartDateFromAuth
-    : hasValidFetchedEmployeeContractStart
-      ? employeeContractStartDate
-      : (contractStartDateFromOtherSteps ?? contractStartDateFromAuth);
+    : (currentEmploymentStart?.date ??
+      contractStartDateFromOtherSteps ??
+      contractStartDateFromAuth);
+  function resolveContractStartDate(
+    form: Record<string, unknown>
+  ): string | null {
+    return isBrowser
+      ? (currentEmploymentStart?.date ?? null)
+      : getContractStartDateFromFormData(form, contractStartDateFallback);
+  }
+  const unavailableContractStartMessage = isBrowser
+    ? currentEmploymentStart?.status === "ambiguous"
+      ? _(msg`Several employment periods could apply. Please contact HR.`)
+      : _(
+          msg`The contractual employment start is unavailable. Please contact HR.`
+        )
+    : _(
+        msg`The residence title must remain valid after your contract start date.`
+      );
   const stepUploadDocumentType = getStepUploadDocumentType(
     schema,
     formData.nationalities
@@ -1944,10 +1981,7 @@ export function OnboardingWizard() {
   const selectedResidenceTitle = getTextValue(
     formData[RESIDENCE_TITLE_TYPE_FIELD]
   ).trim();
-  const contractStartDate = getContractStartDateFromFormData(
-    formData,
-    contractStartDateFallback
-  );
+  const contractStartDate = resolveContractStartDate(formData);
   const residenceTitleExpiryValue = getTextValue(
     formData[RESIDENCE_TITLE_EXPIRY_FIELD]
   ).trim();
@@ -1991,7 +2025,7 @@ export function OnboardingWizard() {
     !isSubmittedOnboardingWorkflowStatus(currentOnboardingWorkflowStatus);
 
   const syncAuthenticatedUser = useCallback(async () => {
-    if (!authContext) {
+    if (!authContext || authTransport.kind !== "native-bridge") {
       return null;
     }
 
@@ -2134,39 +2168,36 @@ export function OnboardingWizard() {
   }, [currentStepIndex]);
 
   useEffect(() => {
-    const hasAuthContractStartDate =
-      typeof contractStartDateFromAuth === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(contractStartDateFromAuth);
-
-    if (hasAuthContractStartDate || !employeeIdForContractStartLookup) {
+    if (hasValidAuthContractStart || employmentLookup === null) {
       return;
     }
 
-    let active = true;
-
-    void fetchEmployee(employeeIdForContractStartLookup)
-      .then((employee) => {
-        if (!active) {
-          return;
+    const controller = new AbortController();
+    const read = isBrowser
+      ? fetchOnboardingEmploymentStart(
+          employmentLookup.employeeId,
+          controller.signal
+        )
+      : fetchEmployee(employmentLookup.employeeId).then(
+          ({ contract_start_date }): OnboardingEmploymentStart =>
+            typeof contract_start_date === "string" &&
+            /^\d{4}-\d{2}-\d{2}$/.test(contract_start_date)
+              ? { status: "available", date: contract_start_date }
+              : { status: "missing", date: null }
+        );
+    void read
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setEmploymentStart({ lookup: employmentLookup, result });
         }
-
-        const contractStartDate =
-          typeof employee.contract_start_date === "string" &&
-          /^\d{4}-\d{2}-\d{2}$/.test(employee.contract_start_date)
-            ? employee.contract_start_date
-            : null;
-        setEmployeeContractStartDate(contractStartDate);
       })
       .catch(() => {
-        if (active) {
-          setEmployeeContractStartDate(null);
+        if (!controller.signal.aborted) {
+          setEmploymentStart(null);
         }
       });
-
-    return () => {
-      active = false;
-    };
-  }, [employeeIdForContractStartLookup, contractStartDateFromAuth]);
+    return () => controller.abort();
+  }, [employmentLookup, hasValidAuthContractStart, isBrowser]);
 
   useEffect(() => {
     translateRef.current = _;
@@ -2474,7 +2505,8 @@ export function OnboardingWizard() {
                   msg`A valid residence title without employment authorization cannot be accepted. Please contact HR.`
                 ),
                 true,
-                contractStartDateFallback
+                resolveContractStartDate(stepFormData),
+                unavailableContractStartMessage
               )
             : {};
           const patternFieldErrors = stepSchema
@@ -2837,7 +2869,8 @@ export function OnboardingWizard() {
         msg`A valid residence title without employment authorization cannot be accepted. Please contact HR.`
       ),
       true,
-      contractStartDateFallback
+      contractStartDate,
+      unavailableContractStartMessage
     );
     const patternFieldErrors = validatePatternFields(
       requiredSchema,
@@ -3068,7 +3101,8 @@ export function OnboardingWizard() {
               msg`A valid residence title without employment authorization cannot be accepted. Please contact HR.`
             ),
             enforceExpiryBusinessRules,
-            contractStartDateFallback
+            resolveContractStartDate(nextFormData),
+            unavailableContractStartMessage
           )
         : {};
       const patternFieldErrors = requiredSchema

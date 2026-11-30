@@ -37,9 +37,9 @@ import {
   AUTH_VAULT_STORAGE_KEY,
   clearOfflineVaultSession,
 } from "../lib/offlineVault";
+import * as authTransport from "../services/authTransport";
 import { messages as deMessages } from "../locales/de/messages.mjs";
 
-type AuthenticatedUser = Awaited<ReturnType<typeof authApi.getCurrentUser>>;
 const mockClearSensitiveClientState = vi.hoisted(() =>
   vi.fn().mockResolvedValue(undefined)
 );
@@ -50,7 +50,14 @@ const appSurfaceMock = vi.hoisted(() => ({
   isAndroidSurface: true,
 }));
 
-vi.mock("../services/authApi");
+vi.mock("../services/authApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof authApi>()),
+  getCurrentUser: vi.fn(),
+  getMembershipContext: vi
+    .fn()
+    .mockResolvedValue({ preference: "ask", memberships: [] }),
+  logout: vi.fn(),
+}));
 vi.mock("../platform/appSurface", () => ({
   get isAndroidSurface() {
     return appSurfaceMock.isAndroidSurface;
@@ -151,7 +158,7 @@ async function seedAuthenticatedUser(user: Record<string, unknown>) {
     throw new Error("Failed to seed authenticated user for test");
   }
 
-  const authenticatedUser: AuthenticatedUser = {
+  const authenticatedUser = {
     ...persistedUser,
     roles: Array.isArray(user.roles) ? (user.roles as string[]) : [],
     permissions: Array.isArray(user.permissions)
@@ -192,11 +199,20 @@ async function openUserMenu() {
   return userMenuButton;
 }
 
+function mockNativeSnapshotTransport() {
+  const browser = authTransport.getAuthTransport();
+  vi.spyOn(authTransport, "getAuthTransport").mockReturnValue({
+    ...browser,
+    kind: "native-bridge",
+    isNetworkAvailable: async () => false,
+  });
+}
+
 describe("ApplicationLayout", () => {
   const SLOW_TEST_TIMEOUT = 20000;
   let restoreSerializedWebLocks: (() => void) | undefined;
   const authenticatedUser = {
-    id: 1,
+    id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
     name: "John Doe",
     email: "john@secpal.dev",
     emailVerified: true,
@@ -622,6 +638,7 @@ describe("ApplicationLayout", () => {
     });
 
     it("closes the mobile sidebar after primary navigation", async () => {
+      mockNativeSnapshotTransport();
       const user = userEvent.setup();
       const originalInnerWidth = window.innerWidth;
 
@@ -665,6 +682,7 @@ describe("ApplicationLayout", () => {
           ).not.toBeInTheDocument();
         });
       } finally {
+        vi.mocked(authTransport.getAuthTransport).mockRestore();
         Object.defineProperty(window, "innerWidth", {
           configurable: true,
           value: originalInnerWidth,
@@ -1073,9 +1091,9 @@ describe("ApplicationLayout", () => {
               error.message.includes("timed out after 8000ms")
           )
         ).toBe(true);
-        expect(getStoredAuthState()).toBeNull();
         vi.useRealTimers();
         await waitFor(() => {
+          expect(getStoredAuthState()).toBeNull();
           expect(clearDestructiveSensitiveClientState).toHaveBeenCalledTimes(1);
         });
       } finally {
@@ -1088,7 +1106,7 @@ describe("ApplicationLayout", () => {
   describe("getInitials helper", () => {
     it("generates correct initials for two-word name", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Jane Smith",
         email: "jane@secpal.dev",
       });
@@ -1106,7 +1124,7 @@ describe("ApplicationLayout", () => {
 
     it("generates correct initials for single-word name", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations",
         email: "operations@secpal.dev",
       });
@@ -1124,7 +1142,7 @@ describe("ApplicationLayout", () => {
 
     it("generates correct initials for three-word name (max 2)", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Paul Smith",
         email: "john@secpal.dev",
       });
@@ -1142,7 +1160,7 @@ describe("ApplicationLayout", () => {
 
     it("shows fallback U when user name is missing", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "   ",
         email: "user@secpal.dev",
       });
@@ -1160,9 +1178,12 @@ describe("ApplicationLayout", () => {
   });
 
   describe("permission-based navigation", () => {
+    beforeEach(() => mockNativeSnapshotTransport());
+    afterEach(() => vi.mocked(authTransport.getAuthTransport).mockRestore());
+
     it("hides Organization link when user has no organizational scopes", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
         hasOrganizationalScopes: false,
@@ -1179,7 +1200,7 @@ describe("ApplicationLayout", () => {
 
     it("hides Customers link when user has no organizational scopes", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
         hasOrganizationalScopes: false,
@@ -1196,7 +1217,7 @@ describe("ApplicationLayout", () => {
 
     it("keeps management links hidden for scope-only users", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
         hasOrganizationalScopes: true,
@@ -1217,7 +1238,7 @@ describe("ApplicationLayout", () => {
 
     it("shows management links from explicit permissions and org scopes", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
         hasOrganizationalScopes: true,
@@ -1238,7 +1259,7 @@ describe("ApplicationLayout", () => {
 
     it("shows Customers for users with explicit customer permissions", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
         hasOrganizationalScopes: false,
@@ -1261,7 +1282,7 @@ describe("ApplicationLayout", () => {
 
     it("shows Customers for users with backend scoped-access flags", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
         hasOrganizationalScopes: false,
@@ -1285,7 +1306,7 @@ describe("ApplicationLayout", () => {
 
     it("always shows Home", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
         hasOrganizationalScopes: false,
@@ -1302,7 +1323,7 @@ describe("ApplicationLayout", () => {
 
     it("treats undefined hasOrganizationalScopes as false", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
       });
@@ -1363,9 +1384,12 @@ describe("ApplicationLayout", () => {
   });
 
   describe("Activity Logs Navigation", () => {
+    beforeEach(() => mockNativeSnapshotTransport());
+    afterEach(() => vi.mocked(authTransport.getAuthTransport).mockRestore());
+
     it("shows Activity Logs menu item when user has permission", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
         permissions: ["activity_log.read"],
@@ -1382,7 +1406,7 @@ describe("ApplicationLayout", () => {
 
     it("hides Activity Logs menu item when user lacks permission", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Regular User",
         email: "user@secpal.dev",
         permissions: [],
@@ -1399,7 +1423,7 @@ describe("ApplicationLayout", () => {
 
     it("highlights Activity Logs when on that page", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
         permissions: ["activity_log.read"],
@@ -1422,7 +1446,7 @@ describe("ApplicationLayout", () => {
 
     it("links to /activity-logs route", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
         permissions: ["activity_log.read"],
@@ -1442,6 +1466,9 @@ describe("ApplicationLayout", () => {
   });
 
   describe("localized navigation", () => {
+    beforeEach(() => mockNativeSnapshotTransport());
+    afterEach(() => vi.mocked(authTransport.getAuthTransport).mockRestore());
+
     afterEach(() => {
       act(() => {
         i18n.activate("en");
@@ -1455,7 +1482,7 @@ describe("ApplicationLayout", () => {
       });
 
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
         hasOrganizationalScopes: true,
@@ -1476,7 +1503,7 @@ describe("ApplicationLayout", () => {
 
     it("does not expose Android provisioning navigation on Android surfaces", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
         hasOrganizationalScopes: true,
@@ -1500,7 +1527,7 @@ describe("ApplicationLayout", () => {
 
     it("updates the active workspace subtitle when the locale changes after render", async () => {
       await seedAuthenticatedUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
         hasOrganizationalScopes: true,

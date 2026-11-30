@@ -9,6 +9,7 @@ import { I18nProvider } from "@lingui/react";
 import { i18n } from "@lingui/core";
 import App from "./App";
 import type { User } from "./contexts/auth-context";
+import * as authTransport from "./services/authTransport";
 import { AuthApiError } from "./services/authApi";
 import { sanitizePersistedAuthUser } from "./services/authState";
 import { authStorage, type AuthStorage } from "./services/storage";
@@ -120,6 +121,17 @@ vi.mock("./services/authApi", async () => {
   return {
     ...actual,
     getCurrentUser: mockGetCurrentUser,
+    getMembershipContext: vi.fn().mockResolvedValue({
+      preference: "ask",
+      memberships: [
+        {
+          membership_id: "0193c0c4-9c00-7000-8000-000000000001",
+          tenant_name: "Synthetic tenant",
+          status: "active",
+          selected: true,
+        },
+      ],
+    }),
   };
 });
 
@@ -338,6 +350,27 @@ async function seedPersistedAuthUser(user: Record<string, unknown>) {
     throw new Error("Failed to seed persisted auth user for test");
   }
 
+  // These fixtures exercise the native shell's legacy authorization and
+  // onboarding presentation separately from the browser membership contract.
+  if (
+    [
+      "roles",
+      "permissions",
+      "employee",
+      "employeeStatus",
+      "hasOrganizationalScopes",
+      "hasCustomerAccess",
+      "hasSiteAccess",
+    ].some((attribute) => attribute in user)
+  ) {
+    const browser = authTransport.getAuthTransport();
+    vi.spyOn(authTransport, "getAuthTransport").mockReturnValue({
+      ...browser,
+      kind: "native-bridge",
+      isNetworkAvailable: async () => false,
+    });
+  }
+
   setXsrfCookie();
   await authStorage.setUser(persistedUser);
   mockGetCurrentUser.mockResolvedValue(persistedUser);
@@ -387,6 +420,9 @@ describe("App", () => {
   });
 
   beforeEach(async () => {
+    if (vi.isMockFunction(authTransport.getAuthTransport)) {
+      vi.mocked(authTransport.getAuthTransport).mockRestore();
+    }
     vi.clearAllMocks();
     resetMockAuthStorage();
     localStorage.clear();
@@ -550,7 +586,7 @@ describe("App", () => {
     createAndroidRuntimeBootstrapBridge({ configured: false });
     try {
       await seedPersistedAuthUser({
-        id: "42",
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
         name: "Stale Runtime User",
         email: "stale.runtime.user@secpal.dev",
         emailVerified: true,
@@ -968,7 +1004,7 @@ describe("App", () => {
     localStorage.setItem("auth_token", "stale-token");
     sessionStorage.setItem("tenant:selected", "tenant-1");
     await seedPersistedAuthUser({
-      id: "42",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
       name: "Configured User",
       email: "configured.user@secpal.dev",
       emailVerified: true,
@@ -1157,7 +1193,7 @@ describe("App", () => {
   it("renders the source route as an in-app legal page for authenticated users", async () => {
     window.history.replaceState({}, "", "/source");
     await seedPersistedAuthUser({
-      id: "42",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
       name: "Legal Reader",
       email: "legal.reader@secpal.dev",
       emailVerified: true,
@@ -1208,7 +1244,7 @@ describe("App", () => {
 
   it("keeps the authenticated home surface on canonical theme tokens", async () => {
     await seedPersistedAuthUser({
-      id: "42",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
       name: "Home User",
       email: "home.user@secpal.dev",
       emailVerified: true,
@@ -1234,7 +1270,7 @@ describe("App", () => {
 
   it("keeps the authenticated about surface on canonical theme tokens", async () => {
     await seedPersistedAuthUser({
-      id: "42",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
       name: "About User",
       email: "about.user@secpal.dev",
       emailVerified: true,
@@ -1263,7 +1299,7 @@ describe("App", () => {
       "/source"
     );
     await seedPersistedAuthUser({
-      id: "42",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
       name: "Legal Reader",
       email: "legal.reader@secpal.dev",
       emailVerified: true,
@@ -1283,7 +1319,7 @@ describe("App", () => {
   it("rehydrates browser-session auth on source when no local snapshot exists", async () => {
     window.history.replaceState({}, "", "/source");
     mockGetCurrentUser.mockResolvedValueOnce({
-      id: "42",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
       name: "Recovered Source Reader",
       email: "source.reader@secpal.dev",
       emailVerified: true,
@@ -1360,7 +1396,7 @@ describe("App", () => {
       window.history.replaceState({}, "", path);
 
       await seedPersistedAuthUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Pre-Contract User",
         email: "new.hire@secpal.dev",
         emailVerified: true,
@@ -1433,7 +1469,7 @@ describe("App", () => {
   it("keeps the vault unlock action disabled while unlock is still pending", async () => {
     vi.useFakeTimers();
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Locked User",
       email: "locked@secpal.dev",
       emailVerified: true,
@@ -1475,7 +1511,7 @@ describe("App", () => {
 
   it("renders the vault lock state on protected routes before loading the app shell", async () => {
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Locked User",
       email: "locked@secpal.dev",
       emailVerified: true,
@@ -1541,7 +1577,7 @@ describe("App", () => {
       ).not.toBeInTheDocument();
 
       currentUser.resolve({
-        id: "42",
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb42",
         name: "Configured User",
         email: "configured.user@secpal.dev",
         emailVerified: true,
@@ -1566,7 +1602,7 @@ describe("App", () => {
 
   it("redirects authenticated users away from the login route", async () => {
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Active User",
       email: "guard@secpal.dev",
       emailVerified: true,
@@ -1599,7 +1635,7 @@ describe("App", () => {
 
   it("shows recovery UI when the protected app shell chunk cannot be loaded and recovers on retry", async () => {
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Active User",
       email: "guard@secpal.dev",
       emailVerified: true,
@@ -1640,7 +1676,7 @@ describe("App", () => {
 
   it("redirects browser-session users away from the login route even without a local auth snapshot", async () => {
     mockGetCurrentUser.mockResolvedValueOnce({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Recovered Session User",
       email: "recovered-session@secpal.dev",
       emailVerified: true,
@@ -1708,7 +1744,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/");
 
     mockGetCurrentUser.mockResolvedValueOnce({
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Recovered Session User",
       email: "recovered-session@secpal.dev",
       emailVerified: true,
@@ -1778,7 +1814,7 @@ describe("App", () => {
     clearXsrfCookie();
     vi.useFakeTimers();
     const lateUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Late Bootstrap User",
       email: "late-bootstrap@secpal.dev",
       emailVerified: true,
@@ -1836,7 +1872,7 @@ describe("App", () => {
 
   it("shows bootstrap recovery in place after protected-route session restore fails and allows retry", async () => {
     const recoveredUser = {
-      id: "1",
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Recovered Session User",
       email: "recovered-session@secpal.dev",
       emailVerified: true,
@@ -1926,7 +1962,7 @@ describe("App", () => {
 
     await act(async () => {
       mockGetCurrentUser.mockResolvedValueOnce({
-        id: "1",
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Recovered Session User",
         email: "recovered-session@secpal.dev",
         emailVerified: true,
@@ -1946,7 +1982,7 @@ describe("App", () => {
 
     expect(
       await screen.findByText(
-        /Access Denied/i,
+        /The page you requested does not exist/i,
         {},
         { timeout: ROUTE_NAVIGATION_TIMEOUT_MS }
       )
@@ -1997,7 +2033,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/activity-logs");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2019,7 +2055,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/organizational-units");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2041,7 +2077,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/organization");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2066,7 +2102,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/customers");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2088,7 +2124,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/sites");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2110,7 +2146,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/sites/customer/123");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2132,7 +2168,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/customers/new");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2155,7 +2191,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/customers/123/edit");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2178,7 +2214,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/sites/new");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2201,7 +2237,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/sites/123/edit");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2224,7 +2260,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/employees/create");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2248,7 +2284,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/employees/123/edit");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2272,7 +2308,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/employees/123/edit/contacts");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2296,7 +2332,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/organizational-units");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
@@ -2315,7 +2351,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Pre-Contract User",
       email: "new.hire@secpal.dev",
       emailVerified: true,
@@ -2353,7 +2389,7 @@ describe("App", () => {
       window.history.replaceState({}, "", path);
 
       await seedPersistedAuthUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Pre-Contract User",
         email: "new.hire@secpal.dev",
         emailVerified: false,
@@ -2386,11 +2422,11 @@ describe("App", () => {
     }
   );
 
-  it("preserves the original deep link when snapshot revalidation clears a stale pre-contract redirect", async () => {
+  it("preserves the original deep link without trusting a stale browser pre-contract snapshot", async () => {
     window.history.replaceState({}, "", "/settings");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Stale Snapshot User",
       email: "stale.snapshot@secpal.dev",
       emailVerified: false,
@@ -2403,9 +2439,10 @@ describe("App", () => {
       },
     });
 
+    vi.mocked(authTransport.getAuthTransport).mockRestore();
     mockGetCurrentUser.mockResolvedValue(
       sanitizePersistedAuthUser({
-        id: 1,
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Active User",
         email: "guard@secpal.dev",
         emailVerified: true,
@@ -2439,7 +2476,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/onboarding");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Pre-Contract User",
       email: "new.hire@secpal.dev",
       emailVerified: true,
@@ -2470,7 +2507,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/onboarding");
 
     await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Active User",
       email: "guard@secpal.dev",
       emailVerified: true,
@@ -2505,7 +2542,7 @@ describe("App", () => {
     window.history.replaceState({}, "", "/");
 
     const persistedUser = await seedPersistedAuthUser({
-      id: 1,
+      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
       name: "Native User",
       email: "native@secpal.dev",
       emailVerified: true,
@@ -2532,6 +2569,7 @@ describe("App", () => {
       getCurrentUser: vi.fn().mockResolvedValue(persistedUser),
     };
 
+    vi.mocked(authTransport.getAuthTransport).mockRestore();
     await renderWithI18n(<App />);
 
     expect(

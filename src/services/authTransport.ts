@@ -1,13 +1,18 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { LoginMfaChallengeResponse, MfaChallenge } from "@/types/api";
+import type {
+  LoginMfaChallengeResponse,
+  MembershipContext,
+  MfaChallenge,
+} from "@/types/api";
 import type { User } from "../contexts/auth-context";
 import {
   clearBrowserPushInstallationId,
   peekBrowserPushInstallationId,
   setBrowserPushLogoutInProgress,
 } from "../lib/browserPushState";
+import { authLifecycle } from "../lib/authLifecycle";
 import { isTransientModuleLoadError } from "../lib/lazyModuleErrors";
 import { AuthApiError } from "./AuthApiError";
 import { sanitizeAuthUser } from "./authState";
@@ -48,6 +53,8 @@ export interface AuthCredentials {
 export interface AuthenticatedLoginResult {
   status: "authenticated";
   user: User;
+  membershipContext?: MembershipContext;
+  sessionGeneration?: string;
 }
 
 export interface MfaRequiredLoginResult {
@@ -191,12 +198,10 @@ function revokeBrowserPushInstallationForLogout(): Promise<void> | null {
 const browserSessionAuthTransport: AuthTransport = {
   kind: "browser-session",
   async login(credentials): Promise<AuthLoginResult> {
-    let loginWithBrowserSession: typeof import("./authApi").login;
-    let getCurrentUser: typeof import("./authApi").getCurrentUser;
+    let browserApi: typeof import("./authApi");
 
     try {
-      ({ login: loginWithBrowserSession, getCurrentUser } =
-        await loadAuthApiModule());
+      browserApi = await loadAuthApiModule();
     } catch (error) {
       if (isTransientModuleLoadError(error)) {
         throw new AuthApiError(
@@ -210,7 +215,10 @@ const browserSessionAuthTransport: AuthTransport = {
       throw error;
     }
 
-    const result = await loginWithBrowserSession(credentials);
+    const { value: result, generation } =
+      await authLifecycle.changeBrowserSession((signal) =>
+        browserApi.login(credentials, signal)
+      );
 
     if (isMfaChallengeResponse(result)) {
       return {
@@ -219,12 +227,14 @@ const browserSessionAuthTransport: AuthTransport = {
       };
     }
 
-    return finalizeAuthenticatedLogin(
-      result,
-      "Browser-session login",
-      () => getCurrentUser(),
-      "Browser-session current-user fetch"
-    );
+    return {
+      status: "authenticated",
+      user: browserApi.readBrowserIdentity(result.user),
+      sessionGeneration: generation,
+      membershipContext: browserApi.readSignInMembershipContext(
+        result.membership_context
+      ),
+    };
   },
   supportsPasskeyLogin(): boolean {
     return false;
@@ -245,7 +255,9 @@ const browserSessionAuthTransport: AuthTransport = {
     } finally {
       try {
         const { logout: logoutBrowserSession } = await loadAuthApiModule();
-        await logoutBrowserSession();
+        await authLifecycle.changeBrowserSession(logoutBrowserSession, {
+          transition: "revocation",
+        });
       } finally {
         setBrowserPushLogoutInProgress(false);
       }
@@ -263,17 +275,18 @@ const browserSessionAuthTransport: AuthTransport = {
       try {
         const { logoutAll: logoutAllBrowserSessions } =
           await loadAuthApiModule();
-        await logoutAllBrowserSessions();
+        await authLifecycle.changeBrowserSession(logoutAllBrowserSessions, {
+          transition: "revocation",
+        });
       } finally {
         setBrowserPushLogoutInProgress(false);
       }
     }
   },
   async getCurrentUser(): Promise<User> {
-    const { getCurrentUser } = await loadAuthApiModule();
-    const user = await getCurrentUser();
+    const { getCurrentUser, readBrowserIdentity } = await loadAuthApiModule();
 
-    return sanitizeAuthPayload(user, "Browser-session current-user fetch");
+    return readBrowserIdentity(await getCurrentUser());
   },
   async isNetworkAvailable(): Promise<boolean> {
     return isOnline();

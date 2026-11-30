@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   isAuthSessionChangedMessage,
-  OFFLINE_SESSION_CACHE_NAME,
-  OFFLINE_SESSION_STATE_PATH,
+  OFFLINE_SESSION_DB_NAME,
+  OFFLINE_SESSION_STATE_TIMEOUT_MS,
   readOfflineSessionState,
   shouldRedirectOpenClientsForAuthSessionChangedMessage,
   writeOfflineSessionState,
@@ -87,130 +88,129 @@ describe("offlineSessionState", () => {
     });
   });
 
-  describe("when Cache API is unavailable", () => {
-    // jsdom does not expose `caches` by default; these tests verify the
-    // graceful-degradation paths that skip all cache I/O.
+  describe("without IndexedDB", () => {
+    afterEach(() => vi.unstubAllGlobals());
 
-    it("readOfflineSessionState resolves to null", async () => {
-      const result = await readOfflineSessionState();
-      expect(result).toBeNull();
-    });
-
-    it("writeOfflineSessionState resolves without error", async () => {
+    it("provides no worker authority and skips writing", async () => {
+      vi.stubGlobal("indexedDB", undefined);
+      await expect(readOfflineSessionState()).resolves.toBeNull();
       await expect(writeOfflineSessionState(true)).resolves.toBeUndefined();
     });
   });
 
-  describe("when Cache API is available", () => {
-    const mockDelete = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-    const mockPut = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-    const mockMatch = vi.fn<() => Promise<Response | undefined>>();
-    const mockCache = { match: mockMatch, put: mockPut, delete: mockDelete };
-    const mockOpen = vi
-      .fn<() => Promise<typeof mockCache>>()
-      .mockResolvedValue(mockCache);
+  describe("persisted worker state", () => {
+    let factory: IDBFactory;
 
     beforeEach(() => {
-      vi.stubGlobal("caches", { open: mockOpen });
+      factory = new IDBFactory();
+      vi.stubGlobal("indexedDB", factory);
     });
 
     afterEach(() => {
+      vi.restoreAllMocks();
       vi.unstubAllGlobals();
+      vi.useRealTimers();
     });
 
-    describe("readOfflineSessionState", () => {
-      it("opens the correct cache name", async () => {
-        mockMatch.mockResolvedValue(undefined);
-        await readOfflineSessionState();
-        expect(mockOpen).toHaveBeenCalledWith(OFFLINE_SESSION_CACHE_NAME);
+    function deferDatabaseOpen() {
+      const request = {} as IDBOpenDBRequest;
+      vi.spyOn(factory, "open").mockReturnValueOnce(request);
+
+      return async () => {
+        const database = await new Promise<IDBDatabase>((resolve, reject) => {
+          const connection = factory.open(OFFLINE_SESSION_DB_NAME, 1);
+          connection.onsuccess = () => resolve(connection.result);
+          connection.onerror = () => reject(connection.error);
+        });
+
+        Object.defineProperty(request, "result", { value: database });
+        const close = vi.spyOn(database, "close");
+        request.onsuccess?.call(request, new Event("success"));
+        return close;
+      };
+    }
+
+    it("stores only the current authentication flag for the worker", async () => {
+      await expect(readOfflineSessionState()).resolves.toBeNull();
+      await writeOfflineSessionState(true);
+      await expect(readOfflineSessionState()).resolves.toEqual({
+        isAuthenticated: true,
       });
-
-      it("returns null when no cached entry exists", async () => {
-        mockMatch.mockResolvedValue(undefined);
-        const result = await readOfflineSessionState();
-        expect(result).toBeNull();
-      });
-
-      it("returns the parsed session state on a cache hit", async () => {
-        const state = { isAuthenticated: true };
-        mockMatch.mockResolvedValue(new Response(JSON.stringify(state)));
-
-        const result = await readOfflineSessionState();
-
-        expect(result).toEqual(state);
-      });
-
-      it("deletes the corrupt entry and returns null when JSON is invalid", async () => {
-        mockMatch.mockResolvedValue(new Response("not-valid-json{"));
-
-        const result = await readOfflineSessionState();
-
-        expect(result).toBeNull();
-        expect(mockDelete).toHaveBeenCalledWith(
-          expect.stringContaining(OFFLINE_SESSION_STATE_PATH)
-        );
-      });
-
-      it("deletes the entry and returns null when JSON shape is invalid", async () => {
-        // Valid JSON but wrong types — e.g. isAuthenticated is a string
-        mockMatch.mockResolvedValue(
-          new Response(JSON.stringify({ isAuthenticated: "yes", updatedAt: 0 }))
-        );
-
-        const result = await readOfflineSessionState();
-
-        expect(result).toBeNull();
-        expect(mockDelete).toHaveBeenCalledWith(
-          expect.stringContaining(OFFLINE_SESSION_STATE_PATH)
-        );
+      await writeOfflineSessionState(false);
+      await expect(readOfflineSessionState()).resolves.toEqual({
+        isAuthenticated: false,
       });
     });
 
-    describe("writeOfflineSessionState", () => {
-      it("opens the correct cache and calls put", async () => {
-        await writeOfflineSessionState(false);
+    it("bounds stalled browser storage and prevents late writes against a newer state", async () => {
+      await writeOfflineSessionState(false);
+      const finishOldOpen = deferDatabaseOpen();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
-        expect(mockOpen).toHaveBeenCalledWith(OFFLINE_SESSION_CACHE_NAME);
-        expect(mockPut).toHaveBeenCalledOnce();
+      const stale = writeOfflineSessionState(true);
+      const timedOut = expect(stale).rejects.toMatchObject({
+        name: "TimeoutError",
       });
+      await vi.advanceTimersByTimeAsync(OFFLINE_SESSION_STATE_TIMEOUT_MS);
+      await timedOut;
+      vi.useRealTimers();
 
-      it("writes the correct URL and authenticated=false payload", async () => {
-        await writeOfflineSessionState(false);
-
-        const [urlArg, responseArg] = mockPut.mock.calls[0] as unknown as [
-          string,
-          Response,
-        ];
-        expect(urlArg).toContain(OFFLINE_SESSION_STATE_PATH);
-
-        const written = (await responseArg.json()) as {
-          isAuthenticated: boolean;
-        };
-        expect(written).toEqual({ isAuthenticated: false });
+      await writeOfflineSessionState(false);
+      const closed = await finishOldOpen();
+      expect(closed).toHaveBeenCalledOnce();
+      await expect(readOfflineSessionState()).resolves.toEqual({
+        isAuthenticated: false,
       });
+    });
 
-      it("writes authenticated=true when the user is logged in", async () => {
-        await writeOfflineSessionState(true);
+    it("evaluates the writer's ownership after any older operation", async () => {
+      await writeOfflineSessionState(true);
+      const finishOldOpen = deferDatabaseOpen();
+      let isCurrent = true;
+      const stale = writeOfflineSessionState(true, () => isCurrent);
 
-        const [, responseArg] = mockPut.mock.calls[0] as unknown as [
-          string,
-          Response,
-        ];
-        const written = (await responseArg.json()) as {
-          isAuthenticated: boolean;
-        };
-        expect(written.isAuthenticated).toBe(true);
+      isCurrent = false;
+      await writeOfflineSessionState(false);
+      await finishOldOpen();
+      await stale;
+      await expect(readOfflineSessionState()).resolves.toEqual({
+        isAuthenticated: false,
       });
+    });
 
-      it("response has no-store cache-control header", async () => {
-        await writeOfflineSessionState(true);
-
-        const [, responseArg] = mockPut.mock.calls[0] as unknown as [
-          string,
-          Response,
-        ];
-        expect(responseArg.headers.get("cache-control")).toBe("no-store");
+    it("cancels an active write and rolls its transaction back", async () => {
+      await writeOfflineSessionState(false);
+      const owner = new AbortController();
+      let observePut: () => void = () => {};
+      const putStarted = new Promise<void>((resolve) => {
+        observePut = resolve;
       });
+      const put = IDBObjectStore.prototype.put;
+      vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(
+        function (this: IDBObjectStore, ...args) {
+          const request = put.apply(this, args);
+          observePut();
+          return request;
+        }
+      );
+
+      const stale = writeOfflineSessionState(true, () => true, owner.signal);
+      const aborted = expect(stale).rejects.toMatchObject({
+        name: "AbortError",
+      });
+      await putStarted;
+      owner.abort();
+      await aborted;
+      await expect(readOfflineSessionState()).resolves.toEqual({
+        isAuthenticated: false,
+      });
+    });
+
+    it("returns no notification authority when the store cannot be opened", async () => {
+      vi.spyOn(factory, "open").mockImplementationOnce(() => {
+        throw new DOMException("Storage unavailable.", "SecurityError");
+      });
+      await expect(readOfflineSessionState()).resolves.toBeNull();
     });
   });
 });

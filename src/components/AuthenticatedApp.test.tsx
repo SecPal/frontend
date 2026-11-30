@@ -62,6 +62,10 @@ vi.mock("./onboarding-layout", () => ({
   ),
 }));
 
+vi.mock("../hooks/useAuth", () => ({
+  useAuth: () => ({ membershipContext: undefined }),
+}));
+
 vi.mock("../hooks/useNotifications", () => ({
   useNotifications: () => undefined,
 }));
