@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nProvider } from "@lingui/react";
 import { i18n } from "@lingui/core";
@@ -10,6 +10,7 @@ import { MemoryRouter } from "react-router";
 import { AuthContext, type AuthContextType } from "@/contexts/auth-context";
 import { AuthApiError } from "@/services/AuthApiError";
 import { getAuthTransport } from "@/services/authTransport";
+import type { AuthTransport } from "@/services/authTransport";
 import {
   acceptInvitation,
   registerInvitedIdentity,
@@ -43,9 +44,11 @@ function renderInvitation(user: AuthContextType["user"]) {
     hasPermission: vi.fn(),
     hasOrganizationalAccess: vi.fn(),
   } satisfies AuthContextType;
-  render(
+  const tree = (current: AuthContextType["user"]) => (
     <I18nProvider i18n={i18n}>
-      <AuthContext.Provider value={auth}>
+      <AuthContext.Provider
+        value={{ ...auth, user: current, isAuthenticated: !!current }}
+      >
         <MemoryRouter>
           <IdentityOperationPage
             kind="invitation"
@@ -57,7 +60,14 @@ function renderInvitation(user: AuthContextType["user"]) {
       </AuthContext.Provider>
     </I18nProvider>
   );
-  return { discardProof, logout: auth.logout };
+  const view = render(tree(user));
+  return {
+    discardProof,
+    logout: auth.logout,
+    unmount: view.unmount,
+    changeAccount: (current: AuthContextType["user"]) =>
+      view.rerender(tree(current)),
+  };
 }
 
 beforeEach(() => {
@@ -72,7 +82,12 @@ function mockServerLogout(logout = vi.fn().mockResolvedValue(undefined)) {
     login: vi.fn(),
     supportsPasskeyLogin: vi.fn(),
     loginWithPasskey: vi.fn(),
-    logout,
+    logout: async (completion?: Parameters<AuthTransport["logout"]>[0]) => {
+      await logout();
+      if (completion && !completion.signal.aborted) {
+        await completion.afterRevocation();
+      }
+    },
     logoutAll: vi.fn(),
     getCurrentUser: vi.fn(),
     isNetworkAvailable: vi.fn(),
@@ -169,6 +184,55 @@ describe("invitation acceptance", () => {
       "The request could not be completed. Please try again."
     );
     expect(logout).not.toHaveBeenCalled();
+    expect(discardProof).not.toHaveBeenCalled();
+  });
+
+  it("does not clear local auth after leaving during server revocation", async () => {
+    let finish: () => void = () => undefined;
+    const revocation = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const server = mockServerLogout(vi.fn().mockReturnValue(revocation));
+    const { unmount, logout } = renderInvitation({
+      id: "first-account",
+      name: "First Person",
+      email: "first@secpal.dev",
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Sign in with another account" })
+    );
+    expect(server).toHaveBeenCalledTimes(1);
+    unmount();
+    await act(async () => {
+      finish();
+      await revocation;
+    });
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it("allows the new account to accept after the previous account was rejected", async () => {
+    vi.mocked(acceptInvitation).mockRejectedValueOnce(
+      new AuthApiError("Unavailable.", undefined, 409)
+    );
+    const { changeAccount, discardProof } = renderInvitation({
+      id: "wrong-account",
+      name: "Wrong Person",
+      email: "wrong@secpal.dev",
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Accept invitation" })
+    );
+    expect(await screen.findByRole("alert")).toBeVisible();
+
+    changeAccount({
+      id: "intended-account",
+      name: "Intended Person",
+      email: "intended@secpal.dev",
+    });
+    expect(
+      screen.getByRole("button", { name: "Accept invitation" })
+    ).toBeEnabled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(discardProof).not.toHaveBeenCalled();
   });
 });

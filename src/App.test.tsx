@@ -600,6 +600,38 @@ describe("App", () => {
     );
   });
 
+  it("discards a newer proof when traversing back to a scrubbed history entry", async () => {
+    clearXsrfCookie();
+    const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+    window.history.replaceState(
+      null,
+      "",
+      `/verify-email#operationId=${id}&token=first`
+    );
+    await renderWithI18n(<App />);
+    act(() => {
+      window.history.pushState(
+        null,
+        "",
+        `/verify-email#operationId=${id}&token=second`
+      );
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(window.location.hash).toBe("");
+    expect(
+      await screen.findByRole("button", { name: "Confirm email address" })
+    ).toBeVisible();
+
+    act(() => window.history.back());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This operation is unavailable."
+    );
+    expect(
+      screen.queryByRole("button", { name: "Confirm email address" })
+    ).not.toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("requires Android runtime discovery when the native bootstrap read fails", async () => {
     createAndroidRuntimeBootstrapBridge({
       getRuntimeBootstrap: vi

@@ -203,20 +203,24 @@ function IdentityProofEntry({
     if (window.location.search || window.location.hash) scrubUrl();
 
     // Following another link to this same document can reuse the router key.
-    function captureNewFragment() {
+    function handleHistoryChange(event: Event) {
       if (
-        normalizePathname(window.location.pathname).toLowerCase() !==
-          pathname ||
-        !window.location.hash
+        normalizePathname(window.location.pathname).toLowerCase() !== pathname
       ) {
         return;
       }
-      const proof = readIdentityLink(window.location.hash);
-      scrubUrl();
+      const hash = window.location.hash;
+      if (!hash && event.type === "hashchange") return;
+      const proof = readIdentityLink(hash);
+      if (hash || window.location.search) scrubUrl();
       setAttempt(({ revision }) => ({ proof, revision: revision + 1 }));
     }
-    window.addEventListener("hashchange", captureNewFragment);
-    return () => window.removeEventListener("hashchange", captureNewFragment);
+    window.addEventListener("popstate", handleHistoryChange);
+    window.addEventListener("hashchange", handleHistoryChange);
+    return () => {
+      window.removeEventListener("popstate", handleHistoryChange);
+      window.removeEventListener("hashchange", handleHistoryChange);
+    };
   }, [pathname]);
 
   return (

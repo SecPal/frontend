@@ -8,7 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import type { IdentityLink, IdentityLinkKind } from "@/lib/identityLink";
 import { useIdentitySubmission } from "@/hooks/useIdentitySubmission";
 import { PublicRouteLoader } from "@/components/PublicRouteLoader";
-import { AuthApiError, getAuthTransport } from "@/services/authTransport";
+import { getAuthTransport } from "@/services/authTransport";
 import {
   acceptInvitation,
   confirmEmail,
@@ -188,16 +188,29 @@ function EmployeeProofFields() {
   );
 }
 
-function InvitationForm({
-  proof,
-  renderSignIn,
-  onRegistered,
-}: {
+interface InvitationFormProps {
   proof: IdentityLink;
   renderSignIn: (invitationAction: ReactNode) => ReactNode;
   onRegistered: () => void;
-}) {
+}
+
+function InvitationForm(props: InvitationFormProps) {
   const auth = useAuth();
+  return (
+    <InvitationAttempt
+      key={JSON.stringify([auth.user?.id, auth.membershipGeneration])}
+      auth={auth}
+      {...props}
+    />
+  );
+}
+
+function InvitationAttempt({
+  proof,
+  renderSignIn,
+  onRegistered,
+  auth,
+}: InvitationFormProps & { auth: ReturnType<typeof useAuth> }) {
   const navigate = useNavigate();
   const [register, setRegister] = useState(false);
   const { pending, result, submit, clearFeedback } = useIdentitySubmission();
@@ -211,15 +224,12 @@ function InvitationForm({
       return;
     }
     void accountSwitch.submit(
-      async () => {
-        try {
-          await getAuthTransport().logout();
-        } catch (error) {
-          if (!(error instanceof AuthApiError) || error.status !== 401) {
-            throw error;
-          }
+      async (signal) => {
+        const transport = getAuthTransport();
+        if (transport.kind !== "browser-session") {
+          throw new Error("Browser session required.");
         }
-        await auth.logout();
+        await transport.logout({ signal, afterRevocation: auth.logout });
       },
       () => {
         accountSwitch.clearFeedback();

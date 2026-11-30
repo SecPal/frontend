@@ -80,10 +80,15 @@ export interface AuthTransport {
   login(credentials: AuthCredentials): Promise<AuthLoginResult>;
   supportsPasskeyLogin(): boolean;
   loginWithPasskey(): Promise<AuthenticatedLoginResult>;
-  logout(): Promise<void>;
+  logout(options?: BrowserLogoutCompletion): Promise<void>;
   logoutAll(): Promise<void>;
   getCurrentUser(): Promise<User>;
   isNetworkAvailable(): Promise<boolean>;
+}
+
+interface BrowserLogoutCompletion {
+  signal: AbortSignal;
+  afterRevocation: () => Promise<void> | void;
 }
 
 const BROWSER_PUSH_LOGOUT_REVOCATION_TIMEOUT_MS = 1000;
@@ -244,7 +249,12 @@ const browserSessionAuthTransport: AuthTransport = {
       "Browser-session transport does not support transport-managed passkey sign-in"
     );
   },
-  async logout(): Promise<void> {
+  async logout(completion?: BrowserLogoutCompletion): Promise<void> {
+    if (completion?.signal.aborted) return;
+    const expectedGeneration = completion
+      ? authLifecycle.browserSessionGeneration()
+      : undefined;
+    const expectedOwner = completion ? authLifecycle.current() : undefined;
     setBrowserPushLogoutInProgress(true);
     const pushRevocation = revokeBrowserPushInstallationForLogout();
 
@@ -255,9 +265,38 @@ const browserSessionAuthTransport: AuthTransport = {
     } finally {
       try {
         const { logout: logoutBrowserSession } = await loadAuthApiModule();
-        await authLifecycle.changeBrowserSession(logoutBrowserSession, {
-          transition: "revocation",
-        });
+        if (!completion) {
+          await authLifecycle.changeBrowserSession(logoutBrowserSession, {
+            transition: "revocation",
+          });
+        } else if (!completion.signal.aborted) {
+          const { value } = await authLifecycle.changeBrowserSession(
+            async (signal) => {
+              if (completion.signal.aborted) return {};
+              const owner = authLifecycle.current();
+              const pending = authLifecycle.browserSessionGeneration();
+              try {
+                await logoutBrowserSession(signal);
+              } catch (error) {
+                if (!(error instanceof AuthApiError) || error.status !== 401) {
+                  throw error;
+                }
+              }
+              if (
+                completion.signal.aborted ||
+                signal.aborted ||
+                !authLifecycle.owns(owner) ||
+                authLifecycle.browserSessionGeneration() !== pending
+              ) {
+                return {};
+              }
+              // Start local cleanup while this revocation still owns the session.
+              return { cleanup: completion.afterRevocation() };
+            },
+            { transition: "revocation", expectedGeneration, expectedOwner }
+          );
+          await value.cleanup;
+        }
       } finally {
         setBrowserPushLogoutInProgress(false);
       }
