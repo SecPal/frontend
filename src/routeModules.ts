@@ -9,16 +9,14 @@ type RouteModuleLoader = () => Promise<RouteModule>;
 export const routeModuleLoaders = {
   settings: () => import("./pages/Settings/SettingsPage"),
   profile: () => import("./pages/Profile/ProfilePage"),
+  emailChange: () => import("./pages/Identity/EmailChangePage"),
+  invitationIssue: () => import("./pages/Identity/InvitationIssuePage"),
   employeeList: () => import("./pages/Employees/EmployeeList"),
   employeeDetail: () => import("./pages/Employees/EmployeeDetail"),
   employeeCreate: () => import("./pages/Employees/EmployeeCreate"),
   employeeEdit: () => import("./pages/Employees/EmployeeEdit"),
   employeeContactsEdit: () => import("./pages/Employees/EmployeeContactsEdit"),
   onboardingWizard: () => import("./pages/Onboarding/OnboardingWizard"),
-  onboardingComplete: () =>
-    import("./pages/Onboarding/OnboardingComplete").then((module) => ({
-      default: module.OnboardingComplete,
-    })),
   onboardingSubmitted: () => import("./pages/Onboarding/OnboardingSubmitted"),
   organization: () => import("./pages/Organization/OrganizationPage"),
   customers: () => import("./pages/Customers/CustomersPage"),

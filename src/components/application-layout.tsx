@@ -10,6 +10,7 @@ import {
   CircleUserRound,
   Home,
   KeyRound,
+  MailPlus,
   MapPinned,
   Settings,
   SquareChartGantt,
@@ -35,7 +36,10 @@ import {
   useAccessRecipientPage,
 } from "../hooks/useAccessRecipientPage";
 import { usePrefetch } from "../hooks/usePrefetch";
-import { useUserCapabilities } from "../hooks/useUserCapabilities";
+import {
+  useInvitationContext,
+  useUserCapabilities,
+} from "../hooks/useUserCapabilities";
 import { getAuthTransport } from "../services/authTransport";
 import { Footer } from "./Footer";
 import { PrefetchLink } from "./PrefetchLink";
@@ -77,6 +81,7 @@ export function ApplicationLayout({ children }: { children: React.ReactNode }) {
     administration?.id ?? ""
   );
   const canDiscoverRecipients = discovery.status === "ready";
+  const canInvite = useInvitationContext() !== null;
   const { prefetchPathsOnIdle } = usePrefetch();
   const authTransport = useMemo(() => getAuthTransport(), []);
   const navigate = useNavigate();
@@ -196,6 +201,14 @@ export function ApplicationLayout({ children }: { children: React.ReactNode }) {
             isActive: isCurrentPath("/access-administration"),
           }
         : null,
+      canInvite
+        ? {
+            title: t`Invitations`,
+            url: "/invitations",
+            icon: MailPlus,
+            isActive: isCurrentPath("/invitations"),
+          }
+        : null,
     ].filter(isDefined);
   }, [
     activeLocale,
@@ -205,6 +218,7 @@ export function ApplicationLayout({ children }: { children: React.ReactNode }) {
     capabilities.organization,
     capabilities.sites,
     canDiscoverRecipients,
+    canInvite,
     isCurrentPath,
     location.pathname,
   ]);

@@ -17,6 +17,7 @@ export {
   type SecPalPushRegistration,
 } from "./SecPalPush";
 export {
+  hasNativeRuntimeBootstrapBridge,
   SecPalRuntimeBootstrap,
   type SecPalAndroidPushRuntimeBootstrap,
   type SecPalAppliedRuntimeBootstrap,

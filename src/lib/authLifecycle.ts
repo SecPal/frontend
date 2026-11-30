@@ -50,6 +50,7 @@ export interface LogoutWork {
 
 interface BrowserSessionTransitionOptions {
   expectedGeneration?: string | null;
+  expectedOwner?: AuthLifecycleOwner;
   transition?: "authentication" | "membership" | "revocation";
 }
 
@@ -161,6 +162,7 @@ class AuthLifecycle {
     operation: (signal: AbortSignal) => Promise<T>,
     {
       expectedGeneration,
+      expectedOwner,
       transition = "authentication",
     }: BrowserSessionTransitionOptions = {}
   ): Promise<{ value: T; generation: string }> {
@@ -170,8 +172,9 @@ class AuthLifecycle {
       async (lockSignal) => {
         const previousGeneration = this.browserSessionGeneration();
         if (
-          expectedGeneration !== undefined &&
-          previousGeneration !== expectedGeneration
+          (expectedGeneration !== undefined &&
+            previousGeneration !== expectedGeneration) ||
+          (expectedOwner !== undefined && !this.owns(expectedOwner))
         ) {
           throw new DOMException(
             "Browser session change superseded.",

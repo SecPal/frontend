@@ -35,6 +35,7 @@ const targetlessActions: readonly UiTargetlessAction[] = [
   "customers.create",
   "sites.create",
   "employees.create",
+  "memberships.invite",
 ];
 const resourceActions: Record<UiResourceKind, readonly UiResourceAction[]> = {
   customer: ["customers.transactional_edit", "customers.delete"],

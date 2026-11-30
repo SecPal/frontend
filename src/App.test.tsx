@@ -405,7 +405,8 @@ describe("App", () => {
       import("./pages/Employees/EmployeeEdit"),
       import("./pages/Employees/EmployeeContactsEdit"),
       import("./pages/Onboarding/OnboardingWizard"),
-      import("./pages/Onboarding/OnboardingComplete"),
+      import("./pages/Identity/InvitationIssuePage"),
+      import("./pages/Identity/EmailChangePage"),
       import("./pages/Organization/OrganizationPage"),
       import("./pages/Customers/CustomersPage"),
       import("./pages/Customers/CustomerCreate"),
@@ -497,19 +498,214 @@ describe("App", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("keeps the public onboarding completion route reachable before Android runtime discovery is configured", async () => {
-    window.history.replaceState({}, "", "/onboarding/complete");
-    createAndroidRuntimeBootstrapBridge({ configured: false });
+  it.each([false, true])(
+    "directs a mailbox link to the browser with Android configured=%s",
+    async (configured) => {
+      const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+      clearXsrfCookie();
+      createAndroidRuntimeBootstrapBridge({ configured });
+      window.history.replaceState(
+        {},
+        "",
+        `/reset-password#operationId=${id}&token=synthetic-native-mailbox-proof`
+      );
+
+      await renderWithI18n(<App />);
+
+      expect(
+        await screen.findByText("Open this account link in your browser.")
+      ).toBeVisible();
+      expect(window.location.hash).toBe("");
+      expect(
+        screen.queryByLabelText("New password", { exact: true })
+      ).toBeNull();
+      expect(screen.queryByLabelText(/instance url/i)).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    }
+  );
+
+  it("scrubs mailbox proof before any request and keeps it only in the active flow", async () => {
     clearXsrfCookie();
+    const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+    const token = "synthetic-fragment-proof";
+    window.history.replaceState(
+      {},
+      "",
+      `/verify-email#operationId=${id}&token=${token}`
+    );
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 204 }));
 
     await renderWithI18n(<App />);
+    expect(window.location.hash).toBe("");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(JSON.stringify(window.history.state)).not.toContain(token);
+    expect(document.body.textContent).not.toContain(token);
+    expect(JSON.stringify(localStorage)).not.toContain(token);
+    expect(JSON.stringify(sessionStorage)).not.toContain(token);
 
+    await userEvent.click(
+      screen.getByRole("button", { name: "Confirm email address" })
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "The request has been completed."
+    );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining(`/v1/auth/email/verifications/${id}/consume`),
+      expect.objectContaining({
+        body: JSON.stringify({ token }),
+        credentials: "omit",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        redirect: "error",
+      })
+    );
+  });
+
+  it.each(["browser", "unconfigured native runtime"])(
+    "keeps invitation proofs out of the legal source return state in %s",
+    async (runtime) => {
+      clearXsrfCookie();
+      if (runtime === "unconfigured native runtime") {
+        createAndroidRuntimeBootstrapBridge({ configured: false });
+      }
+      const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+      const token = "synthetic-legal-navigation-verifier";
+      window.history.replaceState(
+        {},
+        "",
+        `/invitations/accept?synthetic-query=do-not-retain#operationId=${id}&token=${token}`
+      );
+      await renderWithI18n(<App />);
+      expect(window.location.hash).toBe("");
+      expect(window.location.search).toBe("");
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Legal" })
+      );
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Source Code" })
+      );
+      expect(
+        await screen.findByRole("heading", { name: "AGPL v3+" })
+      ).toBeVisible();
+      expect(JSON.stringify(window.history.state)).not.toContain(token);
+      expect(JSON.stringify(window.history.state)).not.toContain(id);
+      expect(JSON.stringify(window.history.state)).not.toContain(
+        "synthetic-query"
+      );
+    }
+  );
+
+  it("rejects query-string proofs and replaces the visible URL", async () => {
+    clearXsrfCookie();
+    window.history.replaceState(
+      {},
+      "",
+      "/invitations/accept?operationId=019d30f1-767e-7210-bc31-2b8c1985bb61&token=synthetic-query"
+    );
+    await renderWithI18n(<App />);
+    expect(window.location.search).toBe("");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This operation is unavailable."
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("uses a fresh proof when another link opens the same browser document", async () => {
+    clearXsrfCookie();
+    const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+    window.history.replaceState(
+      {},
+      "",
+      `/verify-email#operationId=${id}&token=stale`
+    );
+    fetchSpy
+      .mockResolvedValueOnce(new Response(null, { status: 409 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await renderWithI18n(<App />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Confirm email address" })
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This operation is unavailable."
+    );
+
+    act(() => {
+      window.history.pushState(
+        null,
+        "",
+        `/verify-email#operationId=${id}&token=fresh`
+      );
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(window.location.hash).toBe("");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Confirm email address" })
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "The request has been completed."
+    );
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      expect.stringContaining(`/${id}/consume`),
+      expect.objectContaining({ body: JSON.stringify({ token: "fresh" }) })
+    );
+  });
+
+  it("discards a newer proof when traversing back to a scrubbed history entry", async () => {
+    clearXsrfCookie();
+    const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+    window.history.replaceState(
+      null,
+      "",
+      `/verify-email#operationId=${id}&token=first`
+    );
+    await renderWithI18n(<App />);
+    act(() => {
+      window.history.pushState(
+        null,
+        "",
+        `/verify-email#operationId=${id}&token=second`
+      );
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(window.location.hash).toBe("");
     expect(
-      await screen.findByRole("heading", { name: /invalid link/i })
-    ).toBeInTheDocument();
+      await screen.findByRole("button", { name: "Confirm email address" })
+    ).toBeVisible();
+
+    act(() => window.history.back());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This operation is unavailable."
+    );
     expect(
-      screen.queryByRole("heading", { name: /enter your instance url/i })
+      screen.queryByRole("button", { name: "Confirm email address" })
     ).not.toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("discards a proof when the browser restores the document from its back-forward cache", async () => {
+    clearXsrfCookie();
+    const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+    window.history.replaceState(
+      null,
+      "",
+      `/verify-email#operationId=${id}&token=synthetic-cached-verifier`
+    );
+    await renderWithI18n(<App />);
+    expect(
+      screen.getByRole("button", { name: "Confirm email address" })
+    ).toBeVisible();
+
+    act(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true })
+      )
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This operation is unavailable."
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("requires Android runtime discovery when the native bootstrap read fails", async () => {
@@ -1366,7 +1562,7 @@ describe("App", () => {
     expect(screen.getByTestId("update-prompt")).toBeInTheDocument();
   });
 
-  it.each(["/login/", "/source/", "/onboarding/complete/"])(
+  it.each(["/login/", "/source/", "/invitations/accept/"])(
     "keeps the update prompt mounted on public trailing-slash route %s",
     async (path) => {
       window.history.replaceState({}, "", path);

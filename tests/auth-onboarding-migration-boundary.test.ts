@@ -17,6 +17,7 @@ const projectRoot = cwd();
 const scopedEntries = [
   "src/ui",
   "src/pages/Auth",
+  "src/pages/Identity",
   "src/pages/Login.tsx",
   "src/pages/LoginMfaDialog.tsx",
   "src/pages/Onboarding",
@@ -30,7 +31,9 @@ const requiredCoveredPaths = [
   "src/ui/styles.ts",
   "src/pages/Login.tsx",
   "src/pages/LoginMfaDialog.tsx",
-  "src/pages/Onboarding/OnboardingComplete.tsx",
+  "src/pages/Identity/EmailChangePage.tsx",
+  "src/pages/Identity/IdentityOperationPage.tsx",
+  "src/pages/Identity/InvitationIssuePage.tsx",
   "src/pages/Onboarding/OnboardingSubmitted.tsx",
   "src/pages/Onboarding/OnboardingWizard.tsx",
   "src/components/onboarding-layout.tsx",
@@ -82,6 +85,7 @@ const routeLocalPrimitivePaths = new Set([
   "src/pages/Auth/ui/index",
   "src/pages/Auth/ui/primitives",
   "src/pages/Auth/ui/utils",
+  "src/pages/Identity/ui",
   "src/pages/Onboarding/ui",
   "src/pages/Onboarding/ui/index",
   "src/pages/Onboarding/ui/primitives",
@@ -226,7 +230,7 @@ describe("auth/onboarding migration boundary", () => {
         ].join("\n"),
       },
       {
-        path: "src/pages/Onboarding/OnboardingComplete.tsx",
+        path: "src/pages/Identity/IdentityOperationPage.tsx",
         content: "export { Input } from '../../components/input';",
       },
       {
@@ -240,7 +244,7 @@ describe("auth/onboarding migration boundary", () => {
       `src/pages/Login.tsx: contains forbidden marker ${forbiddenTailwindPlusLicenseMarker}`,
       "src/pages/Login.tsx: imports old component wrapper ../components/button",
       `src/pages/Login.tsx: imports forbidden package ${forbiddenHeadlessPackage}`,
-      "src/pages/Onboarding/OnboardingComplete.tsx: imports old component wrapper ../../components/input",
+      "src/pages/Identity/IdentityOperationPage.tsx: imports old component wrapper ../../components/input",
       "src/pages/LoginMfaDialog.tsx: imports route-local primitive barrel ./Auth/ui",
     ]);
     // REUSE-IgnoreEnd

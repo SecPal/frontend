@@ -64,12 +64,14 @@ export function AccessGrantForm({
   draft = initialDraft,
   onDraftChange,
   onGrant,
+  mode = "assignment",
 }: {
   administration: Administration;
   busy: boolean;
   draft?: AccessGrantDraft;
   onDraftChange: (draft: AccessGrantDraft) => void;
   onGrant: (grant: AccessGrant) => void;
+  mode?: "assignment" | "invitation";
 }) {
   const { _ } = useLingui();
   const canAssignPermission = administration.assign_permission !== "none";
@@ -137,7 +139,11 @@ export function AccessGrantForm({
   return (
     <form className="space-y-4 rounded-lg border p-4" onSubmit={submit}>
       <h2 className="font-semibold">
-        <Trans>Grant access</Trans>
+        {mode === "invitation" ? (
+          <Trans>Plan an access grant</Trans>
+        ) : (
+          <Trans>Grant access</Trans>
+        )}
       </h2>
       <fieldset disabled={busy} className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -256,7 +262,11 @@ export function AccessGrantForm({
           </p>
         )}
         <Button type="submit">
-          <Trans>Grant access</Trans>
+          {mode === "invitation" ? (
+            <Trans>Add planned grant</Trans>
+          ) : (
+            <Trans>Grant access</Trans>
+          )}
         </Button>
       </fieldset>
     </form>

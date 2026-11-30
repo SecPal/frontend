@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-const PUBLIC_LOGGED_OUT_PATHS = new Set([
-  "/login",
-  "/onboarding/complete",
-  "/source",
-]);
+import { isIdentityPublicRoute } from "./identityLink";
+
+const PUBLIC_LOGGED_OUT_PATHS = new Set(["/login", "/source"]);
 
 export interface RedirectableWindowClient {
   url: string;
@@ -31,7 +29,10 @@ export function shouldRedirectLoggedOutNavigation(
       ? pathname.slice(0, -1)
       : pathname;
 
-  return !PUBLIC_LOGGED_OUT_PATHS.has(normalizedPathname);
+  return (
+    !PUBLIC_LOGGED_OUT_PATHS.has(normalizedPathname) &&
+    !isIdentityPublicRoute(normalizedPathname)
+  );
 }
 
 function redactClientUrlForLog(clientUrl: string): string {

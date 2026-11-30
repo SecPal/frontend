@@ -11,6 +11,7 @@ import {
 import { NATIVE_AUTH_LOGOUT_EVENT_NAME } from "./nativeAuthEvents";
 
 import { installSerializedWebLocks } from "../testUtils/serializedWebLocks";
+import { authLifecycle } from "../lib/authLifecycle";
 
 const {
   mockBrowserLogin,
@@ -430,6 +431,73 @@ describe("authTransport", () => {
     await transport.logout();
 
     expect(mockBrowserLogout).toHaveBeenCalledOnce();
+  });
+
+  it("starts account-switch cleanup after revocation under the original session lock", async () => {
+    mockBrowserLogout.mockResolvedValueOnce(undefined);
+    const afterRevocation = vi.fn(() => {
+      expect(authLifecycle.browserSessionGeneration()).toMatch(/^pending:/);
+    });
+    await getAuthTransport().logout({
+      signal: new AbortController().signal,
+      afterRevocation,
+    });
+    expect(afterRevocation).toHaveBeenCalledOnce();
+    expect(mockBrowserLogout.mock.invocationCallOrder[0]).toBeLessThan(
+      afterRevocation.mock.invocationCallOrder[0]!
+    );
+    expect(authLifecycle.browserSessionGeneration()).not.toMatch(/^pending:/);
+  });
+
+  it.each(["route closed", "new owner"])(
+    "lets an in-flight server revocation settle without stale account cleanup when the %s",
+    async (transition) => {
+      let finish: () => void = () => undefined;
+      mockBrowserLogout.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          })
+      );
+      const controller = new AbortController();
+      const afterRevocation = vi.fn();
+      const operation = getAuthTransport().logout({
+        signal: controller.signal,
+        afterRevocation,
+      });
+      await vi.waitFor(() => expect(mockBrowserLogout).toHaveBeenCalledOnce());
+      if (transition === "route closed") controller.abort();
+      else authLifecycle.begin("persist");
+      const requestSignal = mockBrowserLogout.mock.calls[0]?.[0] as AbortSignal;
+      expect(requestSignal.aborted).toBe(false);
+      finish();
+      await operation;
+      expect(afterRevocation).not.toHaveBeenCalled();
+    }
+  );
+
+  it("does not revoke a replacement session while preparing an account switch", async () => {
+    let finish: () => void = () => undefined;
+    mockPeekBrowserPushInstallationId.mockReturnValue("installation-1");
+    mockRevokeBrowserNotificationInstallation.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const afterRevocation = vi.fn();
+    const operation = getAuthTransport().logout({
+      signal: new AbortController().signal,
+      afterRevocation,
+    });
+    await vi.waitFor(() =>
+      expect(mockRevokeBrowserNotificationInstallation).toHaveBeenCalledOnce()
+    );
+    authLifecycle.begin("persist");
+    finish();
+    await expect(operation).rejects.toMatchObject({ name: "AbortError" });
+    expect(mockBrowserLogout).not.toHaveBeenCalled();
+    expect(afterRevocation).not.toHaveBeenCalled();
   });
 
   it("revokes the browser push installation before browser-session logout", async () => {
