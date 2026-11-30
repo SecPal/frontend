@@ -7,6 +7,7 @@ import { useLingui } from "@lingui/react";
 import { Trans } from "@lingui/react/macro";
 import { useResourceRead } from "@/hooks/useResourceRead";
 import { useUserCapabilities } from "@/hooks/useUserCapabilities";
+import { getAuthTransport } from "@/services/authTransport";
 import { listCustomerLookups } from "@/services/customerDomainApi";
 import { listEstablishments } from "@/services/establishmentApi";
 import { Field, FieldError, FieldLabel } from "@/ui";
@@ -34,7 +35,10 @@ export function SiteAssignmentFields({
   errors,
 }: SiteAssignmentFieldsProps) {
   const { _ } = useLingui();
-  const canListEstablishments = useUserCapabilities().organization;
+  const { organization } = useUserCapabilities();
+  // The protected native Site route can ask the API for its scoped catalog.
+  const canListEstablishments =
+    organization || getAuthTransport().kind === "native-bridge";
   const readEstablishments = useCallback(
     (signal: AbortSignal) =>
       canListEstablishments ? listEstablishments(signal) : Promise.resolve([]),

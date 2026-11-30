@@ -6,8 +6,9 @@ import { i18n } from "@lingui/core";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useUserCapabilities } from "@/hooks/useUserCapabilities";
+import * as authTransport from "@/services/authTransport";
 import { listCustomerLookups } from "@/services/customerDomainApi";
 import { createSite } from "@/services/customersApi";
 import { listEstablishments } from "@/services/establishmentApi";
@@ -125,6 +126,55 @@ describe("SiteCreate", () => {
     });
     expect(screen.queryByRole("option", { name: "Closed branch" })).toBeNull();
     expect(screen.queryByLabelText(/legal entity/i)).toBeNull();
+  });
+
+  describe("native establishment lookup", () => {
+    beforeEach(() => {
+      vi.mocked(useUserCapabilities).mockReturnValue({
+        organization: false,
+      } as ReturnType<typeof useUserCapabilities>);
+      const browser = authTransport.getAuthTransport();
+      vi.spyOn(authTransport, "getAuthTransport").mockReturnValue({
+        ...browser,
+        kind: "native-bridge",
+      });
+    });
+
+    afterEach(() => vi.mocked(authTransport.getAuthTransport).mockRestore());
+
+    it("loads the server-authorized catalog without a browser projection", async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      await screen.findByRole("option", { name: "Berlin" });
+      await user.selectOptions(screen.getByLabelText("Establishment"), "est-1");
+      await user.selectOptions(
+        screen.getByLabelText("Customer"),
+        await screen.findByRole("option", { name: "Customer One" })
+      );
+      expect(listEstablishments).toHaveBeenCalledExactlyOnceWith(
+        expect.any(AbortSignal)
+      );
+      expect(screen.getByRole("button", { name: "Create Site" })).toBeEnabled();
+    });
+
+    it("blocks assignment when the native server denies catalog access", async () => {
+      vi.mocked(listEstablishments).mockRejectedValueOnce(
+        new Error("scope projection denied")
+      );
+      renderPage();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Establishment options are unavailable."
+      );
+      expect(
+        screen.queryByText("scope projection denied")
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Create Site" })
+      ).toBeDisabled();
+      expect(listCustomerLookups).not.toHaveBeenCalled();
+    });
   });
 
   it("blocks a preselected customer when its relationship is unavailable", async () => {
