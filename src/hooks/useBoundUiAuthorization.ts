@@ -47,11 +47,17 @@ export function useBoundUiAuthorization<T extends BoundProjection>(
     let request: AbortController | undefined;
     let refresh: ReturnType<typeof setTimeout> | undefined;
     let expiry: ReturnType<typeof setTimeout> | undefined;
+    let leaseExpiresAt = 0;
     let active = true;
     const isCurrent = () => active && ownsGeneration() && isOnline();
 
     const publish = (projection: UiProjectionState<T>) =>
       setState({ scope, projection });
+
+    function clearLease() {
+      clearTimeout(expiry);
+      leaseExpiresAt = 0;
+    }
 
     function load() {
       clearTimeout(refresh);
@@ -80,7 +86,7 @@ export function useBoundUiAuthorization<T extends BoundProjection>(
           ) {
             throw new Error("UI authorization belongs to a different context.");
           }
-          clearTimeout(expiry);
+          clearLease();
           if (projection === null) {
             publish({ status: "ready", authorization: null });
             refresh = setTimeout(load, retryDelayMs);
@@ -90,20 +96,23 @@ export function useBoundUiAuthorization<T extends BoundProjection>(
           const { checked_at, expires_at } = projection.context;
           // The wire timestamps round down to whole seconds. Reserve one second
           // and the full request duration so that we do not overrun the lease.
+          const now = performance.now();
           const remaining =
             Date.parse(expires_at) -
             Date.parse(checked_at) -
             1_000 -
-            (performance.now() - started);
+            (now - started);
           if (remaining <= 0) {
             publish(unavailable);
             refresh = setTimeout(load, retryDelayMs);
             return;
           }
 
+          leaseExpiresAt = now + remaining;
           publish({ status: "ready", authorization: projection });
           expiry = setTimeout(() => {
             if (isCurrent()) {
+              clearLease();
               publish(unavailable);
             }
           }, remaining);
@@ -111,7 +120,7 @@ export function useBoundUiAuthorization<T extends BoundProjection>(
         })
         .catch(() => {
           if (stillOwns()) {
-            clearTimeout(expiry);
+            clearLease();
             publish(unavailable);
             refresh = setTimeout(load, retryDelayMs);
           }
@@ -127,7 +136,7 @@ export function useBoundUiAuthorization<T extends BoundProjection>(
       if (!isCurrent()) {
         return;
       }
-      clearTimeout(expiry);
+      clearLease();
       clearTimeout(refresh);
       request?.abort();
       request = undefined;
@@ -140,7 +149,12 @@ export function useBoundUiAuthorization<T extends BoundProjection>(
       invalidate(500)
     );
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
+      if (performance.now() < leaseExpiresAt) {
+        load();
+      } else {
         invalidate(0);
       }
     };
@@ -149,7 +163,7 @@ export function useBoundUiAuthorization<T extends BoundProjection>(
       active = false;
       request?.abort();
       clearTimeout(refresh);
-      clearTimeout(expiry);
+      clearLease();
       unsubscribe();
       document.removeEventListener("visibilitychange", onVisible);
     };

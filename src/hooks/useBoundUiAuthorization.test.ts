@@ -84,6 +84,33 @@ describe("credential-bound UI authorization", () => {
     expect(result.current.authorization).toBeNull();
   });
 
+  it("preserves a valid lease while revalidating when the tab becomes visible", async () => {
+    vi.useFakeTimers();
+    const visibility = vi
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("visible");
+    const refresh = deferred<ResourceUiAuthorization>();
+    const read = vi
+      .fn<(signal: AbortSignal) => Promise<ResourceUiAuthorization | null>>()
+      .mockResolvedValueOnce(projection())
+      .mockReturnValue(refresh.promise);
+    const { result } = renderHook(() =>
+      useBoundUiAuthorization(first, null, "customer", read)
+    );
+
+    try {
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(result.current.authorization).toEqual(projection());
+      act(() => document.dispatchEvent(new Event("visibilitychange")));
+      expect(result.current.authorization).toEqual(projection());
+      expect(read).toHaveBeenCalledTimes(2);
+      await act(async () => refresh.resolve({ ...projection(), actions: [] }));
+      expect(result.current.authorization?.actions).toEqual([]);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
   it("invalidates immediately on an API authorization denial and reloads without reusing the result", async () => {
     vi.useFakeTimers();
     const read = vi
