@@ -545,32 +545,40 @@ describe("App", () => {
     );
   });
 
-  it("keeps invitation proofs out of the legal source return state", async () => {
-    clearXsrfCookie();
-    const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
-    const token = "synthetic-legal-navigation-verifier";
-    window.history.replaceState(
-      {},
-      "",
-      `/invitations/accept?synthetic-query=do-not-retain#operationId=${id}&token=${token}`
-    );
-    await renderWithI18n(<App />);
-    expect(window.location.hash).toBe("");
-    expect(window.location.search).toBe("");
+  it.each(["browser", "unconfigured native runtime"])(
+    "keeps invitation proofs out of the legal source return state in %s",
+    async (runtime) => {
+      clearXsrfCookie();
+      if (runtime === "unconfigured native runtime") {
+        createAndroidRuntimeBootstrapBridge({ configured: false });
+      }
+      const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+      const token = "synthetic-legal-navigation-verifier";
+      window.history.replaceState(
+        {},
+        "",
+        `/invitations/accept?synthetic-query=do-not-retain#operationId=${id}&token=${token}`
+      );
+      await renderWithI18n(<App />);
+      expect(window.location.hash).toBe("");
+      expect(window.location.search).toBe("");
 
-    await userEvent.click(await screen.findByRole("button", { name: "Legal" }));
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Source Code" })
-    );
-    expect(
-      await screen.findByRole("heading", { name: "AGPL v3+" })
-    ).toBeVisible();
-    expect(JSON.stringify(window.history.state)).not.toContain(token);
-    expect(JSON.stringify(window.history.state)).not.toContain(id);
-    expect(JSON.stringify(window.history.state)).not.toContain(
-      "synthetic-query"
-    );
-  });
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Legal" })
+      );
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: "Source Code" })
+      );
+      expect(
+        await screen.findByRole("heading", { name: "AGPL v3+" })
+      ).toBeVisible();
+      expect(JSON.stringify(window.history.state)).not.toContain(token);
+      expect(JSON.stringify(window.history.state)).not.toContain(id);
+      expect(JSON.stringify(window.history.state)).not.toContain(
+        "synthetic-query"
+      );
+    }
+  );
 
   it("rejects query-string proofs and replaces the visible URL", async () => {
     clearXsrfCookie();

@@ -192,6 +192,7 @@ function IdentityProofEntry({
   hash: string;
   children: ReactNode;
 }) {
+  const location = useLocation();
   const [attempt, setAttempt] = useState(() => ({
     proof: readIdentityLink(hash),
     revision: 0,
@@ -244,7 +245,12 @@ function IdentityProofEntry({
           setAttempt((current) => ({ ...current, proof: null })),
       }}
     >
-      {children}
+      {/* Legal navigation can save a return path even before native setup. */}
+      <Routes
+        location={{ ...location, pathname, search: "", hash: "", state: null }}
+      >
+        <Route path="*" element={children} />
+      </Routes>
     </IdentityProofContext.Provider>
   );
 }
@@ -701,16 +707,8 @@ function NativeRuntimeDiscoveryGate({
 }
 
 function ApplicationRoutes() {
-  const location = useLocation();
-  const pathname = normalizePathname(location.pathname).toLowerCase();
-  // Route consumers may retain return paths in history state. Identity pages
-  // receive the canonical path while the proof boundary holds the verifier.
-  const routesLocation = isIdentityLinkRoute(pathname)
-    ? { ...location, pathname, search: "", hash: "", state: null }
-    : undefined;
-
   return (
-    <Routes location={routesLocation}>
+    <Routes>
       <Route path="/login" element={<LoginRoute />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       {Object.entries(identityLinkRoutes).map(([pathname, kind]) => (
@@ -730,9 +728,9 @@ function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <NativeRuntimePwaGuard />
-        <PublicRouteUpdatePrompt />
         <IdentityProofBoundary>
+          <NativeRuntimePwaGuard />
+          <PublicRouteUpdatePrompt />
           <NativeRuntimeDiscoveryGate>
             <Suspense fallback={<PublicRouteLoader />}>
               <ApplicationRoutes />
