@@ -632,6 +632,31 @@ describe("App", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("discards a proof when the browser restores the document from its back-forward cache", async () => {
+    clearXsrfCookie();
+    const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+    window.history.replaceState(
+      null,
+      "",
+      `/verify-email#operationId=${id}&token=synthetic-cached-verifier`
+    );
+    await renderWithI18n(<App />);
+    expect(
+      screen.getByRole("button", { name: "Confirm email address" })
+    ).toBeVisible();
+
+    act(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true })
+      )
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This operation is unavailable."
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("requires Android runtime discovery when the native bootstrap read fails", async () => {
     createAndroidRuntimeBootstrapBridge({
       getRuntimeBootstrap: vi

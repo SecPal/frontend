@@ -13,6 +13,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   BrowserRouter,
   Navigate,
@@ -215,11 +216,21 @@ function IdentityProofEntry({
       if (hash || window.location.search) scrubUrl();
       setAttempt(({ revision }) => ({ proof, revision: revision + 1 }));
     }
+    function discardCachedAttempt(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      flushSync(() => {
+        setAttempt(({ revision }) => ({ proof: null, revision: revision + 1 }));
+      });
+    }
     window.addEventListener("popstate", handleHistoryChange);
     window.addEventListener("hashchange", handleHistoryChange);
+    window.addEventListener("pagehide", discardCachedAttempt);
+    window.addEventListener("pageshow", discardCachedAttempt);
     return () => {
       window.removeEventListener("popstate", handleHistoryChange);
       window.removeEventListener("hashchange", handleHistoryChange);
+      window.removeEventListener("pagehide", discardCachedAttempt);
+      window.removeEventListener("pageshow", discardCachedAttempt);
     };
   }, [pathname]);
 
