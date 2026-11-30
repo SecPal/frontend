@@ -46,6 +46,7 @@ import {
 } from "../../contexts/auth-context";
 import type { OnboardingEmploymentStart } from "@/types/api";
 import { getAuthTransport } from "../../services/authTransport";
+import { authLifecycle } from "../../lib/authLifecycle";
 import {
   getOnboardingStepState,
   isOnboardingAwaitingHrReview,
@@ -1821,18 +1822,21 @@ export function OnboardingWizard() {
   const currentOnboardingWorkflowStatus = getAuthOnboardingWorkflowStatus(
     authContext?.user
   );
-  const employeeIdForContractStartLookup =
-    activeMembership?.employee_id ?? null;
+  const browserEmployeeId = activeMembership?.employee_id ?? null;
+  const nativeUser =
+    authTransport.kind === "native-bridge" &&
+    authContext?.isAuthenticated &&
+    !authContext.isLoading &&
+    !authContext.isVaultLocked &&
+    authContext.user?.emailVerified
+      ? authContext.user
+      : null;
   const employmentLookup = useMemo(
     () =>
-      employeeIdForContractStartLookup
-        ? {
-            employeeId: employeeIdForContractStartLookup,
-            membershipId,
-            membershipGeneration,
-          }
+      browserEmployeeId !== null || nativeUser !== null
+        ? { employeeId: browserEmployeeId, membershipId, membershipGeneration }
         : null,
-    [employeeIdForContractStartLookup, membershipId, membershipGeneration]
+    [browserEmployeeId, membershipId, membershipGeneration, nativeUser]
   );
   const [employmentStart, setEmploymentStart] = useState<{
     lookup: NonNullable<typeof employmentLookup>;
@@ -2096,18 +2100,22 @@ export function OnboardingWizard() {
       return;
     }
 
+    const ownsCredential = authLifecycle.observeAuthenticatedGeneration();
+    if (!ownsCredential()) {
+      return;
+    }
     const controller = new AbortController();
     void fetchOnboardingEmploymentStart(
       employmentLookup.employeeId,
       controller.signal
     )
       .then((result) => {
-        if (!controller.signal.aborted) {
+        if (ownsCredential() && !controller.signal.aborted) {
           setEmploymentStart({ lookup: employmentLookup, result });
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
+        if (ownsCredential() && !controller.signal.aborted) {
           setEmploymentStart(null);
         }
       });

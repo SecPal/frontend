@@ -187,8 +187,12 @@ function normalizeOnboardingTemplate(
   };
 }
 
+const onboardingEmployeeId =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/** A native credential uses the employee selected by the authenticated server. */
 export async function fetchOnboardingEmploymentStart(
-  expectedEmployeeId: string,
+  expectedEmployeeId: string | null,
   signal: AbortSignal
 ): Promise<OnboardingEmploymentStart> {
   const response = await apiFetch(`${apiConfig.baseUrl}/v1/onboarding/steps`, {
@@ -206,8 +210,11 @@ export async function fetchOnboardingEmploymentStart(
   const progress = payload?.data;
   const start = progress?.employment_start;
   if (
-    progress?.employee_id === expectedEmployeeId &&
-    progress.status === "pre_contract"
+    progress?.status === "pre_contract" &&
+    (expectedEmployeeId === null
+      ? typeof progress.employee_id === "string" &&
+        onboardingEmployeeId.test(progress.employee_id)
+      : progress.employee_id === expectedEmployeeId)
   ) {
     if (
       start?.status === "available" &&

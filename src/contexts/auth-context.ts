@@ -61,9 +61,6 @@ export interface AuthContextType {
    * Supports wildcard matching (e.g., "employees.*" matches "employees.read").
    */
   hasPermission: (permission: string) => boolean;
-  /**
-   * Check if user has any organizational scopes (for org/customer management)
-   */
 }
 
 export function getSelectedActiveMembership(

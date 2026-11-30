@@ -18,7 +18,9 @@ import type { MembershipContext, OnboardingEmploymentStart } from "@/types/api";
 import { ApiError } from "../../services/ApiError";
 import { AuthContext } from "../../contexts/auth-context";
 import * as authApi from "../../services/authApi";
+import * as authTransport from "../../services/authTransport";
 import { clearOfflineVaultSession } from "../../lib/offlineVault";
+import { authLifecycle } from "../../lib/authLifecycle";
 import { OnboardingWizard } from "./OnboardingWizard";
 
 const onboardingApiMocks = vi.hoisted(() => ({
@@ -82,7 +84,14 @@ function selectedMembership(employeeId: string): MembershipContext {
   };
 }
 
-function renderWithProviders() {
+function renderWithProviders(nativeCredential = false) {
+  if (nativeCredential) {
+    const browser = authTransport.getAuthTransport();
+    vi.spyOn(authTransport, "getAuthTransport").mockReturnValueOnce({
+      ...browser,
+      kind: "native-bridge",
+    });
+  }
   return render(
     <MemoryRouter initialEntries={["/onboarding"]}>
       <I18nProvider i18n={i18n}>
@@ -93,8 +102,13 @@ function renderWithProviders() {
               name: "Test User",
               email: "test@secpal.dev",
               emailVerified: true,
+              ...(nativeCredential && {
+                employee: { id: "unused-profile-id" },
+              }),
             },
-            membershipContext: selectedMembership("employee-1"),
+            membershipContext: nativeCredential
+              ? undefined
+              : selectedMembership("employee-1"),
             isAuthenticated: true,
             isLoading: false,
             bootstrapRecoveryReason: null,
@@ -940,101 +954,148 @@ describe("OnboardingWizard", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("loads contract start date from the employee record when only employee_id is known", async () => {
-    const user = userEvent.setup();
-    onboardingApiMocks.fetchOnboardingSteps.mockResolvedValueOnce([
-      {
-        step_number: 1,
-        title: "Personal Information",
-        description: "Tell us who you are.",
-        template_id: "template-1",
-        is_required: true,
-        is_completed: false,
-        submission: {
-          id: "submission-1",
-          employee_id: "employee-1",
-          form_template_id: "template-1",
-          form_data: {
-            gender: "female",
-            nationalities: ["TR"],
+  it.each([
+    {
+      transport: "browser",
+      native: false,
+      expectedEmployee: "employee-1",
+      invalidate: false,
+    },
+    {
+      transport: "native",
+      native: true,
+      expectedEmployee: null,
+      invalidate: false,
+    },
+    {
+      transport: "invalidated native",
+      native: true,
+      expectedEmployee: null,
+      invalidate: true,
+    },
+  ])(
+    "checks the authoritative contractual start through the $transport session",
+    async ({ native, expectedEmployee, invalidate }) => {
+      const user = userEvent.setup();
+      onboardingApiMocks.fetchOnboardingSteps.mockResolvedValueOnce([
+        {
+          step_number: 1,
+          title: "Personal Information",
+          description: "Tell us who you are.",
+          template_id: "template-1",
+          is_required: true,
+          is_completed: false,
+          submission: {
+            id: "submission-1",
+            employee_id: "employee-1",
+            form_template_id: "template-1",
+            form_data: {
+              gender: "female",
+              nationalities: ["TR"],
+            },
+            status: "draft",
+            created_at: "2026-04-30T00:00:00Z",
+            updated_at: "2026-04-30T00:00:00Z",
           },
-          status: "draft",
-          created_at: "2026-04-30T00:00:00Z",
-          updated_at: "2026-04-30T00:00:00Z",
         },
-      },
-    ]);
-    onboardingApiMocks.fetchOnboardingNationalityOptions.mockResolvedValueOnce([
-      { code: "TR", name: "Turkey" },
-    ]);
-    onboardingApiMocks.fetchOnboardingTemplate.mockResolvedValueOnce({
-      id: "template-1",
-      name: "Personal Information Form",
-      title: "Personal Information Form",
-      description: "BewachV information required for registration.",
-      form_schema: {
+      ]);
+      onboardingApiMocks.fetchOnboardingNationalityOptions.mockResolvedValueOnce(
+        [{ code: "TR", name: "Turkey" }]
+      );
+      onboardingApiMocks.fetchOnboardingTemplate.mockResolvedValueOnce({
+        id: "template-1",
+        name: "Personal Information Form",
         title: "Personal Information Form",
-        type: "object",
-        required: ["gender", "nationalities"],
-        properties: {
-          gender: {
-            type: "string",
-            title: "Gender",
-            enum: ["male", "female", "diverse"],
-          },
-          nationalities: {
-            type: "array",
-            title: "Nationalities",
-            items: {
+        description: "BewachV information required for registration.",
+        form_schema: {
+          title: "Personal Information Form",
+          type: "object",
+          required: ["gender", "nationalities"],
+          properties: {
+            gender: {
               type: "string",
-              enum: ["TR"],
+              title: "Gender",
+              enum: ["male", "female", "diverse"],
+            },
+            nationalities: {
+              type: "array",
+              title: "Nationalities",
+              items: {
+                type: "string",
+                enum: ["TR"],
+              },
             },
           },
         },
-      },
-      is_required: true,
-      is_system_template: true,
-      sort_order: 1,
-      can_be_deleted: false,
-      can_be_edited: false,
-    });
-    onboardingApiMocks.fetchOnboardingEmploymentStart.mockResolvedValueOnce({
-      status: "available",
-      date: "2026-06-01",
-    });
+        is_required: true,
+        is_system_template: true,
+        sort_order: 1,
+        can_be_deleted: false,
+        can_be_edited: false,
+      });
+      let completeStart!: (start: OnboardingEmploymentStart) => void;
+      const response = new Promise<OnboardingEmploymentStart>((resolve) => {
+        completeStart = resolve;
+      });
+      onboardingApiMocks.fetchOnboardingEmploymentStart.mockReturnValueOnce(
+        response
+      );
 
-    renderWithProviders();
+      renderWithProviders(native);
 
-    expect(
-      await screen.findByRole("heading", { name: /personal information form/i })
-    ).toBeInTheDocument();
-
-    await waitFor(() => {
       expect(
-        onboardingApiMocks.fetchOnboardingEmploymentStart
-      ).toHaveBeenCalledWith("employee-1", expect.any(AbortSignal));
-    });
+        await screen.findByRole("heading", {
+          name: /personal information form/i,
+        })
+      ).toBeInTheDocument();
 
-    await selectOnboardingOption(user, /^gender$/i, "female");
-    await selectNationality(user, "tr");
-    await deferIdentityUpload(user);
-    await selectOnboardingOption(
-      user,
-      /residence title type/i,
-      "Aufenthaltserlaubnis"
-    );
+      await waitFor(() => {
+        expect(
+          onboardingApiMocks.fetchOnboardingEmploymentStart
+        ).toHaveBeenCalledWith(expectedEmployee, expect.any(AbortSignal));
+      });
 
-    const expiryInput = screen.getByLabelText(/residence title valid until/i);
-    fireEvent.change(expiryInput, { target: { value: "2030-12-31" } });
-    fireEvent.blur(expiryInput);
+      if (invalidate) authLifecycle.begin("invalidate");
+      await act(async () =>
+        completeStart({ status: "available", date: "2026-06-01" })
+      );
 
-    expect(
-      await screen.findByLabelText(/employment permitted/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/must remain valid after your contract start date/i)
-    ).not.toBeInTheDocument();
-  });
+      await selectOnboardingOption(user, /^gender$/i, "female");
+      await selectNationality(user, "tr");
+      await deferIdentityUpload(user);
+      await selectOnboardingOption(
+        user,
+        /residence title type/i,
+        "Aufenthaltserlaubnis"
+      );
+
+      const expiryInput = screen.getByLabelText(/residence title valid until/i);
+      fireEvent.change(expiryInput, { target: { value: "2030-12-31" } });
+      fireEvent.blur(expiryInput);
+
+      if (invalidate) {
+        expect(
+          screen.queryByLabelText(/employment permitted/i)
+        ).not.toBeInTheDocument();
+        await user.click(
+          screen.getByRole("button", { name: /submit for review/i })
+        );
+        expect(
+          await screen.findByText(
+            /contractual employment start is unavailable/i
+          )
+        ).toBeVisible();
+        return;
+      }
+
+      expect(
+        await screen.findByLabelText(/employment permitted/i)
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(/must remain valid after your contract start date/i)
+      ).not.toBeInTheDocument();
+    }
+  );
 
   it.each([
     ["a session without a selected membership", undefined],

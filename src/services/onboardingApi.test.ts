@@ -82,6 +82,43 @@ describe("fetchOnboardingEmploymentStart", () => {
     }
   );
 
+  it("reads the server-selected employee under the authenticated native credential", async () => {
+    const start = { status: "available", date: "2026-12-01" };
+    vi.mocked(csrf.apiFetch).mockResolvedValueOnce(
+      Response.json({
+        data: {
+          employee_id: employeeId,
+          status: "pre_contract",
+          employment_start: start,
+        },
+      })
+    );
+    const signal = new AbortController().signal;
+
+    await expect(fetchOnboardingEmploymentStart(null, signal)).resolves.toEqual(
+      start
+    );
+    expect(csrf.apiFetch).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/v1\/onboarding\/steps$/u),
+      expect.objectContaining({ cache: "no-store", signal })
+    );
+  });
+
+  it("rejects a native response without a valid linked employee identity", async () => {
+    vi.mocked(csrf.apiFetch).mockResolvedValueOnce(
+      Response.json({
+        data: {
+          employee_id: "bad-id",
+          status: "pre_contract",
+          employment_start: { status: "available", date: "2026-12-01" },
+        },
+      })
+    );
+    await expect(
+      fetchOnboardingEmploymentStart(null, new AbortController().signal)
+    ).rejects.toThrow("Invalid linked onboarding employment start");
+  });
+
   it.each([
     {
       employee_id: "other-employee",
