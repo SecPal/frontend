@@ -359,13 +359,21 @@ export default function CustomersPage() {
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div className="col-span-2">
+                  <div>
                     <p className="text-muted-foreground">
                       <Trans>Billing Address</Trans>
                     </p>
                     <p className="text-foreground break-words">
                       {customer.billing_address.postal_code}{" "}
                       {customer.billing_address.city}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">
+                      <Trans>Sites</Trans>
+                    </p>
+                    <p className="text-foreground">
+                      {getCustomerSitesSummary(customer)}
                     </p>
                   </div>
                 </div>

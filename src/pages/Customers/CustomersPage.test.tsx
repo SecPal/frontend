@@ -122,13 +122,21 @@ describe("CustomersPage", () => {
     expect(screen.getByText("C001")).toBeInTheDocument();
   });
 
-  it("renders customers as mobile cards on narrow viewports", async () => {
+  it("shows only server-provided site counts in mobile customer cards", async () => {
     setViewportMatchesDesktop(false);
+    vi.mocked(customersApi.listCustomers).mockResolvedValueOnce({
+      ...mockResponse,
+      data: [{ ...mockCustomers[0]!, sites_count: 7 }, mockCustomers[1]!],
+    });
 
     renderWithProviders();
 
     expect(await screen.findByText("Acme Corp")).toBeInTheDocument();
     expect(screen.getByText("C001")).toBeInTheDocument();
+    expect(screen.getAllByText("Sites")).toHaveLength(2);
+    expect(screen.getByText("7", { exact: true })).toBeVisible();
+    expect(screen.getByText("—", { exact: true })).toBeVisible();
+    expect(screen.queryByText("0", { exact: true })).not.toBeInTheDocument();
     expect(screen.getByText(/12345 Berlin/)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /view acme corp/i })

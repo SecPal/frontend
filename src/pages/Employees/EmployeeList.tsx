@@ -166,10 +166,13 @@ export function EmployeeList() {
           return;
         }
 
+        const { meta } = response;
         setEmployees(response.data);
         setPagination({
-          ...response.meta,
-          last_page: response.meta.last_page ?? response.meta.current_page,
+          ...meta,
+          last_page:
+            meta.last_page ??
+            Math.max(1, Math.ceil(meta.total / meta.per_page)),
         });
         setError(null);
       })

@@ -468,12 +468,11 @@ describe("EmployeeList", () => {
     expect(showingElements.length).toBeGreaterThan(0);
   });
 
-  it("should handle next page click", async () => {
+  it("uses the result total to paginate when the last page is omitted", async () => {
     const paginatedResponse: EmployeeListResponse = {
       data: mockEmployees,
       meta: {
         current_page: 1,
-        last_page: 3,
         per_page: 15,
         total: 45,
       },
