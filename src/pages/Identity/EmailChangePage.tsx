@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState, type FormEvent } from "react";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react";
 import { Trans } from "@lingui/react/macro";
 import { Link } from "react-router";
 import { useIdentitySubmission } from "@/hooks/useIdentitySubmission";
@@ -23,6 +25,7 @@ type SecondFactor =
   components["schemas"]["EmailChangeRequest"]["second_factor"];
 
 export default function EmailChangePage() {
+  const { _ } = useLingui();
   const { submit, pending, result } = useIdentitySubmission();
   const [method, setMethod] = useState<SecondFactor["method"]>("totp");
   const browser = getAuthTransport().kind === "browser-session";
@@ -120,12 +123,8 @@ export default function EmailChangePage() {
                     )
                   }
                 >
-                  <option value="totp">
-                    <Trans>Authenticator app</Trans>
-                  </option>
-                  <option value="passkey">
-                    <Trans>Passkey</Trans>
-                  </option>
+                  <option value="totp">{_(msg`Authenticator app`)}</option>
+                  <option value="passkey">{_(msg`Passkey`)}</option>
                 </select>
               </Field>
             )}
