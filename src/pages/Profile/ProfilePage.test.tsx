@@ -83,7 +83,10 @@ describe("ProfilePage", () => {
   it("displays email label", () => {
     renderWithProviders(<ProfilePage />);
 
-    expect(screen.getByText(/email/i)).toBeInTheDocument();
+    expect(screen.getByText("Email", { exact: true })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Change email address" })
+    ).toHaveAttribute("href", "/account/change-email");
   });
 
   it("has proper heading hierarchy", () => {

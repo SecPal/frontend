@@ -4,6 +4,11 @@
 // OpenAPI component type output for frontend API aliases.
 // Source: contracts/docs/openapi.yaml
 
+import type {
+  PasskeyAuthenticationCredential,
+  PasskeyAuthenticationPublicKeyOptions,
+} from "./auth";
+
 export interface components {
   schemas: {
     AccessRight: {
@@ -46,6 +51,65 @@ export interface components {
       data: components["schemas"]["AccessRecipient"][];
       next_cursor: string | null;
     };
+    StartIdentityEmailOperation: {
+      email: string;
+    };
+    EmailChangeRequest: {
+      email: string;
+      current_password: string;
+      second_factor:
+        | { method: "totp"; code: string }
+        | {
+            method: "passkey";
+            challenge_id: string;
+            credential: PasskeyAuthenticationCredential;
+          };
+    };
+    EmailChangePasskeyChallenge: {
+      challenge_id: string;
+      public_key: Required<
+        Pick<
+          PasskeyAuthenticationPublicKeyOptions,
+          "challenge" | "rp_id" | "timeout"
+        >
+      > & {
+        user_verification: "required";
+      };
+      expires_at: string;
+    };
+    ConsumeIdentityOperation: {
+      token: string;
+    };
+    ResetPasswordRequest: {
+      token: string;
+      password: string;
+    };
+    EmployeeLinkProof: {
+      first_name: string;
+      last_name: string;
+      date_of_birth: string;
+    };
+    AcceptInvitedIdentityRequest: {
+      token: string;
+      employee_proof?: components["schemas"]["EmployeeLinkProof"];
+    };
+    RegisterInvitedIdentityRequest: {
+      token: string;
+      name: string;
+      password: string;
+      employee_proof?: components["schemas"]["EmployeeLinkProof"];
+    };
+    IdentityRequestAccepted: {
+      message: "Request accepted.";
+    };
+    InvitationGrants: components["schemas"]["AccessGrant"][];
+    InviteMemberRequest:
+      | {
+          email: string;
+          employee_id: string;
+          grants: components["schemas"]["InvitationGrants"];
+        }
+      | { email: string; grants: components["schemas"]["InvitationGrants"] };
     EmployeeBwrStatusUpdateRequest: {
       status: "pending" | "active" | "suspended" | "revoked";
       bwr_id?: string | null;
@@ -405,7 +469,10 @@ export interface components {
       revoke: components["schemas"]["UiAuthorizationCoverage"];
     };
     UiTargetlessAction:
-      "customers.create" | "sites.create" | "employees.create";
+      | "customers.create"
+      | "sites.create"
+      | "employees.create"
+      | "memberships.invite";
     MembershipUiAuthorization: {
       context: components["schemas"]["UiAuthorizationContext"];
       collections: components["schemas"]["UiCollectionAuthorization"];

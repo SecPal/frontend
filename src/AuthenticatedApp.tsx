@@ -28,6 +28,8 @@ import { OfflineIndicator } from "./components/OfflineIndicator";
 
 const SettingsPage = lazy(routeModuleLoaders.settings);
 const ProfilePage = lazy(routeModuleLoaders.profile);
+const EmailChangePage = lazy(routeModuleLoaders.emailChange);
+const InvitationIssuePage = lazy(routeModuleLoaders.invitationIssue);
 const EmployeeList = lazy(routeModuleLoaders.employeeList);
 const EmployeeDetail = lazy(routeModuleLoaders.employeeDetail);
 const EmployeeCreate = lazy(routeModuleLoaders.employeeCreate);
@@ -180,6 +182,16 @@ export default function AuthenticatedApp() {
             element={
               <AppLayoutRoute>
                 <About />
+              </AppLayoutRoute>
+            }
+          />
+          <Route
+            path="/invitations"
+            element={
+              <AppLayoutRoute>
+                <MembershipAccess>
+                  <InvitationIssuePage />
+                </MembershipAccess>
               </AppLayoutRoute>
             }
           />
@@ -465,6 +477,16 @@ export default function AuthenticatedApp() {
               <AppLayoutRoute>
                 <SettingsPage />
               </AppLayoutRoute>
+            }
+          />
+          <Route
+            path="/account/change-email"
+            element={
+              <ProtectedRoute>
+                <ApplicationLayout>
+                  <EmailChangePage />
+                </ApplicationLayout>
+              </ProtectedRoute>
             }
           />
           <Route

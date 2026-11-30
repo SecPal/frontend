@@ -38,3 +38,24 @@ export function useUserCapabilities(
     [browserSession, currentMembership, currentResource, user]
   );
 }
+
+export function useInvitationContext() {
+  const auth = useAuth();
+  const membership = getSelectedActiveMembership(auth.membershipContext);
+  const authorization = auth.uiAuthorization?.authorization;
+  if (
+    !auth.isAuthenticated ||
+    auth.isMembershipChanging ||
+    auth.uiAuthorization?.status !== "ready" ||
+    !membership ||
+    authorization?.context.membership_id !== membership.membership_id ||
+    !authorization.targetless_actions.includes("memberships.invite")
+  ) {
+    return null;
+  }
+  return {
+    membership,
+    generation: auth.membershipGeneration,
+    administration: authorization.administration,
+  };
+}

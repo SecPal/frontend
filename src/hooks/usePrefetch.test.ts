@@ -20,7 +20,6 @@ const { mockRouteModuleLoaders } = vi.hoisted(() => {
       employeeEdit: createLoader(),
       employeeContactsEdit: createLoader(),
       onboardingWizard: createLoader(),
-      onboardingComplete: createLoader(),
       onboardingSubmitted: createLoader(),
       organization: createLoader(),
       customers: createLoader(),

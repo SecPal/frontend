@@ -33,6 +33,7 @@ import { hasUserPermission } from "../lib/capabilities";
 import { isRecoverableLazyModuleError } from "../lib/lazyModuleErrors";
 import { clearActiveOfflineVaultSession } from "../lib/offlineVaultRuntime";
 import { authLifecycle, type AuthLifecycleOwner } from "../lib/authLifecycle";
+import { isIdentityPublicRoute } from "../lib/identityLink";
 import { syncOfflineSessionAccess } from "../lib/serviceWorkerSession";
 import { resetPrefetchCache } from "../hooks/usePrefetch";
 import {
@@ -107,15 +108,6 @@ async function loadAnalyticsModule() {
   return await import("../lib/analytics");
 }
 
-function isPublicUnauthenticatedRoute(pathname: string): boolean {
-  const normalized =
-    pathname !== "/" && pathname.endsWith("/")
-      ? pathname.slice(0, -1)
-      : pathname;
-
-  return normalized === "/onboarding/complete" || normalized === "/source";
-}
-
 function readVaultPublication(
   value: string | null
 ): Record<string, unknown> | null {
@@ -150,11 +142,15 @@ function shouldBootstrapBrowserSessionWithoutStoredUser(
       ? window.location.pathname.slice(0, -1)
       : window.location.pathname;
 
-  if (normalizedPathname === "/login" || normalizedPathname === "/source") {
+  if (
+    normalizedPathname === "/login" ||
+    normalizedPathname === "/source" ||
+    normalizedPathname === "/invitations/accept"
+  ) {
     return getCsrfTokenFromCookie() !== null;
   }
 
-  if (isPublicUnauthenticatedRoute(normalizedPathname)) {
+  if (isIdentityPublicRoute(normalizedPathname)) {
     return false;
   }
 

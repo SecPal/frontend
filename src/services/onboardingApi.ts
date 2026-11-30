@@ -2,16 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {
-  EmployeeStatus,
   OnboardingEmploymentStart,
   OnboardingStepsResponse,
 } from "@/types/api";
 import { apiConfig } from "../config";
-import { detectLocale } from "../i18n";
 import { createSecureRandomToken } from "../lib/secureRandom";
 import { isValidIsoCalendarDate } from "../utils/localDate";
 import { ApiError } from "./ApiError";
-import { apiFetch, getCsrfTokenFromCookie } from "./csrf";
+import { apiFetch } from "./csrf";
 
 /**
  * Onboarding Step
@@ -85,56 +83,6 @@ export interface OnboardingSubmissionData {
   form_template_id: string;
   form_data: Record<string, unknown>;
   status?: "draft" | "submitted";
-}
-
-/**
- * Onboarding completion request (magic link)
- */
-export interface OnboardingCompleteData {
-  token: string;
-  email: string;
-  first_name: string;
-  last_name: string;
-  date_of_birth: string;
-  password: string;
-}
-
-/**
- * Onboarding token validation response.
- *
- * Intentionally minimal: the backend deliberately does NOT echo any personal data
- * (first name, last name, email) about the invitee on this public endpoint, so that
- * anyone who only possesses the magic link cannot harvest profile information.
- * The actual identity proof (name + date of birth) happens inside
- * {@link completeOnboarding}.
- */
-export interface OnboardingTokenValidationResponse {
-  data: {
-    /** The backend pins this to `true` on every 200 response. */
-    valid: true;
-  };
-}
-
-/**
- * Onboarding completion response
- */
-export interface OnboardingCompleteResponse {
-  message: string;
-  data: {
-    user: {
-      id: string | number;
-      email: string;
-      /** Present from API after onboarding completion; absence treated as verified client-side. */
-      email_verified?: boolean;
-      name: string;
-    };
-    employee: {
-      id: string | number;
-      first_name: string;
-      last_name: string;
-      status: EmployeeStatus;
-    };
-  };
 }
 
 export interface OnboardingApiErrorData {
@@ -237,96 +185,6 @@ function normalizeOnboardingTemplate(
     title: template.title ?? template.name,
     step_number: template.step_number ?? template.sort_order,
   };
-}
-
-/**
- * Validate onboarding token before showing the completion form.
- *
- * GET /v1/onboarding/validate-token?token=xxx&email=xxx (public endpoint, no auth)
- *
- * Security:
- * - Both token AND email must match (case-sensitive) to prevent link hijacking.
- * - The response is intentionally information-poor: it only signals "you may continue"
- *   and never echoes the invitee's name or email. The full identity proof (name + date
- *   of birth) is enforced by {@link completeOnboarding}.
- *
- * @param token - Onboarding token from magic link
- * @param email - Email address from magic link
- * @returns A minimal payload indicating that the link is usable.
- * @throws {OnboardingApiError} with response.status (e.g. 422, 429) and optional retryAfterSeconds
- */
-export async function validateOnboardingToken(
-  token: string,
-  email: string
-): Promise<OnboardingTokenValidationResponse> {
-  const url = `${apiConfig.baseUrl}/v1/onboarding/validate-token?token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
-  const locale = detectLocale();
-
-  const response = await fetch(url, {
-    method: "GET",
-    credentials: "include",
-    headers: {
-      "Accept-Language": locale,
-    },
-  });
-
-  if (!response.ok) {
-    const error = await parseErrorData(response);
-    throw buildOnboardingApiError(response, error);
-  }
-
-  return response.json();
-}
-
-/**
- * Complete onboarding with magic link token
- *
- * POST /v1/onboarding/complete (public endpoint, no auth)
- *
- * @param data - Onboarding completion data for the public bootstrap flow
- * @returns Response containing user and employee data for the new session
- * @throws {OnboardingApiError} with response.status (422 for validation errors, 429 for rate limit) and optional retryAfterSeconds
- */
-export async function completeOnboarding(
-  data: OnboardingCompleteData,
-  signal?: AbortSignal
-): Promise<OnboardingCompleteResponse> {
-  const locale = detectLocale();
-
-  // Fetch CSRF cookie first (required by Laravel Sanctum SPA auth)
-  const csrfResponse = await fetch(`${apiConfig.baseUrl}/sanctum/csrf-cookie`, {
-    credentials: "include",
-    signal,
-    headers: {
-      "Accept-Language": locale,
-    },
-  });
-
-  if (!csrfResponse.ok) {
-    throw new Error("Failed to fetch CSRF token");
-  }
-
-  // Get CSRF token from cookie using centralized utility
-  const token = getCsrfTokenFromCookie();
-
-  const response = await fetch(`${apiConfig.baseUrl}/v1/onboarding/complete`, {
-    method: "POST",
-    body: JSON.stringify(data),
-    credentials: "include",
-    signal,
-    headers: {
-      "Content-Type": "application/json",
-      "Accept-Language": locale,
-      ...(token ? { "X-XSRF-TOKEN": token } : {}),
-    },
-  });
-
-  if (!response.ok) {
-    const error = await parseErrorData(response);
-    throw buildOnboardingApiError(response, error);
-  }
-
-  return response.json();
 }
 
 export async function fetchOnboardingEmploymentStart(

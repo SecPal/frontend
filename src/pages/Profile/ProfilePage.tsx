@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Trans } from "@lingui/react/macro";
+import { Link } from "react-router";
 import { useAuth } from "../../hooks/useAuth";
 import { Card, CardContent } from "@/ui/card";
 import { getInitials } from "../../lib/stringUtils";
+import { getAuthTransport } from "../../services/authTransport";
+import { buttonVariants } from "@/ui/styles";
 
 /**
  * Profile Page
@@ -68,6 +71,14 @@ export function ProfilePage() {
               </dd>
             </div>
           </dl>
+          {getAuthTransport().kind === "browser-session" && (
+            <Link
+              to="/account/change-email"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <Trans>Change email address</Trans>
+            </Link>
+          )}
         </CardContent>
       </Card>
     </div>

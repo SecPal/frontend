@@ -33,13 +33,16 @@ describe("serviceWorkerAuthRedirect", () => {
       expect(shouldRedirectLoggedOutNavigation("/source", false)).toBe(false);
       expect(shouldRedirectLoggedOutNavigation("/source/", false)).toBe(false);
       expect(
-        shouldRedirectLoggedOutNavigation("/onboarding/complete/", false)
+        shouldRedirectLoggedOutNavigation("/invitations/accept/", false)
       ).toBe(false);
     });
 
     it("redirects logged-out protected paths", () => {
       expect(shouldRedirectLoggedOutNavigation("/", false)).toBe(true);
       expect(shouldRedirectLoggedOutNavigation("/dashboard", false)).toBe(true);
+      expect(
+        shouldRedirectLoggedOutNavigation("/onboarding/complete/", false)
+      ).toBe(true);
     });
   });
 

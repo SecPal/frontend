@@ -272,8 +272,8 @@ describe("useAuth", () => {
     }).toThrow("useAuth must be used within an AuthProvider");
   });
 
-  it("initializes with no user on onboarding/complete when localStorage is empty", () => {
-    window.history.replaceState({}, "", "/onboarding/complete");
+  it("initializes with no user on a mailbox proof page when localStorage is empty", () => {
+    window.history.replaceState({}, "", "/verify-email");
 
     const { result } = renderHook(() => useAuth(), {
       wrapper: AuthProvider,
@@ -4159,7 +4159,7 @@ describe("useAuth", () => {
   });
 
   it("updates auth state when another tab logs in", async () => {
-    window.history.replaceState({}, "", "/onboarding/complete");
+    window.history.replaceState({}, "", "/verify-email");
 
     const { result } = renderHook(() => useAuth(), {
       wrapper: AuthProvider,

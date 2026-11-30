@@ -11,7 +11,7 @@ import { sessionEvents, isOnline } from "./sessionEvents";
 const projectedResourcePath =
   /^(?:customers|sites|employees|establishments|activity-logs)(?:\/[^/]+)?\/?$/;
 const projectedActionPath =
-  /^(?:customers\/[^/]+\/transactional-edit|memberships\/[^/]+\/access-assignments(?:\/[^/]+)?|onboarding-review\/employees\/[^/]+\/confirm)\/?$/;
+  /^(?:customers\/[^/]+\/transactional-edit|memberships\/[^/]+\/access-assignments(?:\/[^/]+)?|onboarding-review\/employees\/[^/]+\/confirm|invitations)\/?$/;
 
 /**
  * Custom error class for CSRF-related errors

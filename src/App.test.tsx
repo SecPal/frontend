@@ -405,7 +405,8 @@ describe("App", () => {
       import("./pages/Employees/EmployeeEdit"),
       import("./pages/Employees/EmployeeContactsEdit"),
       import("./pages/Onboarding/OnboardingWizard"),
-      import("./pages/Onboarding/OnboardingComplete"),
+      import("./pages/Identity/InvitationIssuePage"),
+      import("./pages/Identity/EmailChangePage"),
       import("./pages/Organization/OrganizationPage"),
       import("./pages/Customers/CustomersPage"),
       import("./pages/Customers/CustomerCreate"),
@@ -497,19 +498,106 @@ describe("App", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("keeps the public onboarding completion route reachable before Android runtime discovery is configured", async () => {
-    window.history.replaceState({}, "", "/onboarding/complete");
+  it("requires a configured instance before opening account proof flows in native mode", async () => {
+    window.history.replaceState({}, "", "/verify-email");
     createAndroidRuntimeBootstrapBridge({ configured: false });
     clearXsrfCookie();
 
     await renderWithI18n(<App />);
 
-    expect(
-      await screen.findByRole("heading", { name: /invalid link/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: /enter your instance url/i })
-    ).not.toBeInTheDocument();
+    expect(await screen.findByLabelText(/instance url/i)).toBeInTheDocument();
+  });
+
+  it("scrubs mailbox proof before any request and keeps it only in the active flow", async () => {
+    clearXsrfCookie();
+    const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+    const token = "synthetic-fragment-proof";
+    window.history.replaceState(
+      {},
+      "",
+      `/verify-email#operationId=${id}&token=${token}`
+    );
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    await renderWithI18n(<App />);
+    expect(window.location.hash).toBe("");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(JSON.stringify(window.history.state)).not.toContain(token);
+    expect(document.body.textContent).not.toContain(token);
+    expect(JSON.stringify(localStorage)).not.toContain(token);
+    expect(JSON.stringify(sessionStorage)).not.toContain(token);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Confirm email address" })
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "The request has been completed."
+    );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining(`/v1/auth/email/verifications/${id}/consume`),
+      expect.objectContaining({
+        body: JSON.stringify({ token }),
+        credentials: "omit",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        redirect: "error",
+      })
+    );
+  });
+
+  it("rejects query-string proofs and replaces the visible URL", async () => {
+    clearXsrfCookie();
+    window.history.replaceState(
+      {},
+      "",
+      "/invitations/accept?operationId=019d30f1-767e-7210-bc31-2b8c1985bb61&token=synthetic-query"
+    );
+    await renderWithI18n(<App />);
+    expect(window.location.search).toBe("");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This operation is unavailable."
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("uses a fresh proof when another link opens the same browser document", async () => {
+    clearXsrfCookie();
+    const id = "019d30f1-767e-7210-bc31-2b8c1985bb61";
+    window.history.replaceState(
+      {},
+      "",
+      `/verify-email#operationId=${id}&token=stale`
+    );
+    fetchSpy
+      .mockResolvedValueOnce(new Response(null, { status: 409 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await renderWithI18n(<App />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Confirm email address" })
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This operation is unavailable."
+    );
+
+    act(() => {
+      window.history.pushState(
+        null,
+        "",
+        `/verify-email#operationId=${id}&token=fresh`
+      );
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(window.location.hash).toBe("");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Confirm email address" })
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "The request has been completed."
+    );
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      expect.stringContaining(`/${id}/consume`),
+      expect.objectContaining({ body: JSON.stringify({ token: "fresh" }) })
+    );
   });
 
   it("requires Android runtime discovery when the native bootstrap read fails", async () => {
@@ -1366,7 +1454,7 @@ describe("App", () => {
     expect(screen.getByTestId("update-prompt")).toBeInTheDocument();
   });
 
-  it.each(["/login/", "/source/", "/onboarding/complete/"])(
+  it.each(["/login/", "/source/", "/invitations/accept/"])(
     "keeps the update prompt mounted on public trailing-slash route %s",
     async (path) => {
       window.history.replaceState({}, "", path);

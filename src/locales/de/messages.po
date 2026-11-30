@@ -43,7 +43,6 @@ msgid "Welcome to SecPal Onboarding"
 msgstr "Willkommen zum SecPal Onboarding"
 
 #: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Date of birth is required"
 msgstr "Geburtsdatum ist erforderlich"
 
@@ -54,6 +53,10 @@ msgstr "Weiter zur Anmeldung"
 #: src/pages/SourcePage.tsx
 msgid "Published source release links shown below are immutable. Components without a published source release remain linked to their public repositories."
 msgstr "Die unten angezeigten Quellcode-Releases sind unveränderlich. Für Komponenten ohne veröffentlichten Quellcode-Release verlinken wir stattdessen auf die öffentlichen Repositories."
+
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "New password"
+msgstr "Neues Passwort"
 
 #: src/pages/Employees/EmployeeEdit.tsx
 msgid "Edit Employee"
@@ -255,6 +258,10 @@ msgstr "Organisatorische Struktur"
 msgid "SecPal is licensed under AGPL-3.0-or-later with additional SecPal attribution terms under AGPLv3 section 7(b) and section 7(c). Appropriate legal notices for unmodified SecPal deployments must preserve the attribution notice \"Powered by SecPal\". Modified versions should use \"Based on SecPal\" and must not imply endorsement by the SecPal project maintainers."
 msgstr "SecPal ist unter AGPL-3.0-or-later mit zusätzlichen SecPal-Attributionsbedingungen gemäß AGPLv3 Abschnitt 7(b) und Abschnitt 7(c) lizenziert. Geeignete rechtliche Hinweise für unveränderte SecPal-Bereitstellungen müssen den Attributionshinweis \"Powered by SecPal\" beibehalten. Modifizierte Versionen sollten \"Based on SecPal\" verwenden und dürfen keine Unterstützung durch die Maintainer des SecPal-Projekts implizieren."
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Create account"
+msgstr "Konto erstellen"
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Failed to load form template"
 msgstr "Formularvorlage konnte nicht geladen werden"
@@ -270,6 +277,10 @@ msgstr "Ein gültiger Aufenthaltstitel ohne Arbeitserlaubnis kann nicht akzeptie
 msgid "No"
 msgstr "Nein"
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Last name"
+msgstr "Nachname"
+
 #: src/pages/SourcePage.tsx
 msgid "SecPal is licensed under AGPL-3.0-or-later with additional SecPal attribution terms. If you use this service over a network, you may obtain the corresponding source code for the SecPal components made available through this service at no charge from the links below."
 msgstr "SecPal ist unter AGPL-3.0-or-later mit zusätzlichen SecPal-Attributionsbedingungen lizenziert. Wenn Sie diesen Dienst über ein Netzwerk nutzen, können Sie den entsprechenden Quellcode für die über diesen Dienst bereitgestellten SecPal-Komponenten kostenlos über die nachstehenden Links beziehen."
@@ -282,6 +293,7 @@ msgstr "Dieser Kunde wurde während Ihrer Bearbeitung geändert, und die neueste
 msgid "Find a recipient"
 msgstr "Empfänger suchen"
 
+#: src/pages/Identity/EmailChangePage.tsx
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Verification method"
 msgstr "Methode zur Überprüfung"
@@ -420,10 +432,6 @@ msgstr "Für Ihr Konto ist kein Mandant aktiv."
 msgid "Failed to upload file"
 msgstr "Datei konnte nicht hochgeladen werden"
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol. Passwords that appear in known data breaches cannot be used."
-msgstr "Verwenden Sie mindestens 12 Zeichen mit Groß- und Kleinbuchstaben, einer Zahl und einem Sonderzeichen. Passwörter, die in bekannten Datenlecks vorkommen, sind nicht zulässig."
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Your residence history does not cover the required period yet. Add previous addresses or move your “Living there since” date further back."
 msgstr "Ihre Wohnadress-Historie deckt den erforderlichen Zeitraum noch nicht ab. Ergänzen Sie frühere Wohnorte oder legen Sie das Datum „Wohnhaft seit“ weiter in der Vergangenheit fest."
@@ -447,17 +455,12 @@ msgid "Recovery codes remaining"
 msgstr "Verbleibende Wiederherstellungscodes"
 
 #: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "First name is required"
 msgstr "Vorname ist erforderlich"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Please choose whether you want to upload your residence title now."
 msgstr "Bitte wählen Sie aus, ob Sie Ihren Aufenthaltstitel jetzt hochladen möchten."
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Enter all your first names as shown on your ID (e.g., \"Hans-Peter Friedrich\")"
-msgstr "Geben Sie alle Vornamen ein, die auf Ihrem Ausweis stehen (z. B. \"Hans-Peter Friedrich\")"
 
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
@@ -524,10 +527,6 @@ msgstr "Impressum"
 msgid "Recipient membership"
 msgstr "Empfänger-Mitgliedschaft"
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Invalid onboarding link. Please check your email and try again."
-msgstr "Ungültiger Onboarding-Link. Bitte prüfen Sie Ihre E-Mail und versuchen Sie es erneut."
-
 #: src/components/OrganizationalUnitFormDialog.tsx
 msgid "The new unit will be created under this parent."
 msgstr "Die neue Einheit wird unter dieser übergeordneten Einheit erstellt."
@@ -548,6 +547,10 @@ msgstr "Bitte wählen Sie aus, ob Sie derzeit eine Bewacher-ID besitzen."
 msgid "SecPal – A guard’s best friend"
 msgstr "SecPal – A guard’s best friend"
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Use an existing account"
+msgstr "Vorhandenes Konto verwenden"
+
 #: src/components/OrganizationalUnitFormDialog.tsx
 msgid "Type is required"
 msgstr "Typ ist erforderlich"
@@ -555,6 +558,11 @@ msgstr "Typ ist erforderlich"
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Onboarding step navigation"
 msgstr "Onboarding-Schrittnavigation"
+
+#: src/pages/Identity/IdentityOperationPage.tsx
+#: src/pages/Identity/OperationFeedback.tsx
+msgid "This operation is unavailable."
+msgstr "Dieser Vorgang ist nicht verfügbar."
 
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "Enter your instance URL"
@@ -642,6 +650,10 @@ msgstr "Benachrichtigungen aktiviert"
 msgid "Select new parent"
 msgstr "neue übergeordnete Einheit auswählen"
 
+#: src/pages/Identity/InvitationIssuePage.tsx
+msgid "Prepare another invitation"
+msgstr "Weitere Einladung vorbereiten"
+
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Failed"
 msgstr "Fehlgeschlagen"
@@ -649,6 +661,10 @@ msgstr "Fehlgeschlagen"
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Failed to confirm onboarding"
 msgstr "Onboarding konnte nicht bestätigt werden"
+
+#: src/pages/Identity/InvitationIssuePage.tsx
+msgid "Send invitation"
+msgstr "Einladung senden"
 
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "Update the Android app before using this instance."
@@ -692,7 +708,6 @@ msgstr "Eine neue Version von SecPal ist verfügbar."
 #: src/pages/Employees/EmployeeCreate.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
 #: src/pages/Employees/EmployeeEdit.tsx
-#: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Date of Birth"
 msgstr "Geburtsdatum"
 
@@ -725,10 +740,6 @@ msgstr "Kunde"
 msgid "User cannot assign OR remove ANY rank (prevents privilege escalation)."
 msgstr "Der Benutzer kann KEINEN Rang zuweisen ODER entfernen (verhindert eine Eskalation der Rechte)."
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Welcome to SecPal! Let's complete your profile."
-msgstr "Willkommen bei SecPal! Lassen Sie uns Ihr Profil vervollständigen."
-
 #: src/components/OrganizationalUnitFormDialog.tsx
 msgid "Update the organizational unit details."
 msgstr "Aktualisieren Sie die Details der Organisationseinheit."
@@ -741,10 +752,6 @@ msgstr "Fehler beim Aktualisieren des Mitarbeiters"
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
 msgid "Current Residential Address"
 msgstr "Aktuelle Wohnanschrift"
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Please try again in about 1 minute."
-msgstr "Bitte versuchen Sie es in etwa 1 Minute erneut."
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "No passkeys enrolled yet."
@@ -773,17 +780,21 @@ msgstr "Ein Serverfehler ist aufgetreten. Bitte versuchen Sie es spaeter erneut 
 msgid "Custom"
 msgstr "Benutzerdefiniert"
 
+#: src/pages/Identity/InvitationIssuePage.tsx
+msgid "Employee identifier (optional)"
+msgstr "Mitarbeiter-ID (optional)"
+
 #: src/pages/ActivityLog/ActivityLogList.tsx
 msgid "Filter by organizational unit"
 msgstr "nach Organisationseinheit filtern"
 
+#: src/pages/Identity/InvitationIssuePage.tsx
+msgid "Check the Employee identifier and planned grants against your current access."
+msgstr "Prüfen Sie die Mitarbeiter-ID und die geplanten Zugriffsrechte anhand Ihrer aktuellen Berechtigungen."
+
 #: src/pages/SourcePage.tsx
 msgid "SecPal/frontend issues"
 msgstr "SecPal/frontend-Issues"
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Password"
-msgstr "Passwort"
 
 #: src/pages/SourcePage.tsx
 msgid "Android Capacitor wrapper that reuses the shared frontend build and adds native Android-specific code."
@@ -824,13 +835,13 @@ msgstr "Mitarbeiter #"
 msgid "Bewacherregister"
 msgstr "Bewacherregister"
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "If the address is eligible, you will receive a password reset link."
+msgstr "Wenn die Adresse dafür berechtigt ist, erhalten Sie einen Link zum Zurücksetzen des Passworts."
+
 #: src/pages/Employees/EmployeeBwrPanel.tsx
 msgid "BWR submission date saved."
 msgstr "BWR-Meldedatum gespeichert."
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "First Names (all)"
-msgstr "Vornamen (alle)"
 
 #: src/components/NotificationPermissionPrompt.tsx
 msgid "Failed to enable notifications"
@@ -905,10 +916,6 @@ msgstr "Belege und Nachweise"
 msgid "You do not have permission to access this feature. Contact your administrator if you believe this is an error."
 msgstr "Sie haben keine Berechtigung, auf diese Funktion zuzugreifen. Wenden Sie sich an Ihren Administrator, wenn Sie glauben, dass dies ein Fehler ist."
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "The given password has appeared in a data leak. Please choose a different password."
-msgstr "Das angegebene Passwort ist in einem Datenleck aufgetaucht. Bitte wählen Sie ein anderes Passwort."
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Accepted formats: PDF, JPG, JPEG, PNG."
 msgstr "Akzeptierte Formate: PDF, JPG, JPEG, PNG."
@@ -929,6 +936,11 @@ msgstr "Senden einer Bestätigungs-E-Mail..."
 msgid "Select each establishment once."
 msgstr "Wählen Sie jede Betriebsstätte nur einmal aus."
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+#: src/pages/Identity/InvitationIssuePage.tsx
+msgid "Email address"
+msgstr "E-Mail-Adresse"
+
 #: src/components/OrganizationalUnitFormDialog.test.tsx
 #: src/components/OrganizationalUnitFormDialog.tsx
 msgid "An operating unit of a legal entity, such as a branch, that can be managed independently in organizational, administrative, and economic terms without being legally independent itself."
@@ -943,6 +955,10 @@ msgstr "Nicht zuweisbar"
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Customer Number"
 msgstr "Kundennummer"
+
+#: src/pages/Identity/InvitationIssuePage.tsx
+msgid "Planned access grants"
+msgstr "Geplante Zugriffsrechte"
 
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "Android runtime information is unavailable."
@@ -1027,10 +1043,6 @@ msgstr "Dokument-Uploads werden nur dort angezeigt, wo für den aktuellen Onboar
 #: src/components/ScopeAssignmentForm.tsx
 msgid "Minimum Assignable Rank"
 msgstr "Minimaler zuweisbarer Rang"
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Missing onboarding token. Please use the link from your email."
-msgstr "Fehlender Onboarding-Token. Bitte verwenden Sie den Link in Ihrer E-Mail."
 
 #: src/pages/SourcePage.tsx
 msgid "React/TypeScript frontend for the running SecPal web application."
@@ -1159,14 +1171,6 @@ msgstr "Copyright SecPal Contributors."
 msgid "Address data:"
 msgstr "Adressdaten:"
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Too many onboarding attempts. Please try again later."
-msgstr "Zu viele Onboarding-Versuche. Bitte versuchen Sie es später noch einmal."
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Password is required"
-msgstr "Passwort ist erforderlich"
-
 #: src/components/NotificationPreferences.tsx
 msgid "HTTPS and a same-origin service worker are required before browser Web Push can register."
 msgstr "HTTPS und ein Service Worker mit demselben Ursprung sind erforderlich, bevor Browser-Web-Push registriert werden kann."
@@ -1209,13 +1213,13 @@ msgstr "Benutzer können ihre eigenen HR-Daten anzeigen/bearbeiten"
 msgid "Checking recipient access…"
 msgstr "Zugriff auf Empfänger wird geprüft …"
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Create your account"
+msgstr "Konto erstellen"
+
 #: src/components/ScopeAssignmentForm.tsx
 msgid "Minimum Viewable Rank"
 msgstr "Minimal sichtbarer rang"
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Completing Setup..."
-msgstr "Einrichtung abschließen..."
 
 #: src/pages/Onboarding/onboardingResidentialAddressHistory.ts
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
@@ -1314,6 +1318,10 @@ msgstr "Betriebsstätten konnten nicht geladen werden"
 msgid "Assignments are unavailable."
 msgstr "Die Zuweisungen sind nicht verfügbar."
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Date of birth"
+msgstr "Geburtsdatum"
+
 #: src/pages/ActivityLog/ActivityLogList.tsx
 #: src/pages/Customers/CustomersPage.tsx
 #: src/pages/Employees/EmployeeList.tsx
@@ -1403,10 +1411,6 @@ msgstr "BWR-Status"
 #: src/pages/Sites/SitesPage.tsx
 msgid "Address"
 msgstr "Adresse"
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Missing email address. Please use the link from your email."
-msgstr "Fehlende E-Mail-Adresse. Bitte verwenden Sie den Link in Ihrer E-Mail."
 
 #: src/pages/Sites/SiteCreate.tsx
 #: src/pages/Sites/SiteDetail.tsx
@@ -1537,6 +1541,10 @@ msgstr "Die Sprache konnte nicht geändert werden. Bitte versuchen Sie es erneut
 msgid "Sign out"
 msgstr "Abmelden"
 
+#: src/pages/Identity/EmailChangePage.tsx
+msgid "Passkey"
+msgstr "Passkey"
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "You signed in successfully, but your onboarding is not complete yet. Please complete onboarding to continue using SecPal."
 msgstr "Sie wurden erfolgreich angemeldet, aber Ihr Onboarding ist noch nicht abgeschlossen. Bitte schließen Sie das Onboarding ab, um SecPal weiter zu nutzen."
@@ -1643,6 +1651,14 @@ msgstr "Gültig bis (Ortszeit, optional)"
 msgid "We couldn't prepare this step for file uploads. Please try saving your draft again."
 msgstr "Wir konnten diesen Schritt nicht für Dateiuploads vorbereiten. Bitte versuchen Sie erneut, Ihren Entwurf zu speichern."
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "My invitation asks me to verify an Employee record"
+msgstr "Meine Einladung verlangt die Bestätigung eines Mitarbeiterdatensatzes"
+
+#: src/pages/Identity/InvitationIssuePage.tsx
+msgid "Invite someone"
+msgstr "Person einladen"
+
 #: src/pages/Customers/CustomerCreate.tsx
 msgid "The customer was created, but its establishment assignments could not be completed. Review and save the assignments again."
 msgstr "Der Kunde wurde angelegt, aber seine Betriebsstättenzuordnungen konnten nicht abgeschlossen werden. Überprüfen und speichern Sie die Zuordnungen erneut."
@@ -1684,7 +1700,6 @@ msgid "Contract start date is required"
 msgstr "Das Datum des Vertragsbeginns ist erforderlich"
 
 #: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Date of birth must be in the past"
 msgstr "Das Geburtsdatum muss in der Vergangenheit liegen"
 
@@ -1755,6 +1770,10 @@ msgstr "Nicht aktiviert"
 msgid "Activity Logs"
 msgstr "Aktivitätsprotokolle"
 
+#: src/pages/Identity/InvitationIssuePage.tsx
+msgid "Link an authorized Employee record or add at least one planned access grant."
+msgstr "Verknüpfen Sie einen Mitarbeiterdatensatz, für den Sie berechtigt sind, oder fügen Sie mindestens ein geplantes Zugriffsrecht hinzu."
+
 #: src/pages/Employees/EmployeeBwrPanel.tsx
 msgid "Save BWR Submission Date"
 msgstr "BWR-Meldedatum speichern"
@@ -1771,6 +1790,7 @@ msgstr "Gesendet"
 msgid "Scan this QR code with your authenticator app, or enter the setup key manually, then confirm the current code to enable MFA."
 msgstr "Scannen Sie diesen QR-Code mit Ihrer Authenticator-App oder geben Sie den Setup-Schlüssel manuell ein und bestätigen Sie dann den aktuellen Code, um MFA zu aktivieren."
 
+#: src/pages/Identity/EmailChangePage.tsx
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Authenticator app"
 msgstr "Authenticator-App"
@@ -1822,6 +1842,14 @@ msgstr "Taste für manuelle Einstellungen"
 msgid "Which rank range can this user ASSIGN or REMOVE?"
 msgstr "Welchen Rangbereich kann dieser Benutzer ZUWEISEN oder ENTFERNEN?"
 
+#: src/pages/Identity/OperationFeedback.tsx
+msgid "Check the information you entered and try again."
+msgstr "Prüfen Sie Ihre Eingaben und versuchen Sie es erneut."
+
+#: src/pages/Identity/EmailChangePage.tsx
+msgid "Open SecPal in your browser to request an email change."
+msgstr "Öffnen Sie SecPal im Browser, um eine Änderung der E-Mail-Adresse zu beantragen."
+
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Failed to prepare MFA enrollment."
 msgstr "MFA-Einrichtung konnte nicht vorbereitet werden."
@@ -1850,6 +1878,10 @@ msgstr "Erstellen"
 #: src/components/RouteGuardState.tsx
 msgid "Show app"
 msgstr "App anzeigen"
+
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Create an account with this invitation"
+msgstr "Mit dieser Einladung ein Konto erstellen"
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Passkey label"
@@ -1916,6 +1948,10 @@ msgstr "Wählen Sie Ihre bevorzugte Sprache für die Anwendung."
 #: src/pages/ActivityLog/ActivityLogList.tsx
 msgid "All units"
 msgstr "Alle Einheiten"
+
+#: src/pages/Identity/EmailChangePage.tsx
+msgid "Back to profile"
+msgstr "Zurück zum Profil"
 
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "Legal-entity master data"
@@ -2060,10 +2096,6 @@ msgstr "Bewerber"
 msgid "Workspace at sign-in"
 msgstr "Mandant bei der Anmeldung"
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Password must be at least 12 characters"
-msgstr "Das Passwort muss mindestens 12 Zeichen lang sein"
-
 #: src/pages/Organization/OrganizationPage.tsx
 msgid "Add Child Unit"
 msgstr "Untergeordnete Einheit hinzufügen"
@@ -2083,11 +2115,19 @@ msgstr "Postanschrift bearbeiten"
 msgid "Failed to register passkey."
 msgstr "Passkey konnte nicht registriert werden."
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Choose a new password"
+msgstr "Neues Passwort festlegen"
+
 #: src/pages/Customers/CustomersPage.tsx
 #: src/pages/Employees/EmployeeList.tsx
 #: src/pages/Sites/SitesPage.tsx
 msgid "View"
 msgstr "Anzeigen"
+
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol."
+msgstr "Verwenden Sie mindestens 12 Zeichen, darunter Groß- und Kleinbuchstaben, eine Zahl und ein Sonderzeichen."
 
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Validity Period"
@@ -2141,6 +2181,10 @@ msgstr "Quellcodeangebot zur AGPL-Lizenz für die über diesen Dienst bereitgest
 #: src/pages/Employees/EmployeeBwrPanel.tsx
 msgid "Saving BWR Submission Date..."
 msgstr "BWR-Meldedatum wird gespeichert..."
+
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Accept invitation"
+msgstr "Einladung annehmen"
 
 #: src/pages/Customers/CustomerDetail.tsx
 msgid "{sitesCount, plural, zero {This customer has no sites.} one {This customer has # site.} other {This customer has # sites.}}"
@@ -2241,6 +2285,7 @@ msgid "Lock app"
 msgstr "App sperren"
 
 #: src/components/RouteGuardState.tsx
+#: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Verify your email address"
 msgstr "Überprüfen Sie Ihre E-Mail-Adresse"
 
@@ -2248,17 +2293,9 @@ msgstr "Überprüfen Sie Ihre E-Mail-Adresse"
 msgid "SecPal could not load the secure verification prompt. Retry to continue your sign-in, or return to the login form."
 msgstr "SecPal konnte die sichere Verifizierungsabfrage nicht laden. Versuchen Sie es erneut, um mit der Anmeldung fortzufahren, oder kehren Sie zum Anmeldeformular zurück."
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Please enter a valid date of birth"
-msgstr "Bitte geben Sie ein gültiges Geburtsdatum ein"
-
 #: src/components/NotificationPreferences.tsx
 msgid "Changing deployment domains, service-worker scope, site data, or signing out can require you to enable notifications again."
 msgstr "Das Wechseln von Deployment-Domains, Service-Worker-Bereich, Website-Daten oder das Abmelden kann erfordern, Benachrichtigungen erneut zu aktivieren."
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Too Many Attempts"
-msgstr "Zu viele Versuche"
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Loading passkeys..."
@@ -2283,10 +2320,6 @@ msgstr "{label}: Gültig"
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "No visible assignments."
 msgstr "Keine sichtbaren Zuweisungen."
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Failed to complete onboarding. Please try again or contact support."
-msgstr "Das Onboarding konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut oder kontaktieren Sie den Support."
 
 #: src/pages/SourcePage.tsx
 msgid "Legal notices"
@@ -2512,10 +2545,6 @@ msgstr "Minijob"
 msgid "Loading site lookup data"
 msgstr "Objekt-Stammdaten werden geladen"
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Passwords do not match"
-msgstr "Passwörter stimmen nicht überein"
-
 #: src/components/CustomerEstablishmentFields.tsx
 msgid "Remove establishment {number}"
 msgstr "Betriebsstätte {number} entfernen"
@@ -2535,6 +2564,10 @@ msgstr "Die Instanz konnte nicht erreicht werden. Prüfen Sie die URL mit Ihrer 
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Not requested"
 msgstr "Nicht angefordert"
+
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Request reset link"
+msgstr "Link zum Zurücksetzen anfordern"
 
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 msgid "<0>Hash Chain:</0> Verifies the sequential integrity of activity logs. \"Pending\" indicates the hash chain is still being built.<1/><2>Merkle Tree:</2> Batch verification for efficient proof of log inclusion. Runs every minute in development, hourly in production.<3/><4>OpenTimestamp:</4> Bitcoin blockchain anchoring for immutable proof of existence. Bitcoin confirmation takes ~10 minutes."
@@ -2639,13 +2672,13 @@ msgstr "Das Verschieben von Organisationseinheiten ist im Offline-Modus nicht m�
 msgid "Local comments"
 msgstr "Lokale Anmerkungen"
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Password must include at least one number"
-msgstr "Das Passwort muss mindestens eine Zahl enthalten"
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Save new password"
+msgstr "Neues Passwort speichern"
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "We compare this with the date of birth on file to verify your identity before activating your account."
-msgstr "Wir gleichen dieses Datum mit dem hinterlegten Geburtsdatum ab, um Ihre Identität vor der Aktivierung Ihres Kontos zu prüfen."
+#: src/pages/Identity/EmailChangePage.tsx
+msgid "If the address is eligible, you will receive a confirmation link. Your current address stays active until confirmation."
+msgstr "Wenn die Adresse dafür berechtigt ist, erhalten Sie einen Bestätigungslink. Bis zur Bestätigung bleibt Ihre bisherige Adresse aktiv."
 
 #: src/pages/SourcePage.tsx
 msgid "This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version."
@@ -2658,10 +2691,6 @@ msgstr "Bitte laden Sie mindestens eine Datei zum Ausweisdokument hoch, bevor Si
 #: src/pages/AccessAdministration/AccessGrantForm.tsx
 msgid "Right type"
 msgstr "Art des Rechts"
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Please try again in about {retryAfterMinutes} minutes."
-msgstr "Bitte versuchen Sie es in etwa {retryAfterMinutes} Minuten erneut."
 
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Download"
@@ -2686,6 +2715,10 @@ msgstr "Einladungsmail verschickt"
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "The requested right, targets or validity interval are invalid."
 msgstr "Das angeforderte Recht, die Ziele oder der Gültigkeitszeitraum sind ungültig."
+
+#: src/pages/Identity/OperationFeedback.tsx
+msgid "The request could not be completed. Please try again."
+msgstr "Die Anfrage konnte nicht abgeschlossen werden. Versuchen Sie es erneut."
 
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "SecPal could not update access. Try again."
@@ -2800,6 +2833,10 @@ msgstr "Geben Sie eine gültige sichere HTTPS-Instanz-URL ein."
 msgid "Merkle Batch ID"
 msgstr "Merkle Batch ID"
 
+#: src/pages/Identity/EmailChangePage.tsx
+msgid "New email address"
+msgstr "Neue E-Mail-Adresse"
+
 #: src/pages/Settings/SettingsPage.tsx
 msgid "I stored these recovery codes securely and understand they will not be shown again."
 msgstr "Ich habe diese Wiederherstellungscodes sicher gespeichert und weiß, dass sie nicht mehr angezeigt werden."
@@ -2842,6 +2879,10 @@ msgstr "Organisationsstruktur"
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Please enter a valid email address"
 msgstr "Bitte geben Sie eine gültige E-Mail-Adresse ein"
+
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "The request has been completed."
+msgstr "Der Vorgang wurde abgeschlossen."
 
 #: src/pages/ActivityLog/ActivityLogList.tsx
 msgid "Default"
@@ -2889,10 +2930,6 @@ msgstr "Objektformular wird geladen"
 msgid "Grant access"
 msgstr "Zugriff erteilen"
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Confirm Password"
-msgstr "Bestätigen Sie Ihr Passwort"
-
 #: src/components/NotificationPreferences.tsx
 msgid "Browser notifications are blocked for this site. Re-enable them in your browser settings to receive SecPal updates on this device."
 msgstr "Browser-Benachrichtigungen sind für diese Website blockiert. Aktivieren Sie sie in Ihren Browsereinstellungen erneut, um SecPal-Aktualisierungen auf diesem Gerät zu erhalten."
@@ -2935,11 +2972,19 @@ msgstr "Objekt konnte nicht erstellt werden"
 msgid "Regenerate recovery codes"
 msgstr "Wiederherstellungscodes neu generieren"
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Back to sign-in"
+msgstr "Zurück zur Anmeldung"
+
 #: src/pages/Sites/SiteCreate.tsx
 #: src/pages/Sites/SiteDetail.tsx
 #: src/pages/Sites/SitesPage.tsx
 msgid "Permanent"
 msgstr "Dauerhaft"
+
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Display name"
+msgstr "Anzeigename"
 
 #: src/pages/Employees/EmployeeList.tsx
 msgid "No employees found"
@@ -2963,13 +3008,13 @@ msgstr "Benachrichtigungshinweis schließen"
 msgid "Terminated"
 msgstr "Beendet"
 
+#: src/pages/Profile/ProfilePage.tsx
+msgid "Change email address"
+msgstr "E-Mail-Adresse ändern"
+
 #: src/pages/Employees/EmployeeCreate.tsx
 msgid "Contract type is required"
 msgstr "Vertragsart ist erforderlich"
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Password must include at least one symbol"
-msgstr "Das Passwort muss mindestens ein Sonderzeichen enthalten"
 
 #: src/components/app-sidebar.tsx
 #: src/components/MembershipAccess.tsx
@@ -2977,6 +3022,7 @@ msgstr "Das Passwort muss mindestens ein Sonderzeichen enthalten"
 msgid "Workspace"
 msgstr "Arbeitsbereich"
 
+#: src/pages/Identity/EmailChangePage.tsx
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Current password"
 msgstr "Aktuelles Passwort"
@@ -2990,6 +3036,10 @@ msgstr "Quellcode"
 #: src/components/ScopeAssignmentForm.tsx
 msgid "Assign Organizational Scope"
 msgstr "Organisatorischen Umfang zuordnen"
+
+#: src/pages/Identity/InvitationIssuePage.tsx
+msgid "Remove planned grant"
+msgstr "Geplantes Zugriffsrecht entfernen"
 
 #: src/pages/SourcePage.tsx
 msgid "The tagline \"A guard's best friend\" and https://secpal.app are preferred, but they are not required license conditions."
@@ -3006,10 +3056,6 @@ msgstr "Führungsebene ist erforderlich, wenn es eine Führungsposition ist"
 #: src/components/OrganizationalUnitFormDialog.tsx
 msgid "Description must be at most 1000 characters"
 msgstr "Die Beschreibung darf höchstens 1000 Zeichen lang sein"
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Failed to validate onboarding link"
-msgstr "Onboarding-Link konnte nicht validiert werden"
 
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeEdit.tsx
@@ -3062,6 +3108,10 @@ msgstr "BWR-Status wird gespeichert..."
 msgid "Customer is required"
 msgstr "Kunde ist erforderlich"
 
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Add planned grant"
+msgstr "Geplantes Zugriffsrecht hinzufügen"
+
 #: src/pages/Sites/SiteCreate.tsx
 #: src/pages/Sites/SitesPage.tsx
 msgid "New Site"
@@ -3090,10 +3140,6 @@ msgstr "Objekte"
 #: src/pages/ActivityLog/ActivityLogList.tsx
 msgid "Causer"
 msgstr "Verursacher"
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Try Again"
-msgstr "Erneut versuchen"
 
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "Not sure which instance to use?"
@@ -3142,6 +3188,10 @@ msgstr "Suche in Beschreibungen..."
 msgid "Division"
 msgstr "Abteilung"
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Confirm email address"
+msgstr "E-Mail-Adresse bestätigen"
+
 #: src/components/ScopeAssignmentForm.tsx
 msgid "Warning"
 msgstr "Warnung"
@@ -3154,17 +3204,9 @@ msgstr "MFA ist derzeit für dieses Konto deaktiviert. Richten Sie jetzt eine Au
 msgid "Privacy Shield"
 msgstr "Sichtschutz"
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Invalid Link"
-msgstr "Ungültiger Link"
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Enter one value per line."
 msgstr "Einen Wert pro Zeile eingeben."
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Welcome to SecPal!"
-msgstr "Willkommen bei SecPal!"
 
 #: src/components/RouteGuardState.tsx
 msgid "SecPal is visually shielding this screen. The encrypted offline vault stays unlocked until you lock it explicitly."
@@ -3238,9 +3280,17 @@ msgstr "Aktualisiere ..."
 msgid "Enabled"
 msgstr "Aktiviert"
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Confirm your new email address"
+msgstr "Neue E-Mail-Adresse bestätigen"
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Files can only be uploaded while this onboarding step is still editable."
 msgstr "Dateien können nur hochgeladen werden, solange dieser Onboarding-Schritt noch bearbeitbar ist."
+
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Sign in with another account"
+msgstr "Mit einem anderen Konto anmelden"
 
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Access Instructions"
@@ -3253,10 +3303,6 @@ msgstr "Zeigen Sie Ihre Kontoinformationen an."
 #: src/components/DeleteOrganizationalUnitDialog.tsx
 msgid "Failed to delete organizational unit"
 msgstr "Organisationseinheit konnte nicht gelöscht werden"
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Complete Account Setup"
-msgstr "Vollständige Kontoeinrichtung"
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Preparing MFA setup..."
@@ -3300,6 +3346,10 @@ msgstr "Aktuelle Anschrift"
 msgid "Error"
 msgstr "Fehler"
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "Reset your password"
+msgstr "Passwort zurücksetzen"
+
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Confirm with your authenticator app or one recovery code to replace every existing recovery code."
 msgstr "Bestätigen Sie mit Ihrer Authentifizierungs-App oder einem Wiederherstellungscode, um alle vorhandenen Wiederherstellungscodes zu ersetzen."
@@ -3335,10 +3385,6 @@ msgstr "Noch keine Notfallkontakte hinterlegt."
 msgid "Branch"
 msgstr "Niederlassung"
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Complete your account setup to get started"
-msgstr "Vervollständigen Sie Ihre Kontoeinrichtung, um loszulegen"
-
 #: src/pages/Organization/OrganizationPage.tsx
 msgid "Parent"
 msgstr "Übergeordnete Einheit"
@@ -3361,14 +3407,14 @@ msgstr "Kunden konnten nicht geladen werden"
 msgid "Select an authorized legal entity and establishment."
 msgstr "Wählen Sie einen berechtigten Rechtsträger und eine Betriebsstätte aus."
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "We could not verify your identity with the details provided. For security reasons this onboarding link has been deactivated. Please contact HR for a new invitation."
-msgstr "Ihre Identität konnte mit den angegebenen Daten nicht bestätigt werden. Aus Sicherheitsgründen wurde dieser Onboarding-Link deaktiviert. Bitte wenden Sie sich an die Personalabteilung, um eine neue Einladung zu erhalten."
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Remove"
 msgstr "Entfernen"
+
+#: src/pages/Identity/EmailChangePage.tsx
+msgid "Change your email address"
+msgstr "E-Mail-Adresse ändern"
 
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "Failed to update customer"
@@ -3555,6 +3601,14 @@ msgstr "Laden des MFA-Status..."
 msgid "You're offline - showing cached data"
 msgstr "Sie sind offline - Anzeige von Daten im Cache"
 
+#: src/pages/Identity/EmailChangePage.tsx
+msgid "Request email change"
+msgstr "Änderung der E-Mail-Adresse beantragen"
+
+#: src/pages/Login.tsx
+msgid "Forgot password?"
+msgstr "Passwort vergessen?"
+
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "Loading customer form"
 msgstr "Kundenformular wird geladen"
@@ -3601,7 +3655,6 @@ msgstr "Dieses Feld ist erforderlich."
 
 #: src/pages/Employees/EmployeeCreate.tsx
 #: src/pages/Employees/EmployeeEdit.tsx
-#: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Last Name"
 msgstr "Nachname"
 
@@ -3647,6 +3700,10 @@ msgstr "Passkeys"
 msgid "Checking the selected recipient…"
 msgstr "Ausgewählter Empfänger wird geprüft …"
 
+#: src/pages/Identity/IdentityOperationPage.tsx
+msgid "First name"
+msgstr "Vorname"
+
 #: src/components/NotificationPreferences.tsx
 msgid "Send Test"
 msgstr "Test senden"
@@ -3678,7 +3735,6 @@ msgid "SecPal could not unlock the encrypted offline data on this device. Sign i
 msgstr "SecPal konnte die verschlüsselten Offline-Daten auf diesem Gerät nicht entsperren. Melden Sie sich erneut an, um den lokalen Tresor neu aufzubauen."
 
 #: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Last name is required"
 msgstr "Nachname ist erforderlich"
 
@@ -3806,6 +3862,10 @@ msgstr "Passkey hinzufügen"
 msgid "Emergency Contact Relationship"
 msgstr "Beziehung des Notfallkontakts"
 
+#: src/pages/Identity/InvitationIssuePage.tsx
+msgid "The invitation request was accepted."
+msgstr "Die Einladungsanfrage wurde angenommen."
+
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "Access changed while you were working. Review the current selection and try again."
 msgstr "Der Zugriff hat sich geändert. Prüfe die aktuelle Auswahl und versuche es erneut."
@@ -3883,7 +3943,6 @@ msgid "Verifying passkey…"
 msgstr "Passkey wird überprüft …"
 
 #: src/lib/errorUtils.ts
-#: src/pages/Onboarding/OnboardingComplete.tsx
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Please review the highlighted fields and try again."
 msgstr "Bitte pruefen Sie die markierten Felder und versuchen Sie es erneut."
@@ -3891,6 +3950,10 @@ msgstr "Bitte pruefen Sie die markierten Felder und versuchen Sie es erneut."
 #: src/components/ScopeAssignmentForm.tsx
 msgid "Highest rank number the user can view (set to 255 for all, 0 or empty for non-leadership only). Range: 0-255"
 msgstr "Höchste Rangnummer, die der Benutzer sehen kann (255 für alle, 0 oder leer für Nicht-Führungskräfte). Bereich: 0-255"
+
+#: src/pages/AccessAdministration/AccessGrantForm.tsx
+msgid "Plan an access grant"
+msgstr "Zugriffsrecht planen"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Save Draft"
@@ -3963,10 +4026,6 @@ msgstr "Passkey speichern …"
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Passkey was removed, but the updated list could not be loaded. Reload the page to update it."
 msgstr "Der Passkey wurde entfernt, aber die aktualisierte Liste konnte nicht geladen werden. Lade die Seite neu, um sie zu aktualisieren."
-
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Validating onboarding link"
-msgstr "Onboarding-Link wird geprüft"
 
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/Employees/EmployeeBwrPanel.tsx
@@ -4051,12 +4110,7 @@ msgstr "Instanz wird geprüft"
 msgid "Optional description for this unit."
 msgstr "Optionale Beschreibung für diese Einheit."
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Missing token and email. Please use the link from your email."
-msgstr "Fehlender Token und E-Mail. Bitte verwenden Sie den Link in Ihrer E-Mail."
-
 #: src/components/RouteGuardState.tsx
-#: src/pages/Onboarding/OnboardingComplete.tsx
 msgid "Go to Login"
 msgstr "Zum Login gehen"
 
@@ -4180,6 +4234,7 @@ msgstr "Laden..."
 msgid "Invitations are only available for employees in pre-contract status."
 msgstr "Einladungen sind nur für Arbeitnehmer im Vorvertragsstatus verfügbar."
 
+#: src/pages/Identity/EmailChangePage.tsx
 #: src/pages/LoginMfaDialog.tsx
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Authenticator code"
@@ -4201,10 +4256,6 @@ msgstr "OK"
 msgid "Deleting organizational units is not possible while offline. Please reconnect to make changes."
 msgstr "Das Löschen von Organisationseinheiten ist im Offline-Modus nicht möglich. Bitte stellen Sie die Verbindung wieder her, um Änderungen vorzunehmen."
 
-#: src/pages/Onboarding/OnboardingComplete.tsx
-msgid "Password must include both uppercase and lowercase letters"
-msgstr "Das Passwort muss Groß- und Kleinbuchstaben enthalten"
-
 #. placeholder {0}: unit.name
 #: src/pages/Organization/OrganizationPage.tsx
 msgid "\"{0}\" updated successfully"
@@ -4223,6 +4274,10 @@ msgstr "Telefon"
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "Saving instance"
 msgstr "Instanz wird gespeichert"
+
+#: src/components/application-layout.tsx
+msgid "Invitations"
+msgstr "Einladungen"
 
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 msgid "Failed to update employee"

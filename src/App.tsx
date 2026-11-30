@@ -3,14 +3,15 @@
 
 import {
   createContext,
-  lazy,
   Suspense,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import {
   BrowserRouter,
@@ -34,8 +35,19 @@ import { RouteBootstrapRecoveryState } from "./components/RouteGuardState";
 import { RuntimeDiscoveryFlow } from "./components/RuntimeDiscoveryFlow";
 import { loadAuthenticatedAppModule } from "./lib/lazyAppModules";
 import { isRecoverableLazyModuleError } from "./lib/lazyModuleErrors";
+import {
+  identityLinkRoutes,
+  isIdentityPublicRoute,
+  readIdentityLink,
+  type IdentityLink,
+  type IdentityLinkKind,
+} from "./lib/identityLink";
 import { SecPalRuntimeBootstrap, type SecPalRuntimeInfo } from "./native";
 import { Login, type LoginRuntimeBootstrapSummary } from "./pages/Login";
+import {
+  ForgotPasswordPage,
+  IdentityOperationPage,
+} from "./pages/Identity/IdentityOperationPage";
 import { SourcePage } from "./pages/SourcePage";
 import { getAuthTransport } from "./services/authTransport";
 import {
@@ -62,12 +74,6 @@ const NativeRuntimeBootstrapContext =
 function useNativeRuntimeBootstrapContext() {
   return useContext(NativeRuntimeBootstrapContext);
 }
-
-const OnboardingComplete = lazy(() =>
-  import("./pages/Onboarding/OnboardingComplete").then((module) => ({
-    default: module.OnboardingComplete,
-  }))
-);
 
 function AuthenticatedAppSlot({
   onSignInAgain,
@@ -107,7 +113,7 @@ function AuthenticatedAppSlot({
   return <Component />;
 }
 
-function LoginRoute() {
+function LoginRoute({ invitationAction }: { invitationAction?: ReactNode }) {
   const auth = useAuth();
   const { loginRuntimeBootstrap, returnToRuntimeDiscovery } =
     useNativeRuntimeBootstrapContext();
@@ -149,19 +155,112 @@ function LoginRoute() {
   }
 
   if (isRouteAuthBootstrapPending(auth)) {
+    if (invitationAction) return <LoginRouteLoadingState />;
     return <LoginRouteBootstrapGate />;
   }
 
   if (isAuthenticated) {
+    if (invitationAction) return <LoginRouteLoadingState />;
     return <Navigate to="/" replace />;
   }
 
   return (
     <Login
+      invitationAction={invitationAction}
       runtimeBootstrap={loginRuntimeBootstrap}
       onSwitchRuntimeBootstrap={
         returnToRuntimeDiscovery ? handleSwitchRuntimeBootstrap : undefined
       }
+    />
+  );
+}
+
+const IdentityProofContext = createContext<{
+  proof: IdentityLink | null;
+  revision: number;
+  discardProof: () => void;
+}>({ proof: null, revision: 0, discardProof: () => undefined });
+
+function IdentityProofEntry({
+  pathname,
+  hash,
+  children,
+}: {
+  pathname: string;
+  hash: string;
+  children: ReactNode;
+}) {
+  const [attempt, setAttempt] = useState(() => ({
+    proof: readIdentityLink(hash),
+    revision: 0,
+  }));
+
+  useLayoutEffect(() => {
+    // Keep the router's current history entry identity while removing secrets.
+    function scrubUrl() {
+      window.history.replaceState(window.history.state, "", pathname);
+    }
+    if (window.location.search || window.location.hash) scrubUrl();
+
+    // Following another link to this same document can reuse the router key.
+    function captureNewFragment() {
+      if (
+        normalizePathname(window.location.pathname).toLowerCase() !==
+          pathname ||
+        !window.location.hash
+      ) {
+        return;
+      }
+      const proof = readIdentityLink(window.location.hash);
+      scrubUrl();
+      setAttempt(({ revision }) => ({ proof, revision: revision + 1 }));
+    }
+    window.addEventListener("hashchange", captureNewFragment);
+    return () => window.removeEventListener("hashchange", captureNewFragment);
+  }, [pathname]);
+
+  return (
+    <IdentityProofContext.Provider
+      value={{
+        proof: attempt.proof,
+        revision: attempt.revision,
+        discardProof: () =>
+          setAttempt((current) => ({ ...current, proof: null })),
+      }}
+    >
+      {children}
+    </IdentityProofContext.Provider>
+  );
+}
+
+function IdentityProofBoundary({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const pathname = normalizePathname(location.pathname).toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(identityLinkRoutes, pathname)) {
+    return children;
+  }
+  return (
+    <IdentityProofEntry
+      key={location.key}
+      pathname={pathname}
+      hash={location.hash}
+    >
+      {children}
+    </IdentityProofEntry>
+  );
+}
+
+function IdentityFlowRoute({ kind }: { kind: IdentityLinkKind }) {
+  const { proof, revision, discardProof } = useContext(IdentityProofContext);
+  return (
+    <IdentityOperationPage
+      key={revision}
+      kind={kind}
+      proof={proof}
+      discardProof={discardProof}
+      renderSignIn={(invitationAction) => (
+        <LoginRoute invitationAction={invitationAction} />
+      )}
     />
   );
 }
@@ -269,7 +368,7 @@ function PublicRouteUpdatePrompt() {
   const isPublicRoute =
     normalizedPathname === "/login" ||
     normalizedPathname === "/source" ||
-    normalizedPathname === "/onboarding/complete";
+    isIdentityPublicRoute(normalizedPathname);
 
   if (!isPublicRoute) {
     return null;
@@ -371,9 +470,7 @@ function NativeRuntimeDiscoveryGate({
   const effectiveLoginRuntimeBootstrap =
     loginRuntimeBootstrap ?? androidMockRuntimeBootstrap;
   const normalizedPathname = normalizePathname(pathname);
-  const bypassRuntimeDiscovery =
-    normalizedPathname === "/source" ||
-    normalizedPathname === "/onboarding/complete";
+  const bypassRuntimeDiscovery = normalizedPathname === "/source";
 
   const revokeCurrentRuntimeSession = useCallback(async () => {
     try {
@@ -593,19 +690,28 @@ function App() {
       <BrowserRouter>
         <NativeRuntimePwaGuard />
         <PublicRouteUpdatePrompt />
-        <NativeRuntimeDiscoveryGate>
-          <Suspense fallback={<PublicRouteLoader />}>
-            <Routes>
-              <Route path="/login" element={<LoginRoute />} />
-              <Route path="/source" element={<SourcePage />} />
-              <Route
-                path="/onboarding/complete"
-                element={<OnboardingComplete />}
-              />
-              <Route path="*" element={<AuthenticatedAppRoute />} />
-            </Routes>
-          </Suspense>
-        </NativeRuntimeDiscoveryGate>
+        <IdentityProofBoundary>
+          <NativeRuntimeDiscoveryGate>
+            <Suspense fallback={<PublicRouteLoader />}>
+              <Routes>
+                <Route path="/login" element={<LoginRoute />} />
+                <Route
+                  path="/forgot-password"
+                  element={<ForgotPasswordPage />}
+                />
+                {Object.entries(identityLinkRoutes).map(([pathname, kind]) => (
+                  <Route
+                    key={pathname}
+                    path={pathname}
+                    element={<IdentityFlowRoute kind={kind} />}
+                  />
+                ))}
+                <Route path="/source" element={<SourcePage />} />
+                <Route path="*" element={<AuthenticatedAppRoute />} />
+              </Routes>
+            </Suspense>
+          </NativeRuntimeDiscoveryGate>
+        </IdentityProofBoundary>
       </BrowserRouter>
     </AuthProvider>
   );

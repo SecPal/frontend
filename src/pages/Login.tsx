@@ -1,8 +1,14 @@
 // SPDX-FileCopyrightText: 2025-2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState, useEffect, useMemo, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { Link, useNavigate } from "react-router";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLingui } from "@lingui/react";
@@ -85,6 +91,7 @@ export interface LoginRuntimeBootstrapSummary {
 export interface LoginProps {
   readonly runtimeBootstrap?: LoginRuntimeBootstrapSummary | null;
   readonly onSwitchRuntimeBootstrap?: () => Promise<void>;
+  readonly invitationAction?: ReactNode;
 }
 
 async function loadAuthApiModule() {
@@ -321,9 +328,13 @@ function getLocalizedMfaErrorMessage(
 export function Login({
   runtimeBootstrap = null,
   onSwitchRuntimeBootstrap,
+  invitationAction,
 }: LoginProps = {}) {
   const displayedRuntimeBootstrap = runtimeBootstrap;
   const navigate = useNavigate();
+  const finishSignIn = () => {
+    if (!invitationAction) void navigate("/");
+  };
   const { _ } = useLingui();
   const { login } = useAuth();
   const authTransport = useMemo(() => getAuthTransport(), []);
@@ -557,7 +568,7 @@ export function Login({
         response.membershipContext,
         response.sessionGeneration
       );
-      navigate("/");
+      finishSignIn();
     } catch (err) {
       console.error("Login error:", err);
       if (err instanceof AuthApiError) {
@@ -670,7 +681,7 @@ export function Login({
 
         resetAttempts();
         await login(response.user);
-        navigate("/");
+        finishSignIn();
       } catch (err) {
         console.error("Passkey sign-in error:", err);
         setError(getPasskeySignInErrorMessage(err, _));
@@ -736,7 +747,7 @@ export function Login({
       resetAttempts();
       await login(user, membershipContext, generation);
       console.info("[SecPal] Passkey login: complete, navigating to /");
-      navigate("/");
+      finishSignIn();
     } catch (err) {
       console.error("Passkey sign-in error:", err);
       setError(getPasskeySignInErrorMessage(err, _));
@@ -791,7 +802,7 @@ export function Login({
       setMfaCode("");
       shouldSurfaceLoginError = true;
       await login(user, membershipContext, generation);
-      navigate("/");
+      finishSignIn();
     } catch (err) {
       console.error("MFA verification error:", err);
 
@@ -1004,6 +1015,15 @@ export function Login({
                   </LoginField>
 
                   <LoginField>
+                    {!invitationAction &&
+                      authTransport.kind === "browser-session" && (
+                        <Link
+                          to="/forgot-password"
+                          className="text-primary text-sm underline"
+                        >
+                          <Trans>Forgot password?</Trans>
+                        </Link>
+                      )}
                     <LoginButton
                       type="submit"
                       disabled={isLoginSubmitDisabled}
@@ -1098,6 +1118,7 @@ export function Login({
               ) : null}
             </LoginFieldGroup>
           </LoginForm>
+          {invitationAction}
           {isCompletingLogin ? (
             <div
               data-testid="login-completing"
