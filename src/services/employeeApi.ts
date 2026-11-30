@@ -3,15 +3,16 @@
 
 import type {
   Employee,
-  EmployeeBwrStatusUpdatePayload,
   EmployeeFilters,
   EmployeeFormData,
   EmployeeListResponse,
+  EmployeeUpdateRequest,
   ValidationErrorResponse,
 } from "@/types/api";
 import { apiConfig } from "../config";
 import { apiFetch } from "./csrf";
 import { ApiError } from "./ApiError";
+import { parseJsonResponse } from "./authApiShared";
 
 export interface ConfirmEmployeeOnboardingPayload {
   notes?: string;
@@ -45,8 +46,6 @@ export async function fetchEmployees(
   const params = new URLSearchParams();
 
   if (filters?.status) params.append("status", filters.status);
-  if (filters?.legal_entity_id)
-    params.append("legal_entity_id", filters.legal_entity_id);
   if (filters?.establishment_id)
     params.append("establishment_id", filters.establishment_id);
   if (filters?.search) params.append("search", filters.search);
@@ -69,11 +68,11 @@ export async function fetchEmployees(
     );
   }
 
-  const data = await response.json().catch(() => ({
-    data: [],
-    meta: { current_page: 1, last_page: 1, per_page: 15, total: 0 },
-  }));
-  if (!data.data) {
+  const data = await parseJsonResponse<EmployeeListResponse>(
+    response,
+    "Employee list unavailable"
+  );
+  if (!Array.isArray(data?.data) || !data.meta) {
     throw new ApiError("Failed to parse employees list response");
   }
   return data;
@@ -112,12 +111,6 @@ export async function fetchEmployee(id: string): Promise<Employee> {
 export async function createEmployee(
   employee: EmployeeFormData
 ): Promise<Employee> {
-  const { management_level: managementLevel, ...restEmployee } = employee;
-  const payload =
-    managementLevel > 0
-      ? { ...restEmployee, management_level: managementLevel }
-      : restEmployee;
-
   const url = `${apiConfig.baseUrl}/v1/employees`;
   const response = await apiFetch(url, {
     method: "POST",
@@ -125,7 +118,7 @@ export async function createEmployee(
       "Content-Type": "application/json",
       Accept: "application/json",
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(employee),
   });
 
   if (!response.ok) {
@@ -188,7 +181,7 @@ export async function createEmployee(
  */
 export async function updateEmployee(
   id: string,
-  employee: Partial<EmployeeFormData> & Pick<Employee, "bwr_submission_date">
+  employee: EmployeeUpdateRequest
 ): Promise<Employee> {
   const url = `${apiConfig.baseUrl}/v1/employees/${id}`;
   const response = await apiFetch(url, {
@@ -240,33 +233,6 @@ export async function deleteEmployee(id: string): Promise<void> {
 }
 
 /**
- * Activate employee (transition to active status)
- */
-export async function activateEmployee(id: string): Promise<Employee> {
-  const url = `${apiConfig.baseUrl}/v1/employees/${id}/activate`;
-  const response = await apiFetch(url, {
-    method: "POST",
-  });
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new ApiError(
-      error.message || "Failed to activate employee",
-      response.status,
-      response
-    );
-  }
-
-  const data = await response.json().catch(() => ({ data: null }));
-  if (!data.data) {
-    throw new ApiError("Failed to parse employee response");
-  }
-  return data.data;
-}
-
-/**
  * Confirm onboarding dossier for a pre-contract employee.
  */
 export async function confirmEmployeeOnboarding(
@@ -298,70 +264,5 @@ export async function confirmEmployeeOnboarding(
   if (!data.data) {
     throw new ApiError("Failed to parse employee response");
   }
-  return data.data;
-}
-
-/**
- * Terminate employee (immediate deactivation)
- */
-export async function terminateEmployee(id: string): Promise<Employee> {
-  const url = `${apiConfig.baseUrl}/v1/employees/${id}/terminate`;
-  const response = await apiFetch(url, {
-    method: "POST",
-  });
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new ApiError(
-      error.message || "Failed to terminate employee",
-      response.status,
-      response
-    );
-  }
-
-  const data = await response.json().catch(() => ({ data: null }));
-  if (!data.data) {
-    throw new ApiError("Failed to parse employee response");
-  }
-  return data.data;
-}
-
-/**
- * Update the BWR registration status for an employee.
- */
-export async function updateEmployeeBwrStatus(
-  id: string,
-  payload: EmployeeBwrStatusUpdatePayload
-): Promise<Employee> {
-  const url = `${apiConfig.baseUrl}/v1/employees/${id}/bwr/status`;
-  const response = await apiFetch(url, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const error: ApiErrorPayload = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-
-    throw new ApiError(
-      error.message || "Failed to update BWR status",
-      response.status,
-      normalizeApiErrorErrors(error.errors),
-      response
-    );
-  }
-
-  const data = await response.json().catch(() => ({ data: null }));
-  if (!data.data) {
-    throw new ApiError("Failed to parse employee response");
-  }
-
   return data.data;
 }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLingui } from "@lingui/react";
@@ -18,7 +18,8 @@ import {
 } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
 import { fetchEmployees } from "../../services/employeeApi";
-import { DomainAssignmentFields } from "../../components/DomainAssignmentFields";
+import { listEstablishments } from "@/services/establishmentApi";
+import { useResourceRead } from "@/hooks/useResourceRead";
 import {
   Alert,
   AlertDescription,
@@ -40,7 +41,6 @@ import {
   EmployeeTableRow as TableRow,
 } from "@/ui";
 import { useUserCapabilities } from "../../hooks/useUserCapabilities";
-import { useDomainAssignmentNames } from "../../hooks/useDomainAssignmentNames";
 
 const EMPLOYEES_DESKTOP_MEDIA_QUERY = "(min-width: 40rem)";
 
@@ -107,16 +107,6 @@ function EmployeeTableSkeletonRows({
   );
 }
 
-function resolveDomainAssignmentLabel(
-  names: Record<string, string>,
-  id: string,
-  lookupFailed: boolean,
-  unavailableLabel: string
-): string {
-  if (!id) return "-";
-  return names[id] ?? (lookupFailed ? unavailableLabel : id);
-}
-
 /**
  * Employee List Page
  */
@@ -137,8 +127,14 @@ export function EmployeeList() {
     total: 0,
   });
   const [useDesktopTable, setUseDesktopTable] = useState(readUseDesktopTable);
-  const domainNames = useDomainAssignmentNames(employees);
-  const unavailableDomainLabel = _(msg`Unavailable`);
+  const [searchDraft, setSearchDraft] = useState("");
+  const canListEstablishments = capabilities.organization;
+  const readEstablishments = useCallback(
+    (signal: AbortSignal) =>
+      canListEstablishments ? listEstablishments(signal) : Promise.resolve([]),
+    [canListEstablishments]
+  );
+  const establishments = useResourceRead(readEstablishments);
 
   useEffect(() => {
     if (
@@ -171,29 +167,17 @@ export function EmployeeList() {
         }
 
         setEmployees(response.data);
-        setPagination(response.meta);
+        setPagination({
+          ...response.meta,
+          last_page: response.meta.last_page ?? response.meta.current_page,
+        });
         setError(null);
       })
-      .catch((err) => {
-        if (!active) {
-          return;
+      .catch(() => {
+        if (active) {
+          setError(_(msg`Failed to load employees`));
+          setEmployees([]);
         }
-
-        console.error("Failed to load employees:", err);
-        let errorMessage = _(msg`Failed to load employees`);
-
-        if (err instanceof Error) {
-          errorMessage = err.message;
-        } else if (
-          typeof err === "object" &&
-          err !== null &&
-          "message" in err
-        ) {
-          errorMessage = String(err.message);
-        }
-
-        setError(errorMessage);
-        setEmployees([]);
       })
       .finally(() => {
         if (active) {
@@ -212,16 +196,12 @@ export function EmployeeList() {
     setFilters({ ...filters, status, page: 1 });
   }
 
-  function handleDomainFilter(assignment: {
-    legal_entity_id: string;
-    establishment_id: string;
-  }) {
+  function handleEstablishmentFilter(establishmentId: string) {
     setLoading(true);
     setError(null);
     setFilters({
       ...filters,
-      legal_entity_id: assignment.legal_entity_id || undefined,
-      establishment_id: assignment.establishment_id || undefined,
+      establishment_id: establishmentId || undefined,
       page: 1,
     });
   }
@@ -229,7 +209,7 @@ export function EmployeeList() {
   function handleSearch(search: string) {
     setLoading(true);
     setError(null);
-    setFilters({ ...filters, search, page: 1 });
+    setFilters({ ...filters, search: search.trim() || undefined, page: 1 });
   }
 
   function handlePageChange(page: number) {
@@ -256,30 +236,77 @@ export function EmployeeList() {
       {/* Filters */}
       <Card>
         <CardContent className="p-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field>
-              <FieldLabel htmlFor="employee-search">
-                <Trans>Search</Trans>
-              </FieldLabel>
-              <Input
-                id="employee-search"
-                type="text"
-                name="search"
-                placeholder={_(msg`Search by name or email...`)}
-                value={filters.search || ""}
-                onChange={(e) => handleSearch(e.target.value)}
-              />
-            </Field>
-
-            <DomainAssignmentFields
-              idPrefix="employee-filter"
-              required={false}
-              value={{
-                legal_entity_id: filters.legal_entity_id ?? "",
-                establishment_id: filters.establishment_id ?? "",
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                handleSearch(searchDraft);
               }}
-              onChange={handleDomainFilter}
-            />
+            >
+              <Field>
+                <FieldLabel htmlFor="employee-search">
+                  <Trans>Search</Trans>
+                </FieldLabel>
+                <div className="flex flex-wrap gap-2">
+                  <Input
+                    id="employee-search"
+                    type="text"
+                    name="search"
+                    className="min-w-40 flex-1"
+                    placeholder={_(
+                      msg`Email address (exact) or employee number`
+                    )}
+                    value={searchDraft}
+                    onChange={(event) => setSearchDraft(event.target.value)}
+                  />
+                  <Button type="submit">
+                    <Trans>Search</Trans>
+                  </Button>
+                  {filters.search && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setSearchDraft("");
+                        handleSearch("");
+                      }}
+                    >
+                      <Trans>Clear</Trans>
+                    </Button>
+                  )}
+                </div>
+              </Field>
+            </form>
+
+            {establishments.status === "ready" &&
+              establishments.value.length > 0 && (
+                <Field>
+                  <FieldLabel htmlFor="employee-establishment-filter">
+                    <Trans>Establishment</Trans>
+                  </FieldLabel>
+                  <select
+                    id="employee-establishment-filter"
+                    className="rounded-md border bg-background p-2"
+                    value={filters.establishment_id ?? ""}
+                    onChange={(event) =>
+                      handleEstablishmentFilter(event.target.value)
+                    }
+                  >
+                    <option value="">{_(msg`All`)}</option>
+                    {establishments.value.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+            {canListEstablishments &&
+              establishments.status === "unavailable" && (
+                <p className="text-sm text-muted-foreground">
+                  <Trans>Establishment filter is unavailable.</Trans>
+                </p>
+              )}
 
             <Field>
               <FieldLabel htmlFor="employee-status-filter">
@@ -335,20 +362,6 @@ export function EmployeeList() {
         </Alert>
       )}
 
-      {domainNames.hasError && !domainNames.loading ? (
-        <Alert role="alert">
-          <AlertTitle>
-            <Trans>Assignment names could not be loaded</Trans>
-          </AlertTitle>
-          <AlertDescription>
-            <Trans>
-              Some Legal Entity or Establishment names are temporarily
-              unavailable. Internal identifiers are hidden.
-            </Trans>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
       {/* Employee Table */}
       <LoadingRegion
         loading={loading}
@@ -366,16 +379,7 @@ export function EmployeeList() {
                     <Trans>Employee #</Trans>
                   </TableHeader>
                   <TableHeader>
-                    <Trans>Position</Trans>
-                  </TableHeader>
-                  <TableHeader>
                     <Trans>Status</Trans>
-                  </TableHeader>
-                  <TableHeader>
-                    <Trans>Legal Entity</Trans>
-                  </TableHeader>
-                  <TableHeader>
-                    <Trans>Establishment</Trans>
                   </TableHeader>
                   <TableHeader>
                     <span className="sr-only">
@@ -386,7 +390,7 @@ export function EmployeeList() {
               </TableHead>
               <TableBody>
                 {loading && employees.length === 0 ? (
-                  <EmployeeTableSkeletonRows columns={7} rows={5} />
+                  <EmployeeTableSkeletonRows columns={4} rows={5} />
                 ) : null}
 
                 {employees.map((employee) => (
@@ -407,36 +411,7 @@ export function EmployeeList() {
                       {employee.employee_number}
                     </TableCell>
                     <TableCell>
-                      {employee.management_level > 0 ? (
-                        <>
-                          <span className="font-medium">
-                            <Trans>ML</Trans> {employee.management_level}
-                          </span>
-                          {" - "}
-                          {employee.position}
-                        </>
-                      ) : (
-                        employee.position
-                      )}
-                    </TableCell>
-                    <TableCell>
                       <StatusBadge status={employee.status} />
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {resolveDomainAssignmentLabel(
-                        domainNames.legalEntities,
-                        employee.legal_entity_id,
-                        domainNames.hasError,
-                        unavailableDomainLabel
-                      )}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {resolveDomainAssignmentLabel(
-                        domainNames.establishments,
-                        employee.establishment_id,
-                        domainNames.hasError,
-                        unavailableDomainLabel
-                      )}
                     </TableCell>
                     <TableCell>
                       <LinkButton
@@ -452,7 +427,7 @@ export function EmployeeList() {
 
                 {!loading && !error && employees.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="py-12 text-center">
+                    <TableCell colSpan={4} className="py-12 text-center">
                       <PageText className="text-muted-foreground">
                         <Trans>No employees found</Trans>
                       </PageText>
@@ -503,47 +478,6 @@ export function EmployeeList() {
                     </p>
                     <p className="text-foreground">
                       {employee.employee_number}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">
-                      <Trans>Legal Entity</Trans>
-                    </p>
-                    <p className="text-foreground">
-                      {resolveDomainAssignmentLabel(
-                        domainNames.legalEntities,
-                        employee.legal_entity_id,
-                        domainNames.hasError,
-                        unavailableDomainLabel
-                      )}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">
-                      <Trans>Establishment</Trans>
-                    </p>
-                    <p className="text-foreground">
-                      {resolveDomainAssignmentLabel(
-                        domainNames.establishments,
-                        employee.establishment_id,
-                        domainNames.hasError,
-                        unavailableDomainLabel
-                      )}
-                    </p>
-                  </div>
-                  <div className="col-span-2">
-                    <p className="text-muted-foreground">
-                      <Trans>Position</Trans>
-                    </p>
-                    <p className="text-foreground">
-                      {employee.management_level > 0 ? (
-                        <>
-                          <Trans>ML</Trans> {employee.management_level} -{" "}
-                          {employee.position}
-                        </>
-                      ) : (
-                        employee.position
-                      )}
                     </p>
                   </div>
                 </div>

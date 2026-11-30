@@ -5,6 +5,7 @@ import { test, expect, loginViaUI } from "./auth.setup";
 import {
   buildOfflineLiveMockUser,
   installMockAuthRoutes,
+  selectedMembershipFixture,
 } from "./offline-live-helpers";
 
 const MOBILE_VIEWPORT_WIDTHS = [320, 360, 390, 412, 430] as const;
@@ -19,33 +20,8 @@ test.describe("Activity Logs", () => {
       permissions: ["activity_log.read"],
     });
 
-    await installMockAuthRoutes(context, user);
-
-    await context.route("**/v1/organizational-units**", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: [
-            {
-              id: "unit-1",
-              type: "department",
-              name: "Operations",
-              description: "Operational command",
-              parent: null,
-              created_at: "2026-06-01T08:00:00Z",
-              updated_at: "2026-06-01T08:00:00Z",
-            },
-          ],
-          meta: {
-            current_page: 1,
-            last_page: 1,
-            per_page: 100,
-            total: 1,
-            root_unit_ids: ["unit-1"],
-          },
-        }),
-      });
+    await installMockAuthRoutes(context, user, selectedMembershipFixture, {
+      collections: { activity_logs: "tenant" },
     });
 
     await context.route("**/v1/activity-logs**", async (route) => {
@@ -55,9 +31,8 @@ test.describe("Activity Logs", () => {
         body: JSON.stringify({
           data: [
             {
-              id: "log-1",
-              tenant_id: "tenant-1",
-              organizational_unit_id: "unit-1",
+              id: "9007199254740993",
+              tenant_id: "9007199254740994",
               log_name:
                 "permission_mobile_overflow_regression_0123456789abcdefghijklmnopqrstuvwxyz",
               description:
@@ -92,11 +67,6 @@ test.describe("Activity Logs", () => {
                 chain_link_valid: true,
                 merkle_valid: null,
                 ots_valid: null,
-              },
-              organizational_unit: {
-                id: "unit-1",
-                name: "Operations",
-                unit_type: "department",
               },
             },
           ],

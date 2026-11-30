@@ -42,7 +42,6 @@ function renderInvitation(user: AuthContextType["user"]) {
     logout: vi.fn(),
     retryBootstrap: vi.fn(),
     hasPermission: vi.fn(),
-    hasOrganizationalAccess: vi.fn(),
   } satisfies AuthContextType;
   const tree = (current: AuthContextType["user"]) => (
     <I18nProvider i18n={i18n}>

@@ -10,7 +10,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { useLocation, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { SquarePen } from "lucide-react";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -20,11 +20,7 @@ import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { SectionSkeleton } from "@/ui/loading";
 import { Skeleton } from "@/ui/skeleton";
-import type {
-  Employee,
-  EmployeeEmergencyContact,
-  EmployeeOnboardingInvitationStatus,
-} from "@/types/api";
+import type { Employee, EmployeeEmergencyContact } from "@/types/api";
 import {
   Alert,
   AlertDescription,
@@ -50,17 +46,10 @@ import {
   EmployeeStatusBadge,
 } from "@/ui";
 import { useUserCapabilities } from "../../hooks/useUserCapabilities";
-import { useDomainAssignmentNames } from "../../hooks/useDomainAssignmentNames";
-import { formatDate, formatDateTime } from "../../lib/dateUtils";
+import { formatDate } from "../../lib/dateUtils";
 import {
-  fetchEmployeeDocuments,
-  type EmployeeDocument,
-} from "../../services/employeeDocumentApi";
-import {
-  activateEmployee,
   confirmEmployeeOnboarding,
   fetchEmployee,
-  terminateEmployee,
   updateEmployee,
 } from "../../services/employeeApi";
 import {
@@ -80,6 +69,8 @@ import {
   emptyPostalAddressDraft,
 } from "./employeeAddressDraft";
 import { EmployeeBwrPanel } from "./EmployeeBwrPanel";
+import { EmploymentPanel } from "./EmploymentPanel";
+import { PersonnelEvidencePanel } from "./PersonnelEvidencePanel";
 import {
   emergencyContactsToDrafts,
   emptyEmergencyContactDraft,
@@ -89,25 +80,6 @@ import {
   type EmergencyContactDraft,
   type EmergencyContactValidationError,
 } from "./emergencyContactDrafts";
-
-function InvitationStatusLabel({
-  status,
-}: {
-  status: EmployeeOnboardingInvitationStatus;
-}) {
-  switch (status) {
-    case "sent":
-      return <Trans>Sent</Trans>;
-    case "created_not_sent":
-      return <Trans>Created, but not sent</Trans>;
-    case "failed":
-      return <Trans>Failed</Trans>;
-    case "not_requested":
-      return <Trans>Not requested</Trans>;
-    default:
-      return <>{status}</>;
-  }
-}
 
 function StatusBadge({ status }: { status: string }) {
   const colors = {
@@ -150,17 +122,8 @@ function BwrStatusLabel({ status }: { status: Employee["bwr_status"] }) {
   }
 }
 
-function ProfileTab({
-  employee,
-  legalEntityName,
-  establishmentName,
-}: {
-  employee: Employee;
-  legalEntityName: string;
-  establishmentName: string;
-}) {
+function ProfileTab({ employee }: { employee: Employee }) {
   const { i18n } = useLingui();
-  const onboardingInvitation = employee.onboarding_invitation;
 
   return (
     <DescriptionList>
@@ -173,26 +136,6 @@ function ProfileTab({
         <Trans>Full Name</Trans>
       </DescriptionTerm>
       <DescriptionDetails>{employee.full_name}</DescriptionDetails>
-
-      <DescriptionTerm>
-        <Trans>Management Level</Trans>
-      </DescriptionTerm>
-      <DescriptionDetails>
-        {employee.management_level > 0 ? (
-          <span className="font-medium">
-            <Trans>ML</Trans> {employee.management_level}
-          </span>
-        ) : (
-          <span className="text-muted-foreground">
-            <Trans>No management position</Trans>
-          </span>
-        )}
-      </DescriptionDetails>
-
-      <DescriptionTerm>
-        <Trans>Position</Trans>
-      </DescriptionTerm>
-      <DescriptionDetails>{employee.position}</DescriptionDetails>
 
       <DescriptionTerm>
         <Trans>Status</Trans>
@@ -216,71 +159,6 @@ function ProfileTab({
           ? formatDate(employee.date_of_birth, i18n.locale)
           : "-"}
       </DescriptionDetails>
-
-      <DescriptionTerm>
-        <Trans>Contract Start Date</Trans>
-      </DescriptionTerm>
-      <DescriptionDetails>
-        {employee.contract_start_date
-          ? formatDate(employee.contract_start_date, i18n.locale)
-          : "-"}
-      </DescriptionDetails>
-
-      <DescriptionTerm>
-        <Trans>Legal Entity</Trans>
-      </DescriptionTerm>
-      <DescriptionDetails>{legalEntityName}</DescriptionDetails>
-
-      <DescriptionTerm>
-        <Trans>Establishment</Trans>
-      </DescriptionTerm>
-      <DescriptionDetails>{establishmentName}</DescriptionDetails>
-
-      <DescriptionTerm>
-        <Trans>Onboarding Invitation</Trans>
-      </DescriptionTerm>
-      <DescriptionDetails>
-        {onboardingInvitation ? (
-          <div className="space-y-1">
-            <div>
-              <InvitationStatusLabel status={onboardingInvitation.status} />
-            </div>
-            {onboardingInvitation.available === false &&
-              onboardingInvitation.rule_message && (
-                <PageText className="text-muted-foreground text-sm">
-                  {onboardingInvitation.rule_message}
-                </PageText>
-              )}
-          </div>
-        ) : (
-          "-"
-        )}
-      </DescriptionDetails>
-
-      <DescriptionTerm>
-        <Trans>Invitation Requested</Trans>
-      </DescriptionTerm>
-      <DescriptionDetails>
-        {onboardingInvitation?.requested_at
-          ? formatDateTime(onboardingInvitation.requested_at, i18n.locale)
-          : "-"}
-      </DescriptionDetails>
-
-      <DescriptionTerm>
-        <Trans>Invitation Mail Sent</Trans>
-      </DescriptionTerm>
-      <DescriptionDetails>
-        {onboardingInvitation?.mail_sent_at
-          ? formatDateTime(onboardingInvitation.mail_sent_at, i18n.locale)
-          : "-"}
-      </DescriptionDetails>
-
-      <DescriptionTerm>
-        <Trans>Invitation Failure Reason</Trans>
-      </DescriptionTerm>
-      <DescriptionDetails>
-        {onboardingInvitation?.failure_reason || "-"}
-      </DescriptionDetails>
     </DescriptionList>
   );
 }
@@ -288,7 +166,12 @@ function ProfileTab({
 type EditableContactField =
   "email" | "phone" | "postal_address" | "emergency_contacts";
 type EmployeeDetailTab =
-  "profile" | "contacts" | "qualifications" | "documents" | "bwr";
+  | "profile"
+  | "contacts"
+  | "employment"
+  | "qualifications"
+  | "documents"
+  | "bwr";
 
 function detailTabClass(active: boolean) {
   return cn(
@@ -323,7 +206,6 @@ function formatPostalAddress(employee: Employee): string | null {
     lineOne,
     cur.supplement?.trim() ?? "",
     lineTwo,
-    cur.state?.trim() ?? "",
     cur.country?.trim() ?? "",
   ].filter((part) => part.length > 0);
 
@@ -347,6 +229,7 @@ function parseEmployeeDetailTabHash(hash: string): EmployeeDetailTab | null {
   if (
     hashTab === "profile" ||
     hashTab === "contacts" ||
+    hashTab === "employment" ||
     hashTab === "qualifications" ||
     hashTab === "documents" ||
     hashTab === "bwr"
@@ -538,82 +421,6 @@ function QualificationsTab({ employeeId }: { employeeId: string }) {
   );
 }
 
-function DocumentsTab({ employeeId }: { employeeId: string }) {
-  const { _ } = useLingui();
-  const [documents, setDocuments] = useState<EmployeeDocument[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-
-    void fetchEmployeeDocuments(employeeId)
-      .then((data) => {
-        if (active) {
-          setDocuments(data);
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          console.error("Failed to load documents", err);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [employeeId]);
-
-  if (loading) {
-    return (
-      <SectionSkeleton
-        loadingLabel={_(msg`Loading employee documents`)}
-        rows={3}
-        showHeader={false}
-      />
-    );
-  }
-
-  if (documents.length === 0) {
-    return (
-      <PageText className="text-muted-foreground">
-        <Trans>No documents uploaded</Trans>
-      </PageText>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {documents.map((doc) => (
-        <Card key={doc.id} className="shadow-none">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <PageText className="font-medium text-foreground">
-                  {doc.filename}
-                </PageText>
-                <PageText className="text-sm text-muted-foreground">
-                  {doc.document_type}
-                </PageText>
-              </div>
-              <LinkButton
-                to={`/employees/${employeeId}/documents/${doc.id}/download`}
-                variant="outline"
-              >
-                <Trans>Download</Trans>
-              </LinkButton>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
 function EmployeeDetailLoadingState({
   activeTab,
   loadingLabel,
@@ -657,6 +464,9 @@ function EmployeeDetailLoadingState({
             <button type="button" disabled className={tabClass("contacts")}>
               <Trans>Contact</Trans>
             </button>
+            <button type="button" disabled className={tabClass("employment")}>
+              <Trans>Employment</Trans>
+            </button>
             <button
               type="button"
               disabled
@@ -693,9 +503,6 @@ export function EmployeeDetail() {
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedTab, setSelectedTab] = useState<EmployeeDetailTab>(
-    () => parseEmployeeDetailTabHash(location.hash) ?? "profile"
-  );
   const [actionLoading, setActionLoading] = useState(false);
   const [editingContactField, setEditingContactField] =
     useState<EditableContactField | null>(null);
@@ -719,18 +526,18 @@ export function EmployeeDetail() {
   >(null);
   const [contactEmergencyInvalidField, setContactEmergencyInvalidField] =
     useState<EmergencyContactValidationError | null>(null);
-  const activeTab = selectedTab;
-  const domainNames = useDomainAssignmentNames(employee ? [employee] : []);
-  const legalEntityName = employee
-    ? (domainNames.legalEntities[employee.legal_entity_id] ??
-        employee.legal_entity_id) ||
-      "-"
-    : "-";
-  const establishmentName = employee
-    ? (domainNames.establishments[employee.establishment_id] ??
-        employee.establishment_id) ||
-      "-"
-    : "-";
+  const activeTab = parseEmployeeDetailTabHash(location.hash) ?? "profile";
+  const navigate = useNavigate();
+
+  function selectTab(tab: EmployeeDetailTab) {
+    navigate(
+      { search: location.search, hash: "#" + tab },
+      {
+        replace: true,
+        preventScrollReset: true,
+      }
+    );
+  }
 
   function routeIsActive(employeeId: string, owner: object): boolean {
     return (
@@ -827,72 +634,6 @@ export function EmployeeDetail() {
       active = false;
     };
   }, [id]);
-
-  async function handleActivate() {
-    if (!id || !confirm(i18n._(msg`Activate this employee?`))) {
-      return;
-    }
-
-    const employeeId = id;
-    const routeOwner = activeRouteOwner.current;
-    if (!routeOwner) {
-      return;
-    }
-
-    try {
-      setActionLoading(true);
-      await activateEmployee(employeeId);
-      if (!routeIsActive(employeeId, routeOwner)) return;
-      await refreshEmployee(employeeId, routeOwner);
-    } catch (err) {
-      if (!routeIsActive(employeeId, routeOwner)) return;
-      console.error("Failed to activate employee:", err);
-      let errorMessage = i18n._(msg`Failed to activate employee`);
-
-      if (err instanceof Error) {
-        errorMessage = err.message;
-      } else if (typeof err === "object" && err !== null && "message" in err) {
-        errorMessage = String(err.message);
-      }
-
-      setError(errorMessage);
-    } finally {
-      if (routeIsActive(employeeId, routeOwner)) setActionLoading(false);
-    }
-  }
-
-  async function handleTerminate() {
-    if (!id || !confirm(i18n._(msg`Terminate this employee?`))) {
-      return;
-    }
-
-    const employeeId = id;
-    const routeOwner = activeRouteOwner.current;
-    if (!routeOwner) {
-      return;
-    }
-
-    try {
-      setActionLoading(true);
-      await terminateEmployee(employeeId);
-      if (!routeIsActive(employeeId, routeOwner)) return;
-      await refreshEmployee(employeeId, routeOwner);
-    } catch (err) {
-      if (!routeIsActive(employeeId, routeOwner)) return;
-      console.error("Failed to terminate employee:", err);
-      let errorMessage = i18n._(msg`Failed to terminate employee`);
-
-      if (err instanceof Error) {
-        errorMessage = err.message;
-      } else if (typeof err === "object" && err !== null && "message" in err) {
-        errorMessage = String(err.message);
-      }
-
-      setError(errorMessage);
-    } finally {
-      if (routeIsActive(employeeId, routeOwner)) setActionLoading(false);
-    }
-  }
 
   async function handleConfirmOnboarding() {
     if (!id || !confirm(i18n._(msg`Confirm this onboarding dossier?`))) {
@@ -1156,11 +897,6 @@ export function EmployeeDetail() {
     employee.onboarding_completed === true &&
     onboardingWorkflowStatus === "submitted_for_review" &&
     capabilities.actions.employees.confirmOnboarding;
-  const canActivateEmployee =
-    employee.status === "pre_contract" &&
-    onboardingWorkflowStatus === "ready_for_activation" &&
-    capabilities.actions.employees.activate;
-
   return (
     <div className="space-y-6">
       <div className="mb-6">
@@ -1187,22 +923,6 @@ export function EmployeeDetail() {
                   <Trans>Confirm Onboarding</Trans>
                 </Button>
               )}
-              {canActivateEmployee && (
-                <Button onClick={handleActivate} disabled={actionLoading}>
-                  <Trans>Activate</Trans>
-                </Button>
-              )}
-              {(employee.status === "active" ||
-                employee.status === "on_leave") &&
-                capabilities.actions.employees.terminate && (
-                  <Button
-                    onClick={handleTerminate}
-                    disabled={actionLoading}
-                    variant="destructive"
-                  >
-                    <Trans>Terminate</Trans>
-                  </Button>
-                )}
               {capabilities.actions.employees.update && (
                 <LinkButton
                   to={
@@ -1223,35 +943,42 @@ export function EmployeeDetail() {
           <nav className="flex gap-6 px-6" aria-label="Tabs">
             <button
               type="button"
-              onClick={() => setSelectedTab("profile")}
+              onClick={() => selectTab("profile")}
               className={detailTabClass(activeTab === "profile")}
             >
               <Trans>Profile</Trans>
             </button>
             <button
               type="button"
-              onClick={() => setSelectedTab("contacts")}
+              onClick={() => selectTab("contacts")}
               className={detailTabClass(activeTab === "contacts")}
             >
               <Trans>Contact</Trans>
             </button>
             <button
               type="button"
-              onClick={() => setSelectedTab("qualifications")}
+              onClick={() => selectTab("employment")}
+              className={detailTabClass(activeTab === "employment")}
+            >
+              <Trans>Employment</Trans>
+            </button>
+            <button
+              type="button"
+              onClick={() => selectTab("qualifications")}
               className={detailTabClass(activeTab === "qualifications")}
             >
               <Trans>Qualifications</Trans>
             </button>
             <button
               type="button"
-              onClick={() => setSelectedTab("documents")}
+              onClick={() => selectTab("documents")}
               className={detailTabClass(activeTab === "documents")}
             >
               <Trans>Documents</Trans>
             </button>
             <button
               type="button"
-              onClick={() => setSelectedTab("bwr")}
+              onClick={() => selectTab("bwr")}
               className={detailTabClass(activeTab === "bwr")}
             >
               <Trans>Bewacherregister</Trans>
@@ -1260,13 +987,7 @@ export function EmployeeDetail() {
         </div>
 
         <div className="p-6">
-          {activeTab === "profile" && (
-            <ProfileTab
-              employee={employee}
-              legalEntityName={legalEntityName}
-              establishmentName={establishmentName}
-            />
-          )}
+          {activeTab === "profile" && <ProfileTab employee={employee} />}
           {activeTab === "contacts" && (
             <ContactsTab
               employee={employee}
@@ -1274,21 +995,23 @@ export function EmployeeDetail() {
               onEditField={openContactEditDialog}
             />
           )}
+          {activeTab === "employment" && (
+            <EmploymentPanel
+              key={employee.id}
+              employeeId={employee.id}
+              canManage={capabilities.actions.employees.update}
+            />
+          )}
           {activeTab === "qualifications" && (
             <QualificationsTab employeeId={employee.id} />
           )}
           {activeTab === "documents" && (
-            <DocumentsTab employeeId={employee.id} />
-          )}
-          {activeTab === "bwr" && (
-            <EmployeeBwrPanel
-              key={id}
-              employee={employee}
-              canManage={capabilities.actions.employees.update}
-              routeOwner={routeOwner}
-              onRefresh={refreshEmployee}
+            <PersonnelEvidencePanel
+              key={employee.id}
+              employeeId={employee.id}
             />
           )}
+          {activeTab === "bwr" && <EmployeeBwrPanel employee={employee} />}
         </div>
       </Card>
 

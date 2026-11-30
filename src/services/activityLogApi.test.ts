@@ -25,7 +25,6 @@ describe("activityLogApi", () => {
     const mockActivity: Activity = {
       id: "log-1",
       tenant_id: "tenant-1",
-      organizational_unit_id: "unit-1",
       log_name: "default",
       description: "User logged in",
       subject_type: "App\\Models\\User",
@@ -49,11 +48,6 @@ describe("activityLogApi", () => {
       orphaned_at: null,
       created_at: "2025-12-27T10:00:00Z",
       updated_at: "2025-12-27T10:00:00Z",
-      organizational_unit: {
-        id: "unit-1",
-        name: "Engineering",
-        unit_type: "department",
-      },
     };
 
     it("should fetch activity logs successfully", async () => {
@@ -97,7 +91,6 @@ describe("activityLogApi", () => {
         log_name: "auth",
         from_date: "2025-12-01",
         to_date: "2025-12-31",
-        organizational_unit_id: "unit-1",
         page: 2,
         per_page: 25,
       };
@@ -132,7 +125,6 @@ describe("activityLogApi", () => {
       expect(callArg).toContain("log_name=auth");
       expect(callArg).toContain("from_date=2025-12-01");
       expect(callArg).toContain("to_date=2025-12-31");
-      expect(callArg).toContain("organizational_unit_id=unit-1");
       expect(callArg).toContain("page=2");
       expect(callArg).toContain("per_page=25");
     });
@@ -333,12 +325,6 @@ describe("activityLogApi", () => {
     const mockActivity: Activity = {
       id: "log-1",
       tenant_id: "tenant-1",
-      organizational_unit_id: "unit-1",
-      organizational_unit: {
-        id: "unit-1",
-        name: "Main Unit",
-        unit_type: "regional",
-      },
       log_name: "authentication",
       description: "User logged in",
       subject_type: "App\\Models\\User",
@@ -486,7 +472,6 @@ describe("activityLogApi", () => {
         log_name: "authentication",
         from_date: "2025-01-01",
         to_date: "2025-12-31",
-        organizational_unit_id: "unit-123",
         page: 3,
         per_page: 25,
       };
@@ -514,7 +499,6 @@ describe("activityLogApi", () => {
       expect(callArg).toContain("log_name=authentication");
       expect(callArg).toContain("from_date=2025-01-01");
       expect(callArg).toContain("to_date=2025-12-31");
-      expect(callArg).toContain("organizational_unit_id=unit-123");
       expect(callArg).toContain("page=3");
       expect(callArg).toContain("per_page=25");
     });

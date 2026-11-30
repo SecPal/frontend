@@ -146,14 +146,6 @@ export async function clearMembershipClientState(
   localStorage.removeItem("secpal-notification-preferences");
   // Retain encrypted pending work. The browser cannot reopen the former work
   // generation without server-issued offline authority.
-  await runAuthStateTransaction(
-    [db.organizationalUnitCache, db.vaultOrganizationalUnitCache],
-    async () => {
-      await db.organizationalUnitCache.clear();
-      await db.vaultOrganizationalUnitCache.clear();
-    },
-    signal
-  );
   await Promise.all([
     clearSensitiveCaches(isCurrent),
     clearBrowserPushClientState(isCurrent, signal),

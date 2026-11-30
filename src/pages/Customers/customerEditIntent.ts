@@ -3,7 +3,10 @@
 
 import type { CustomerEstablishmentFormValue } from "@/components/CustomerEstablishmentFields";
 import type { Address } from "@/types/api";
-import type { Customer, UpdateCustomerRequest } from "@/types/api/customers";
+import type {
+  CustomerWithEstablishments,
+  UpdateCustomerRequest,
+} from "@/types/api/customers";
 
 export interface CustomerEditIntent {
   form: Omit<UpdateCustomerRequest, "billing_address"> & {
@@ -55,7 +58,7 @@ export function emptyCustomerAssignment(): CustomerEstablishmentFormValue {
 }
 
 export function customerEditIntentFromCustomer(
-  customer: Customer
+  customer: CustomerWithEstablishments
 ): CustomerEditIntent {
   const assignments = customer.customer_establishments.map((link) => ({
     key: link.id,
@@ -74,7 +77,7 @@ export function customerEditIntentFromCustomer(
       billing_address: customer.billing_address,
       is_active: customer.is_active,
     },
-    assignments: assignments.length ? assignments : [emptyCustomerAssignment()],
+    assignments,
   };
 }
 
@@ -171,7 +174,7 @@ function reconcileAssignments(
     }
   }
 
-  return reconciled.length ? reconciled : [emptyCustomerAssignment()];
+  return reconciled;
 }
 
 export function reconcileCustomerEditIntent(

@@ -107,44 +107,6 @@ export async function isServiceWorkerActive(page: Page): Promise<boolean> {
 }
 
 /**
- * Get cached organizational units count from IndexedDB
- */
-export async function getCachedOrgUnitsCount(page: Page): Promise<number> {
-  return await page.evaluate(async () => {
-    return new Promise<number>((resolve) => {
-      const request = indexedDB.open("SecPalDB");
-
-      request.onsuccess = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains("organizationalUnitCache")) {
-          resolve(0);
-          return;
-        }
-
-        const transaction = db.transaction(
-          "organizationalUnitCache",
-          "readonly"
-        );
-        const store = transaction.objectStore("organizationalUnitCache");
-        const countRequest = store.count();
-
-        countRequest.onsuccess = () => {
-          resolve(countRequest.result);
-        };
-
-        countRequest.onerror = () => {
-          resolve(0);
-        };
-      };
-
-      request.onerror = () => {
-        resolve(0);
-      };
-    });
-  });
-}
-
-/**
  * Simulate slow network conditions
  */
 export async function simulateSlowNetwork(page: Page): Promise<void> {

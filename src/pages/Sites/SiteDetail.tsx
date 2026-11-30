@@ -6,17 +6,23 @@
  * Epic #210 - Customer & Site Management
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useParams, useNavigate } from "react-router";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLingui } from "@lingui/react";
 import { ArrowLeft, Edit, List, Trash2 } from "lucide-react";
 import { Button } from "@/ui/button";
-import { LoadingRegion, SectionSkeleton } from "@/ui/loading";
+import { SectionSkeleton } from "@/ui/loading";
 import { Skeleton } from "@/ui/skeleton";
-import { getSite, deleteSite, getCustomer } from "../../services/customersApi";
-import type { Customer, Site, SiteCustomer } from "../../types/customers";
+import { getSite, deleteSite } from "../../services/customersApi";
+import type { Site } from "../../types/customers";
 import {
   DescriptionList,
   DescriptionDetails,
@@ -40,7 +46,8 @@ import {
 import { formatDate } from "../../lib/dateUtils";
 import { isSafeMailtoTarget, isSafeTelTarget } from "../../utils/safeUrl";
 import { useUserCapabilities } from "../../hooks/useUserCapabilities";
-import { useDomainAssignmentNames } from "../../hooks/useDomainAssignmentNames";
+import { useResourceRead } from "@/hooks/useResourceRead";
+import { getEstablishment } from "@/services/establishmentApi";
 
 import { formatBusinessAddress, formatStreetLine } from "@/lib/businessAddress";
 
@@ -51,15 +58,24 @@ export default function SiteDetail() {
   const navigate = useNavigate();
   const activeRouteId = useRef(id);
   const [site, setSite] = useState<Site | null>(null);
-  const [customer, setCustomer] = useState<Customer | SiteCustomer | null>(
-    null
-  );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const domainNames = useDomainAssignmentNames(site ? [site] : []);
+  const customer = site?.id === id ? site?.customer : undefined;
+  const establishmentId =
+    capabilities.organization && site?.id === id
+      ? site?.establishment_id
+      : undefined;
+  const readEstablishment = useCallback(
+    (signal: AbortSignal) =>
+      establishmentId
+        ? getEstablishment(establishmentId, signal)
+        : Promise.resolve(null),
+    [establishmentId]
+  );
+  const establishment = useResourceRead(readEstablishment);
 
   useLayoutEffect(() => {
     activeRouteId.current = id;
@@ -77,7 +93,6 @@ export default function SiteDetail() {
       setLoading(true);
       setLoadError(null);
       setSite(null);
-      setCustomer(null);
       setShowDeleteDialog(false);
       setDeleteError(null);
       setDeleting(false);
@@ -85,21 +100,6 @@ export default function SiteDetail() {
         const siteData = await getSite(id);
         if (cancelled) return;
         setSite(siteData);
-        if (siteData.customer) {
-          setCustomer(siteData.customer);
-        }
-
-        // Load the customer relation, but don't fail the page if it errors.
-        const [customerResult] = await Promise.allSettled([
-          siteData.customer
-            ? Promise.resolve(siteData.customer)
-            : getCustomer(siteData.customer_id),
-        ]);
-        if (cancelled) return;
-
-        if (customerResult.status === "fulfilled") {
-          setCustomer(customerResult.value);
-        }
       } catch (err) {
         if (cancelled) return;
         setLoadError(
@@ -137,7 +137,6 @@ export default function SiteDetail() {
   }
 
   const isInitialLoading = loading && site === null;
-  const isAssociationLoading = loading && site !== null;
 
   if (isInitialLoading) {
     return (
@@ -241,10 +240,8 @@ export default function SiteDetail() {
                 <PageLink to={`/customers/${customer.id}`}>
                   {customer.name}
                 </PageLink>
-              ) : isAssociationLoading ? (
-                <Skeleton className="h-4 w-40" />
               ) : (
-                site.customer_id
+                <Trans>Customer details are unavailable.</Trans>
               )}
             </DescriptionDetails>
 
@@ -428,42 +425,33 @@ export default function SiteDetail() {
           <PageTitle level={2} className="mb-4">
             <Trans>Details</Trans>
           </PageTitle>
-          <LoadingRegion
-            loading={isAssociationLoading}
-            loadingLabel={_(msg`Loading site lookup data`)}
-          >
-            <DescriptionList>
-              <DescriptionTerm>
-                <Trans>Legal Entity</Trans>
-              </DescriptionTerm>
-              <DescriptionDetails>
-                {domainNames.legalEntities[site.legal_entity_id] ??
-                  site.legal_entity_id}
-              </DescriptionDetails>
+          <DescriptionList>
+            <DescriptionTerm>
+              <Trans>Establishment</Trans>
+            </DescriptionTerm>
+            <DescriptionDetails>
+              {establishment.status === "ready" && establishment.value ? (
+                establishment.value.name
+              ) : establishment.status === "loading" && establishmentId ? (
+                <Trans>Loading establishment…</Trans>
+              ) : (
+                <Trans>Establishment details are unavailable.</Trans>
+              )}
+            </DescriptionDetails>
+            <DescriptionTerm>
+              <Trans>Created</Trans>
+            </DescriptionTerm>
+            <DescriptionDetails>
+              {formatDate(site.created_at, i18n.locale)}
+            </DescriptionDetails>
 
-              <DescriptionTerm>
-                <Trans>Establishment</Trans>
-              </DescriptionTerm>
-              <DescriptionDetails>
-                {domainNames.establishments[site.establishment_id] ??
-                  site.establishment_id}
-              </DescriptionDetails>
-
-              <DescriptionTerm>
-                <Trans>Created</Trans>
-              </DescriptionTerm>
-              <DescriptionDetails>
-                {formatDate(site.created_at, i18n.locale)}
-              </DescriptionDetails>
-
-              <DescriptionTerm>
-                <Trans>Last Updated</Trans>
-              </DescriptionTerm>
-              <DescriptionDetails>
-                {formatDate(site.updated_at, i18n.locale)}
-              </DescriptionDetails>
-            </DescriptionList>
-          </LoadingRegion>
+            <DescriptionTerm>
+              <Trans>Last Updated</Trans>
+            </DescriptionTerm>
+            <DescriptionDetails>
+              {formatDate(site.updated_at, i18n.locale)}
+            </DescriptionDetails>
+          </DescriptionList>
         </div>
 
         {/* Actions */}

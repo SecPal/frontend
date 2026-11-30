@@ -65,12 +65,6 @@ import type {
   CreateSiteRequest,
   UpdateSiteRequest,
   SiteFilters,
-  CustomerAssignment,
-  CreateCustomerAssignmentRequest,
-  UpdateCustomerAssignmentRequest,
-  SiteAssignment,
-  CreateSiteAssignmentRequest,
-  UpdateSiteAssignmentRequest,
   CostCenter,
   CreateCostCenterRequest,
   UpdateCostCenterRequest,
@@ -80,6 +74,7 @@ import type {
 import type {
   CreateCustomerRequest,
   Customer,
+  CustomerWithEstablishments,
   CustomerTransactionalEditRequest,
   CustomerTransactionalEditResult,
   StrongEntityTag,
@@ -147,7 +142,7 @@ export async function getCustomer(id: string): Promise<Customer> {
 }
 
 export interface CustomerEditSnapshot {
-  customer: Customer;
+  customer: CustomerWithEstablishments;
   etag: StrongEntityTag;
 }
 
@@ -161,6 +156,23 @@ export class CustomerTransactionalEditError extends Error {
     super(message);
     this.name = "CustomerTransactionalEditError";
   }
+}
+
+function isStrongEntityTag(value: string | null): value is StrongEntityTag {
+  return (
+    value !== null &&
+    value.length >= 2 &&
+    value.startsWith('"') &&
+    value.endsWith('"') &&
+    Array.from(value.slice(1, -1)).every((character) => {
+      const code = character.charCodeAt(0);
+      return (
+        code === 33 ||
+        (code >= 35 && code <= 126) ||
+        (code >= 128 && code <= 255)
+      );
+    })
+  );
 }
 
 /**
@@ -181,12 +193,16 @@ export async function getCustomerEditSnapshot(
 
   const data = await response.json();
   const etag = response.headers.get("ETag");
-  if (!data.data || !etag) {
+  if (
+    data.data?.id !== id ||
+    !Array.isArray(data.data?.customer_establishments) ||
+    !isStrongEntityTag(etag)
+  ) {
     throw new Error("Failed to load customer edit snapshot");
   }
 
   return {
-    customer: data.data as Customer,
+    customer: data.data as CustomerWithEstablishments,
     etag,
   };
 }
@@ -375,8 +391,6 @@ export async function listSites(
   if (filters?.customer_id) {
     searchParams.append("customer_id", filters.customer_id.toString());
   }
-  if (filters?.legal_entity_id)
-    searchParams.append("legal_entity_id", filters.legal_entity_id);
   if (filters?.establishment_id)
     searchParams.append("establishment_id", filters.establishment_id);
   if (filters?.type) {
@@ -536,236 +550,6 @@ export async function getSiteCostCenters(
 }
 
 // ============================================================================
-// Customer Assignment API
-// ============================================================================
-
-/**
- * Lists customer assignments for a specific customer
- */
-export async function listCustomerAssignments(
-  customerId: string,
-  activeOnly?: boolean
-): Promise<CustomerAssignment[]> {
-  const searchParams = new URLSearchParams();
-
-  if (activeOnly !== undefined) {
-    searchParams.append("active_only", activeOnly ? "1" : "0");
-  }
-
-  const response = await apiFetch(
-    `/v1/customers/${customerId}/assignments?${searchParams.toString()}`
-  );
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || "Failed to list customer assignments");
-  }
-
-  const data = await response.json();
-  return (data.data || []) as CustomerAssignment[];
-}
-
-/**
- * Creates a new customer assignment
- */
-export async function createCustomerAssignment(
-  customerId: string,
-  assignmentData: CreateCustomerAssignmentRequest
-): Promise<CustomerAssignment> {
-  const response = await apiFetch(
-    `${apiConfig.baseUrl}/v1/customers/${customerId}/assignments`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(assignmentData),
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || "Failed to create customer assignment");
-  }
-
-  const data = await response.json();
-  if (!data.data) {
-    throw new Error("Failed to parse customer assignment response");
-  }
-  return data.data as CustomerAssignment;
-}
-
-/**
- * Updates an existing customer assignment
- */
-export async function updateCustomerAssignment(
-  id: string,
-  assignmentData: UpdateCustomerAssignmentRequest
-): Promise<CustomerAssignment> {
-  const response = await apiFetch(
-    `${apiConfig.baseUrl}/v1/customer-assignments/${id}`,
-    {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(assignmentData),
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || "Failed to update customer assignment");
-  }
-
-  const data = await response.json();
-  if (!data.data) {
-    throw new Error("Failed to parse customer assignment response");
-  }
-  return data.data as CustomerAssignment;
-}
-
-/**
- * Deletes a customer assignment
- */
-export async function deleteCustomerAssignment(id: string): Promise<void> {
-  const response = await apiFetch(
-    `${apiConfig.baseUrl}/v1/customer-assignments/${id}`,
-    {
-      method: "DELETE",
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || "Failed to delete customer assignment");
-  }
-}
-
-// ============================================================================
-// Site Assignment API
-// ============================================================================
-
-/**
- * Lists site assignments for a specific site
- */
-export async function listSiteAssignments(
-  siteId: string,
-  activeOnly?: boolean
-): Promise<SiteAssignment[]> {
-  const searchParams = new URLSearchParams();
-
-  if (activeOnly !== undefined) {
-    searchParams.append("active_only", activeOnly ? "1" : "0");
-  }
-
-  const response = await apiFetch(
-    `/v1/sites/${siteId}/assignments?${searchParams.toString()}`
-  );
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || "Failed to list site assignments");
-  }
-
-  const data = await response.json();
-  return (data.data || []) as SiteAssignment[];
-}
-
-/**
- * Creates a new site assignment
- */
-export async function createSiteAssignment(
-  siteId: string,
-  assignmentData: CreateSiteAssignmentRequest
-): Promise<SiteAssignment> {
-  const response = await apiFetch(
-    `${apiConfig.baseUrl}/v1/sites/${siteId}/assignments`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(assignmentData),
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || "Failed to create site assignment");
-  }
-
-  const data = await response.json();
-  if (!data.data) {
-    throw new Error("Failed to parse site assignment response");
-  }
-  return data.data as SiteAssignment;
-}
-
-/**
- * Updates an existing site assignment
- */
-export async function updateSiteAssignment(
-  id: string,
-  assignmentData: UpdateSiteAssignmentRequest
-): Promise<SiteAssignment> {
-  const response = await apiFetch(
-    `${apiConfig.baseUrl}/v1/site-assignments/${id}`,
-    {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(assignmentData),
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || "Failed to update site assignment");
-  }
-
-  const data = await response.json();
-  if (!data.data) {
-    throw new Error("Failed to parse site assignment response");
-  }
-  return data.data as SiteAssignment;
-}
-
-/**
- * Deletes a site assignment
- */
-export async function deleteSiteAssignment(id: string): Promise<void> {
-  const response = await apiFetch(
-    `${apiConfig.baseUrl}/v1/site-assignments/${id}`,
-    {
-      method: "DELETE",
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || "Failed to delete site assignment");
-  }
-}
-
-// ============================================================================
 // Cost Center API
 // ============================================================================
 
@@ -854,48 +638,4 @@ export async function deleteCostCenter(
       .catch(() => ({ message: response.statusText }));
     throw new Error(error.message || "Failed to delete cost center");
   }
-}
-
-// ============================================================================
-// User Assignments API (My assignments)
-// ============================================================================
-
-/**
- * Gets customer assignments for the authenticated user
- */
-export async function getMyCustomerAssignments(): Promise<
-  CustomerAssignment[]
-> {
-  const response = await apiFetch(
-    `${apiConfig.baseUrl}/v1/me/customer-assignments`
-  );
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || "Failed to get user customer assignments");
-  }
-
-  const data = await response.json();
-  return (data.data || []) as CustomerAssignment[];
-}
-
-/**
- * Gets site assignments for the authenticated user
- */
-export async function getMySiteAssignments(): Promise<SiteAssignment[]> {
-  const response = await apiFetch(
-    `${apiConfig.baseUrl}/v1/me/site-assignments`
-  );
-
-  if (!response.ok) {
-    const error = await response
-      .json()
-      .catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || "Failed to get user site assignments");
-  }
-
-  const data = await response.json();
-  return (data.data || []) as SiteAssignment[];
 }

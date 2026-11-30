@@ -59,8 +59,6 @@ function draftToAddressEntry(
       return { ...value, supplement: nextFieldValue };
     case "country":
       return { ...value, country: nextFieldValue };
-    case "state":
-      return value;
   }
 }
 

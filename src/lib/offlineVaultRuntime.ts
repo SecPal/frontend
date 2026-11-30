@@ -6,7 +6,6 @@ interface OfflineVaultSessionRuntime {
 }
 
 let activeOfflineVaultSession: OfflineVaultSessionRuntime | null = null;
-let vaultOrgUnitIndexEnsured = false;
 let recentAuthVaultKeyMaterials: string[] = [];
 const RECENT_AUTH_VAULT_KEY_MATERIALS_MAX = 3;
 
@@ -28,7 +27,6 @@ export function clearActiveOfflineVaultSession(): void {
   }
 
   activeOfflineVaultSession = null;
-  vaultOrgUnitIndexEnsured = false;
 }
 
 export function rememberAuthVaultKeyMaterial(
@@ -52,12 +50,4 @@ export function getRecentAuthVaultKeyMaterials(): string[] {
 
 export function clearRecentAuthVaultKeyMaterials(): void {
   recentAuthVaultKeyMaterials = [];
-}
-
-export function isVaultOrgUnitIndexEnsured(): boolean {
-  return vaultOrgUnitIndexEnsured;
-}
-
-export function markVaultOrgUnitIndexEnsured(): void {
-  vaultOrgUnitIndexEnsured = true;
 }

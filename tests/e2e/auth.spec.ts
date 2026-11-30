@@ -155,7 +155,6 @@ test.describe("Authentication", () => {
               emailVerified: true,
               roles: ["Manager"],
               permissions: [],
-              hasOrganizationalScopes: true,
               hasCustomerAccess: true,
               hasSiteAccess: true,
             },

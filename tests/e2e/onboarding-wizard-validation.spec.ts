@@ -3,6 +3,11 @@
 
 import { expect, test } from "./auth.setup";
 import { isRemoteE2ETarget } from "./auth-helpers";
+import {
+  installMockAuthRoutes,
+  offlineLiveMockUser,
+  selectedMembershipFixture,
+} from "./offline-live-helpers";
 
 const countryTemplate = {
   id: "template-country",
@@ -49,9 +54,11 @@ const finalTemplate = {
   can_be_edited: false,
 };
 
+const onboardingEmployeeId = "0193c0c4-9c00-7000-8000-000000000033";
+
 const countrySubmission = {
   id: "submission-country",
-  employee_id: "employee-1",
+  employee_id: onboardingEmployeeId,
   form_template_id: countryTemplate.id,
   form_data: {
     country_code: "DE",
@@ -63,7 +70,7 @@ const countrySubmission = {
 
 const finalSubmission = {
   id: "submission-final",
-  employee_id: "employee-1",
+  employee_id: onboardingEmployeeId,
   form_template_id: finalTemplate.id,
   form_data: {
     legal_name: "Jane Doe",
@@ -73,13 +80,6 @@ const finalSubmission = {
   updated_at: "2026-05-01T00:00:00Z",
 };
 
-const onboardingEmployee = {
-  id: "employee-1",
-  first_name: "Jane",
-  last_name: "Doe",
-  contract_start_date: "2026-05-01",
-  status: "pre_contract",
-};
 const onboardingNationalities = [
   { code: "DE", name: "German" },
   { code: "TR", name: "Turkish" },
@@ -118,7 +118,7 @@ const personalInformationTemplate = {
 
 const personalInformationSubmission = {
   id: "submission-personal-information",
-  employee_id: onboardingEmployee.id,
+  employee_id: onboardingEmployeeId,
   form_template_id: personalInformationTemplate.id,
   form_data: {
     gender: "female",
@@ -194,19 +194,25 @@ async function installWizardValidationRoutes(
     });
   });
 
-  await context.route("**/v1/employees/*", async (route) => {
-    if (route.request().method() !== "GET") {
-      await route.fallback();
-      return;
-    }
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        data: onboardingEmployee,
-      }),
-    });
+  await installMockAuthRoutes(context, offlineLiveMockUser, {
+    ...selectedMembershipFixture,
+    memberships: selectedMembershipFixture.memberships.map((member) => ({
+      ...member,
+      employee_id: onboardingEmployeeId,
+    })),
   });
+  await context.route("**/v1/onboarding/steps", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          employee_id: onboardingEmployeeId,
+          status: "pre_contract",
+          employment_start: { status: "available", date: "2026-05-01" },
+        },
+      },
+      headers: { "cache-control": "no-store" },
+    })
+  );
 
   await context.route("**/v1/onboarding/nationalities", async (route) => {
     await route.fulfill({

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -18,40 +18,11 @@ import {
   CustomerSiteFormCheckboxField as FormCheckboxField,
   CustomerSitePageTitle as PageTitle,
 } from "@/ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/ui/select";
 import { AddressAutocompleteFields } from "@/components/AddressAutocompleteFields";
 import { AddressCountryField } from "@/components/AddressCountryField";
-import { CustomerEstablishmentFields } from "@/components/CustomerEstablishmentFields";
-import type { CustomerEstablishmentFormValue } from "@/components/CustomerEstablishmentFields";
 import { emptyBusinessAddress } from "@/lib/businessAddress";
-import type {
-  CreateCustomerRequest,
-  EstablishmentLookup,
-  LegalEntityLookup,
-} from "@/types/api/customers";
-import { createCustomer, deleteCustomer } from "../../services/customersApi";
-import { listCustomerLegalEntities } from "../../services/customerLegalEntitiesApi";
-import {
-  createCustomerEstablishment,
-  listEstablishmentLookups,
-} from "../../services/customerDomainApi";
-
-function emptyAssignment(): CustomerEstablishmentFormValue {
-  return {
-    key: crypto.randomUUID(),
-    establishment_id: "",
-    contact_name: "",
-    email: "",
-    phone: "",
-    comments: "",
-  };
-}
+import type { CreateCustomerRequest } from "@/types/api/customers";
+import { createCustomer } from "../../services/customersApi";
 
 function optional(value: string): string | null {
   return value.trim() || null;
@@ -60,134 +31,24 @@ function optional(value: string): string | null {
 export default function CustomerCreate() {
   const navigate = useNavigate();
   const { _ } = useLingui();
-  const [legalEntities, setLegalEntities] = useState<LegalEntityLookup[]>([]);
-  const [establishments, setEstablishments] = useState<EstablishmentLookup[]>(
-    []
-  );
-  const [lookupError, setLookupError] = useState<string | null>(null);
-  const [loadingLegalEntities, setLoadingLegalEntities] = useState(true);
-  const [loadingEstablishments, setLoadingEstablishments] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [assignments, setAssignments] = useState([emptyAssignment()]);
   const [form, setForm] = useState<CreateCustomerRequest>({
-    legal_entity_id: "",
     name: "",
     vat_id: null,
     billing_address: emptyBusinessAddress,
     is_active: true,
   });
-  const selectedLegalEntityId =
-    form.legal_entity_id ||
-    (legalEntities.length === 1 ? legalEntities[0]!.id : "");
-  const loadingLookups = loadingLegalEntities || loadingEstablishments;
-
-  useEffect(() => {
-    let cancelled = false;
-    listCustomerLegalEntities()
-      .then((items) => {
-        if (cancelled) return;
-        setLegalEntities(items);
-        if (items.length === 1) setLoadingEstablishments(true);
-        setLookupError(null);
-      })
-      .catch((error: unknown) => {
-        if (!cancelled)
-          setLookupError(
-            error instanceof Error
-              ? error.message
-              : _(msg`Failed to load legal entities`)
-          );
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingLegalEntities(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [_]);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!selectedLegalEntityId) return;
-    listEstablishmentLookups(selectedLegalEntityId)
-      .then((items) => {
-        if (!cancelled) {
-          setEstablishments(items);
-          setLookupError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled)
-          setLookupError(
-            error instanceof Error
-              ? error.message
-              : _(msg`Failed to load establishments`)
-          );
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingEstablishments(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [_, selectedLegalEntityId]);
-
-  const assignmentIds = useMemo(
-    () =>
-      assignments
-        .map((assignment) => assignment.establishment_id)
-        .filter(Boolean),
-    [assignments]
-  );
-
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setSubmitError(null);
-    if (!selectedLegalEntityId || assignmentIds.length !== assignments.length) {
-      setSubmitError(
-        _(msg`Select a legal entity and at least one establishment.`)
-      );
-      return;
-    }
-    if (new Set(assignmentIds).size !== assignmentIds.length) {
-      setSubmitError(_(msg`Each establishment can only be assigned once.`));
-      return;
-    }
     setSaving(true);
     try {
       const customer = await createCustomer({
         ...form,
-        legal_entity_id: selectedLegalEntityId,
         name: form.name.trim(),
         vat_id: optional(form.vat_id ?? ""),
       });
-      try {
-        for (const assignment of assignments) {
-          await createCustomerEstablishment({
-            customer_id: customer.id,
-            establishment_id: assignment.establishment_id,
-            contact_name: optional(assignment.contact_name),
-            email: optional(assignment.email),
-            phone: optional(assignment.phone),
-            comments: optional(assignment.comments),
-          });
-        }
-      } catch (assignmentError) {
-        try {
-          await deleteCustomer(customer.id);
-        } catch {
-          navigate(`/customers/${customer.id}/edit`, {
-            state: {
-              recoveryError: _(
-                msg`The customer was created, but its establishment assignments could not be completed. Review and save the assignments again.`
-              ),
-            },
-          });
-          return;
-        }
-        throw assignmentError;
-      }
       navigate(`/customers/${customer.id}`);
     } catch (error) {
       setSubmitError(
@@ -205,44 +66,15 @@ export default function CustomerCreate() {
       <PageTitle className="mb-6">
         <Trans>New Customer</Trans>
       </PageTitle>
-      {(lookupError || submitError) && (
+      {submitError && (
         <Alert className="mb-4 border-destructive/30 bg-destructive/10 text-foreground">
           <AlertDescription className="text-destructive">
-            {submitError ?? lookupError}
+            {submitError}
           </AlertDescription>
         </Alert>
       )}
       <form onSubmit={handleSubmit} className="space-y-6">
         <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="customer-legal-entity">
-              <Trans>Legal Entity</Trans> *
-            </FieldLabel>
-            <Select
-              value={selectedLegalEntityId}
-              onValueChange={(value) => {
-                setEstablishments([]);
-                setAssignments([emptyAssignment()]);
-                setLoadingEstablishments(true);
-                setForm((current) => ({ ...current, legal_entity_id: value }));
-              }}
-            >
-              <SelectTrigger
-                id="customer-legal-entity"
-                aria-required="true"
-                disabled={loadingLookups || legalEntities.length === 1}
-              >
-                <SelectValue placeholder={_(msg`Select legal entity...`)} />
-              </SelectTrigger>
-              <SelectContent>
-                {legalEntities.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
           <Field>
             <FieldLabel htmlFor="customer-name">
               <Trans>Customer Name</Trans> *
@@ -306,39 +138,11 @@ export default function CustomerCreate() {
             />
           </FieldGroup>
         </section>
-        <section aria-labelledby="establishments-heading">
-          <PageTitle id="establishments-heading" level={2} className="mb-2">
-            <Trans>Establishments and local contacts</Trans>
-          </PageTitle>
-          <p className="mb-4 text-sm text-muted-foreground">
-            <Trans>
-              Contact details entered here apply only to the selected
-              establishment.
-            </Trans>
-          </p>
-          <CustomerEstablishmentFields
-            assignments={assignments}
-            establishments={establishments}
-            disabled={loadingLookups || !selectedLegalEntityId}
-            onChange={(key, value) =>
-              setAssignments((current) =>
-                current.map((item) => (item.key === key ? value : item))
-              )
-            }
-            onAdd={() =>
-              setAssignments((current) => [...current, emptyAssignment()])
-            }
-            onRemove={(key) =>
-              setAssignments((current) =>
-                current.filter((item) => item.key !== key)
-              )
-            }
-          />
-        </section>
+
         <FormCheckboxField>
           <Checkbox
             id="customer-is-active"
-            checked={form.is_active}
+            checked={form.is_active === true}
             onCheckedChange={(checked) =>
               setForm((current) => ({
                 ...current,
@@ -351,7 +155,7 @@ export default function CustomerCreate() {
           </FieldLabel>
         </FormCheckboxField>
         <div className="flex gap-4">
-          <Button type="submit" disabled={saving || loadingLookups}>
+          <Button type="submit" disabled={saving}>
             {saving ? (
               <Trans>Creating...</Trans>
             ) : (

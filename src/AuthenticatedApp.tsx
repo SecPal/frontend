@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { lazy, Suspense } from "react";
-import { Link, Navigate, Route, Routes } from "react-router";
+import { Link, Route, Routes } from "react-router";
 import { Trans } from "@lingui/react/macro";
 import { ApplicationLayout } from "./components/application-layout";
 import { UpdatePrompt } from "./components/UpdatePrompt";
@@ -339,14 +339,6 @@ export default function AuthenticatedApp() {
                 <ApplicationLayout>
                   <OrganizationPage />
                 </ApplicationLayout>
-              </AppFeatureRoute>
-            }
-          />
-          <Route
-            path="/organizational-units"
-            element={
-              <AppFeatureRoute feature="organization">
-                <Navigate to="/organization" replace />
               </AppFeatureRoute>
             }
           />

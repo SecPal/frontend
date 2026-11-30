@@ -10,9 +10,7 @@ import {
   type AnalyticsEvent,
   type EncryptedProfileRecord,
   type EncryptedVaultRecord,
-  type OrganizationalUnitCacheEntry,
   type VaultAnalyticsRecord,
-  type VaultOrganizationalUnitCacheRecord,
 } from "./db";
 import {
   AUTH_VAULT_LOCK_KEY,
@@ -26,8 +24,6 @@ import {
   clearRecentAuthVaultKeyMaterials,
   getActiveOfflineVaultSession,
   getRecentAuthVaultKeyMaterials,
-  isVaultOrgUnitIndexEnsured,
-  markVaultOrgUnitIndexEnsured,
   rememberAuthVaultKeyMaterial,
   setActiveOfflineVaultSession,
 } from "./offlineVaultRuntime";
@@ -56,7 +52,6 @@ const VAULT_RECORD_IV_BYTES = 12;
 const VAULT_RECORD_TAG_BYTES = 16;
 const NATIVE_VAULT_WRAPPING_KEY_ID = "native-auth-vault";
 const PROFILE_RECORD_ID = "profile";
-const ROOT_ORGANIZATIONAL_UNIT_PARENT_LOOKUP_KEY = "__root__";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -160,11 +155,6 @@ function throwIfVaultOperationCannotCommit(
 type VaultAnalyticsPayload = Omit<
   AnalyticsEvent,
   "id" | "synced" | "timestamp"
->;
-
-type VaultOrganizationalUnitIndexFields = Pick<
-  VaultOrganizationalUnitCacheRecord,
-  "type" | "parent_id" | "parentLookupKey"
 >;
 
 function isAuthVaultStateEnvelopeV1(
@@ -524,18 +514,12 @@ export async function clearOfflineVaultTables(
   throwIfVaultOperationAborted(options.signal);
 
   await runAuthStateTransaction(
-    [
-      db.vaultProfile,
-      db.vaultWrappingKeys,
-      db.vaultAnalytics,
-      db.vaultOrganizationalUnitCache,
-    ],
+    [db.vaultProfile, db.vaultWrappingKeys, db.vaultAnalytics],
     async () => {
       await Promise.all([
         db.vaultProfile.clear(),
         db.vaultWrappingKeys.clear(),
         db.vaultAnalytics.clear(),
-        db.vaultOrganizationalUnitCache.clear(),
       ]);
     },
     options.signal
@@ -548,22 +532,13 @@ export async function clearInvalidOfflineVaultArtifacts(
   await ensureVaultDatabaseOpen(options.signal);
   throwIfVaultOperationAborted(options.signal);
   await runAuthStateTransaction(
-    [
-      db.vaultProfile,
-      db.vaultWrappingKeys,
-      db.vaultAnalytics,
-      db.vaultOrganizationalUnitCache,
-      db.analytics,
-      db.organizationalUnitCache,
-    ],
+    [db.vaultProfile, db.vaultWrappingKeys, db.vaultAnalytics, db.analytics],
     async () => {
       await Promise.all([
         db.vaultProfile.clear(),
         db.vaultWrappingKeys.clear(),
         db.vaultAnalytics.clear(),
-        db.vaultOrganizationalUnitCache.clear(),
         db.analytics.clear(),
-        db.organizationalUnitCache.clear(),
       ]);
     },
     options.signal
@@ -1307,54 +1282,6 @@ async function decryptVaultRecord<T>(
   }
 }
 
-function getVaultOrganizationalUnitParentLookupKey(
-  parentId: string | null | undefined
-): string {
-  return parentId ?? ROOT_ORGANIZATIONAL_UNIT_PARENT_LOOKUP_KEY;
-}
-
-function buildVaultOrganizationalUnitIndexFields(
-  unit: Pick<OrganizationalUnitCacheEntry, "type" | "parent_id">
-): VaultOrganizationalUnitIndexFields {
-  return {
-    type: unit.type,
-    parent_id: unit.parent_id ?? null,
-    parentLookupKey: getVaultOrganizationalUnitParentLookupKey(unit.parent_id),
-  };
-}
-
-function needsVaultOrganizationalUnitIndexBackfill(
-  record: VaultOrganizationalUnitCacheRecord
-): boolean {
-  return (
-    typeof record.type !== "string" ||
-    record.parent_id === undefined ||
-    typeof record.parentLookupKey !== "string"
-  );
-}
-
-async function decryptVaultOrganizationalUnitRecord(
-  record: VaultOrganizationalUnitCacheRecord,
-  session: VaultSession
-): Promise<OrganizationalUnitCacheEntry | null> {
-  const decryptedRecord =
-    await decryptVaultRecord<OrganizationalUnitCacheEntry>(
-      record,
-      "organizationalUnitCache",
-      session
-    );
-
-  if (!decryptedRecord) {
-    return null;
-  }
-
-  return {
-    ...decryptedRecord,
-    cachedAt: record.cachedAt,
-    lastSynced: record.lastSynced,
-  };
-}
-
 function observeVaultSession(
   session: VaultSession,
   owner: AuthLifecycleOwner
@@ -1391,105 +1318,6 @@ async function writeForVaultSession<T>(
       signal
     );
   });
-}
-
-async function decryptVaultOrganizationalUnitRecords(
-  records: VaultOrganizationalUnitCacheRecord[],
-  session: VaultSession,
-  isCurrent: () => boolean
-): Promise<OrganizationalUnitCacheEntry[]> {
-  const invalidIds: string[] = [];
-  const decryptedRecords = await Promise.all(
-    records.map(async (record) => {
-      const decryptedRecord = await decryptVaultOrganizationalUnitRecord(
-        record,
-        session
-      );
-
-      if (!decryptedRecord) {
-        invalidIds.push(record.id);
-        return null;
-      }
-
-      return decryptedRecord;
-    })
-  );
-
-  if (invalidIds.length > 0) {
-    await writeForVaultSession(
-      isCurrent,
-      [db.vaultOrganizationalUnitCache],
-      () => db.vaultOrganizationalUnitCache.bulkDelete(invalidIds)
-    );
-  }
-
-  return isCurrent()
-    ? decryptedRecords.filter(
-        (record): record is OrganizationalUnitCacheEntry => record !== null
-      )
-    : [];
-}
-
-async function ensureVaultOrganizationalUnitIndexes(
-  session: VaultSession,
-  isCurrent: () => boolean
-): Promise<void> {
-  if (isVaultOrgUnitIndexEnsured()) {
-    return;
-  }
-
-  const legacyRecords = await db.vaultOrganizationalUnitCache
-    .filter(needsVaultOrganizationalUnitIndexBackfill)
-    .toArray();
-
-  if (legacyRecords.length === 0) {
-    if (isCurrent()) {
-      markVaultOrgUnitIndexEnsured();
-    }
-    return;
-  }
-
-  const updates: Array<{
-    key: string;
-    changes: VaultOrganizationalUnitIndexFields;
-  }> = [];
-  const invalidIds: string[] = [];
-
-  await Promise.all(
-    legacyRecords.map(async (record) => {
-      const decryptedRecord = await decryptVaultOrganizationalUnitRecord(
-        record,
-        session
-      );
-
-      if (!decryptedRecord) {
-        invalidIds.push(record.id);
-        return;
-      }
-
-      updates.push({
-        key: record.id,
-        changes: buildVaultOrganizationalUnitIndexFields(decryptedRecord),
-      });
-    })
-  );
-
-  await writeForVaultSession(
-    isCurrent,
-    [db.vaultOrganizationalUnitCache],
-    async () => {
-      if (updates.length > 0) {
-        await db.vaultOrganizationalUnitCache.bulkUpdate(updates);
-      }
-      if (invalidIds.length > 0) {
-        await db.vaultOrganizationalUnitCache.bulkDelete(invalidIds);
-      }
-    }
-  );
-
-  if (isCurrent()) {
-    markVaultOrgUnitIndexEnsured();
-  }
 }
 
 async function reuseRewrappedBrowserVault(
@@ -2047,60 +1875,6 @@ async function migrateLegacyAnalyticsRecords(
   }
 }
 
-async function buildLegacyOrganizationalUnitMigrationRecords(
-  session: VaultSession,
-  signal?: AbortSignal
-): Promise<VaultOrganizationalUnitCacheRecord[]> {
-  throwIfVaultOperationAborted(signal);
-
-  const legacyRecords = await awaitVaultOperation(
-    db.organizationalUnitCache.toArray(),
-    signal
-  );
-  throwIfVaultOperationAborted(signal);
-
-  const encryptedRecords = await Promise.all(
-    legacyRecords.map(async (record) => {
-      const encryptedPayload = await encryptVaultRecord(
-        record,
-        "organizationalUnitCache",
-        record.id,
-        session
-      );
-
-      return {
-        id: record.id,
-        ...buildVaultOrganizationalUnitIndexFields(record),
-        cachedAt: record.cachedAt,
-        lastSynced: record.lastSynced,
-        ...encryptedPayload,
-      } satisfies VaultOrganizationalUnitCacheRecord;
-    })
-  );
-  throwIfVaultOperationAborted(signal);
-
-  return encryptedRecords;
-}
-
-async function migrateLegacyOrganizationalUnitRecords(
-  session: VaultSession,
-  isCurrent: () => boolean
-): Promise<void> {
-  await ensureVaultDatabaseOpen();
-  const encryptedRecords =
-    await buildLegacyOrganizationalUnitMigrationRecords(session);
-  if (encryptedRecords.length > 0) {
-    await writeForVaultSession(
-      isCurrent,
-      [db.vaultOrganizationalUnitCache, db.organizationalUnitCache],
-      async () => {
-        await db.vaultOrganizationalUnitCache.bulkPut(encryptedRecords);
-        await db.organizationalUnitCache.clear();
-      }
-    );
-  }
-}
-
 async function persistInitialVaultRecords(
   user: PersistedAuthUser,
   session: VaultSession,
@@ -2110,22 +1884,14 @@ async function persistInitialVaultRecords(
   await ensureVaultDatabaseOpen(signal);
   throwIfVaultOperationCannotCommit(signal, shouldCommit);
 
-  const [profileRecord, analyticsRecords, organizationalUnitRecords] =
-    await Promise.all([
-      buildEncryptedProfileRecord(user, session, signal),
-      buildLegacyAnalyticsMigrationRecords(session, signal),
-      buildLegacyOrganizationalUnitMigrationRecords(session, signal),
-    ]);
+  const [profileRecord, analyticsRecords] = await Promise.all([
+    buildEncryptedProfileRecord(user, session, signal),
+    buildLegacyAnalyticsMigrationRecords(session, signal),
+  ]);
   throwIfVaultOperationCannotCommit(signal, shouldCommit);
 
   await runAuthStateTransaction(
-    [
-      db.vaultProfile,
-      db.vaultAnalytics,
-      db.analytics,
-      db.vaultOrganizationalUnitCache,
-      db.organizationalUnitCache,
-    ],
+    [db.vaultProfile, db.vaultAnalytics, db.analytics],
     async () => {
       throwIfVaultOperationCannotCommit(signal, shouldCommit);
       await awaitVaultOperation(db.vaultProfile.put(profileRecord), signal);
@@ -2138,16 +1904,6 @@ async function persistInitialVaultRecords(
         );
         throwIfVaultOperationCannotCommit(signal, shouldCommit);
         await awaitVaultOperation(db.analytics.clear(), signal);
-        throwIfVaultOperationCannotCommit(signal, shouldCommit);
-      }
-
-      if (organizationalUnitRecords.length > 0) {
-        await awaitVaultOperation(
-          db.vaultOrganizationalUnitCache.bulkPut(organizationalUnitRecords),
-          signal
-        );
-        throwIfVaultOperationCannotCommit(signal, shouldCommit);
-        await awaitVaultOperation(db.organizationalUnitCache.clear(), signal);
         throwIfVaultOperationCannotCommit(signal, shouldCommit);
       }
 
@@ -2420,162 +2176,4 @@ export async function clearOldVaultAnalyticsEvents(
     .equals(1)
     .and((record) => record.timestamp < olderThanTimestamp)
     .delete();
-}
-
-export async function saveVaultOrganizationalUnit(
-  unit: OrganizationalUnitCacheEntry
-): Promise<void> {
-  const owner = authLifecycle.current();
-  const session = await ensureOfflineVaultSession(owner.signal);
-
-  if (!session) {
-    throw new Error("Offline vault is not available.");
-  }
-
-  const isCurrent = observeVaultSession(session, owner);
-  await ensureVaultDatabaseOpen();
-
-  const encryptedPayload = await encryptVaultRecord(
-    unit,
-    "organizationalUnitCache",
-    unit.id,
-    session
-  );
-
-  await writeForVaultSession(isCurrent, [db.vaultOrganizationalUnitCache], () =>
-    db.vaultOrganizationalUnitCache.put({
-      id: unit.id,
-      ...buildVaultOrganizationalUnitIndexFields(unit),
-      cachedAt: unit.cachedAt,
-      lastSynced: unit.lastSynced,
-      ...encryptedPayload,
-    })
-  );
-}
-
-export async function getVaultOrganizationalUnit(
-  id: string
-): Promise<OrganizationalUnitCacheEntry | undefined> {
-  const owner = authLifecycle.current();
-  const session = await ensureOfflineVaultSession(owner.signal);
-
-  if (!session) {
-    return undefined;
-  }
-
-  const isCurrent = observeVaultSession(session, owner);
-  await ensureVaultDatabaseOpen();
-
-  await migrateLegacyOrganizationalUnitRecords(session, isCurrent);
-
-  const record = await db.vaultOrganizationalUnitCache.get(id);
-
-  if (!record || !isCurrent()) {
-    return undefined;
-  }
-
-  const decryptedRecord = await decryptVaultOrganizationalUnitRecord(
-    record,
-    session
-  );
-
-  if (!decryptedRecord) {
-    await writeForVaultSession(
-      isCurrent,
-      [db.vaultOrganizationalUnitCache],
-      () => db.vaultOrganizationalUnitCache.delete(id)
-    );
-    return undefined;
-  }
-
-  return isCurrent() ? decryptedRecord : undefined;
-}
-
-export async function listVaultOrganizationalUnits(): Promise<
-  OrganizationalUnitCacheEntry[]
-> {
-  const owner = authLifecycle.current();
-  const session = await ensureOfflineVaultSession(owner.signal);
-
-  if (!session) {
-    return [];
-  }
-
-  const isCurrent = observeVaultSession(session, owner);
-  await ensureVaultDatabaseOpen();
-
-  await migrateLegacyOrganizationalUnitRecords(session, isCurrent);
-
-  return decryptVaultOrganizationalUnitRecords(
-    await db.vaultOrganizationalUnitCache.toArray(),
-    session,
-    isCurrent
-  );
-}
-
-export async function listVaultOrganizationalUnitsByType(
-  type: OrganizationalUnitCacheEntry["type"]
-): Promise<OrganizationalUnitCacheEntry[]> {
-  const owner = authLifecycle.current();
-  const session = await ensureOfflineVaultSession(owner.signal);
-
-  if (!session) {
-    return [];
-  }
-
-  const isCurrent = observeVaultSession(session, owner);
-  await ensureVaultDatabaseOpen();
-
-  await migrateLegacyOrganizationalUnitRecords(session, isCurrent);
-  await ensureVaultOrganizationalUnitIndexes(session, isCurrent);
-
-  return decryptVaultOrganizationalUnitRecords(
-    await db.vaultOrganizationalUnitCache.where("type").equals(type).toArray(),
-    session,
-    isCurrent
-  );
-}
-
-export async function listVaultOrganizationalUnitsByParent(
-  parentId: string | null
-): Promise<OrganizationalUnitCacheEntry[]> {
-  const owner = authLifecycle.current();
-  const session = await ensureOfflineVaultSession(owner.signal);
-
-  if (!session) {
-    return [];
-  }
-
-  const isCurrent = observeVaultSession(session, owner);
-  await ensureVaultDatabaseOpen();
-
-  await migrateLegacyOrganizationalUnitRecords(session, isCurrent);
-  await ensureVaultOrganizationalUnitIndexes(session, isCurrent);
-
-  return decryptVaultOrganizationalUnitRecords(
-    await db.vaultOrganizationalUnitCache
-      .where("parentLookupKey")
-      .equals(getVaultOrganizationalUnitParentLookupKey(parentId))
-      .toArray(),
-    session,
-    isCurrent
-  );
-}
-
-export async function deleteVaultOrganizationalUnit(id: string): Promise<void> {
-  await ensureVaultDatabaseOpen();
-
-  await Promise.all([
-    db.vaultOrganizationalUnitCache.delete(id),
-    db.organizationalUnitCache.delete(id),
-  ]);
-}
-
-export async function clearVaultOrganizationalUnits(): Promise<void> {
-  await ensureVaultDatabaseOpen();
-
-  await Promise.all([
-    db.vaultOrganizationalUnitCache.clear(),
-    db.organizationalUnitCache.clear(),
-  ]);
 }

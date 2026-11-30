@@ -1004,9 +1004,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * Check if user has any organizational scopes
    * (required for Organization and Customer management)
    */
-  const hasOrganizationalAccess = useCallback((): boolean => {
-    return user?.hasOrganizationalScopes ?? false;
-  }, [user]);
 
   useEffect(() => {
     if (!user) {
@@ -1728,7 +1725,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       hidePrivacyShield,
       retryBootstrap,
       hasPermission,
-      hasOrganizationalAccess,
       isVaultLocked,
     }),
     [
@@ -1751,7 +1747,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       hidePrivacyShield,
       retryBootstrap,
       hasPermission,
-      hasOrganizationalAccess,
       isVaultLocked,
     ]
   );

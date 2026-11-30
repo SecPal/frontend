@@ -5,8 +5,8 @@ import { expect, test } from "@playwright/test";
 import {
   buildOfflineLiveMockUser,
   installMockAuthRoutes,
-  installMockOrganizationRoutes,
-  installStoredMockBrowserSession,
+  installMockEstablishmentRoutes,
+  offlineLiveMockEstablishment,
   loginWithMockedBrowserSession,
 } from "./offline-live-helpers";
 import { installStrictCspAudit } from "./strict-csp-audit";
@@ -15,34 +15,35 @@ test("runs the production PWA without CSP violations", async ({ page }) => {
   test.setTimeout(60_000);
   const pageErrors: string[] = [];
   const resourceFailures: string[] = [];
-  const authenticatedUser = buildOfflineLiveMockUser({
-    permissions: [
-      "employee.create",
-      "employee.read",
-      "employees.create",
-      "employees.read",
-      "organization.*",
-    ],
-  });
+  const authenticatedUser = buildOfflineLiveMockUser();
 
-  await installMockAuthRoutes(page.context(), authenticatedUser, {
-    preference: "ask",
-    memberships: [
-      {
-        membership_id: "0193c0c4-9c00-7000-8000-000000000001",
-        tenant_name: "Workspace One",
-        status: "active",
-        selected: false,
-      },
-      {
-        membership_id: "0193c0c4-9c00-7000-8000-000000000002",
-        tenant_name: "Workspace Two",
-        status: "active",
-        selected: false,
-      },
-    ],
-  });
-  await installMockOrganizationRoutes(page.context());
+  await installMockAuthRoutes(
+    page.context(),
+    authenticatedUser,
+    {
+      preference: "ask",
+      memberships: [
+        {
+          membership_id: "0193c0c4-9c00-7000-8000-000000000001",
+          tenant_name: "Workspace One",
+          employee_id: "0193c0c4-9c00-7000-8000-000000000033",
+          status: "active",
+          selected: false,
+        },
+        {
+          membership_id: "0193c0c4-9c00-7000-8000-000000000002",
+          tenant_name: "Workspace Two",
+          status: "active",
+          selected: false,
+        },
+      ],
+    },
+    {
+      collections: { establishments: "scoped", employees: "tenant" },
+      targetlessActions: ["employees.create"],
+    }
+  );
+  await installMockEstablishmentRoutes(page.context());
   const onboardingTemplate = {
     id: "csp-template",
     name: "CSP browser contract",
@@ -93,26 +94,18 @@ test("runs the production PWA without CSP violations", async ({ page }) => {
       body: JSON.stringify({ data: [] }),
     })
   );
-  await page.context().route("**/v1/lookups/legal-entities", (route) =>
+  await page.context().route("**/v1/onboarding/steps", (route) =>
     route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        data: [{ id: "legal-entity-1", name: "SecPal Test GmbH" }],
-      }),
+      json: {
+        data: {
+          employee_id: "0193c0c4-9c00-7000-8000-000000000033",
+          status: "pre_contract",
+          employment_start: { status: "available", date: "2027-01-05" },
+        },
+      },
+      headers: { "cache-control": "no-store" },
     })
   );
-  await page
-    .context()
-    .route("**/v1/lookups/legal-entities/*/establishments", (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          data: [{ id: "establishment-1", name: "Berlin" }],
-        }),
-      })
-    );
   const strictCspAudit = await installStrictCspAudit(page);
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("requestfailed", (request) => {
@@ -167,22 +160,10 @@ test("runs the production PWA without CSP violations", async ({ page }) => {
     page.getByRole("combobox", { name: /choose a workspace/i })
   ).toBeVisible();
 
-  // Exercise the existing native-bridge screens under the same strict Web
-  // policy as the membership-based browser session above.
-  await page.addInitScript((user) => {
-    Object.defineProperty(window, "SecPalNativeAuthBridge", {
-      configurable: true,
-      value: {
-        login: async () => ({ user }),
-        logout: async () => {},
-        getCurrentUser: async () => user,
-        isNetworkAvailable: async () => true,
-      },
-    });
-  }, authenticatedUser);
-  await installStoredMockBrowserSession(page, authenticatedUser);
-  await page.reload();
-  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("combobox", { name: /choose a workspace/i })
+    .selectOption({ label: "Workspace One" });
+  await page.getByRole("button", { name: /open workspace/i }).click();
   await expect(
     page.getByRole("heading", { name: /welcome to secpal/i })
   ).toBeVisible();
@@ -205,24 +186,11 @@ test("runs the production PWA without CSP violations", async ({ page }) => {
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
   await expect(
-    page.getByRole("heading", { name: /organization structure/i })
+    page.getByRole("heading", { name: /^establishments$/i })
   ).toBeVisible();
-  await page.getByRole("button", { name: /add root unit/i }).click();
-  const organizationDialog = page.getByRole("dialog", {
-    name: /create organizational unit/i,
-  });
-  await expect(organizationDialog).toBeVisible();
-  const assignableCheckbox = organizationDialog.getByRole("checkbox", {
-    name: /assignable for new assignments/i,
-  });
-  await assignableCheckbox.click();
-  await expect(assignableCheckbox).not.toBeChecked();
-  await organizationDialog
-    .getByRole("textbox", { name: /^name/i })
-    .fill("CSP Test Unit");
-  await page.keyboard.press("Escape");
-  await expect(organizationDialog).not.toBeVisible();
-
+  await expect(
+    page.getByRole("heading", { name: offlineLiveMockEstablishment.name })
+  ).toBeVisible();
   await page.evaluate(() => {
     window.history.pushState({}, "", "/employees/create");
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -230,12 +198,9 @@ test("runs the production PWA without CSP violations", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: /create new employee/i })
   ).toBeVisible();
-  const invitationSwitch = page.getByRole("switch", {
-    name: /send onboarding invitation/i,
-  });
-  await expect(invitationSwitch).toBeChecked();
-  await invitationSwitch.click();
-  await expect(invitationSwitch).not.toBeChecked();
+  const firstName = page.getByRole("textbox", { name: /first name/i });
+  await firstName.fill("CSP Test");
+  await expect(firstName).toHaveValue("CSP Test");
 
   await page.evaluate(() => {
     window.history.pushState({}, "", "/onboarding");

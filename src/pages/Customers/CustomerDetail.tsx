@@ -6,8 +6,14 @@
  * Epic #210 - Customer & Site Management
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useNavigate, useParams } from "react-router";
 import { msg } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { useLingui } from "@lingui/react";
@@ -16,16 +22,9 @@ import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import { SectionSkeleton } from "@/ui";
 import { deleteCustomer, getCustomer } from "../../services/customersApi";
-import {
-  listAllCustomerEstablishments,
-  listEstablishmentLookups,
-} from "../../services/customerDomainApi";
-import type {
-  Customer,
-  CustomerEstablishment,
-  CustomerTransactionalEditResult,
-  EstablishmentLookup,
-} from "@/types/api/customers";
+import type { Customer } from "@/types/api/customers";
+import { useResourceRead } from "@/hooks/useResourceRead";
+import { listEstablishments } from "@/services/establishmentApi";
 import {
   Alert,
   AlertDescription,
@@ -48,29 +47,10 @@ import {
 } from "@/ui";
 import { useUserCapabilities } from "../../hooks/useUserCapabilities";
 import { isSafeMailtoTarget, isSafeTelTarget } from "../../utils/safeUrl";
-import { useDomainAssignmentNames } from "../../hooks/useDomainAssignmentNames";
 import { formatStreetLine } from "@/lib/businessAddress";
 
 function getCustomerSitesCount(customer: Customer): number | null {
   return typeof customer.sites_count === "number" ? customer.sites_count : null;
-}
-
-function getCommittedCustomerProjection(
-  state: unknown,
-  customerId: string | undefined
-): CustomerTransactionalEditResult | null {
-  if (!state || typeof state !== "object" || !customerId) return null;
-  const committedCustomer = (state as { committedCustomer?: unknown })
-    .committedCustomer;
-  if (
-    !committedCustomer ||
-    typeof committedCustomer !== "object" ||
-    (committedCustomer as Customer).id !== customerId ||
-    !Array.isArray((committedCustomer as Customer).customer_establishments)
-  ) {
-    return null;
-  }
-  return committedCustomer as CustomerTransactionalEditResult;
 }
 
 function CustomerDetailSkeleton({ loadingLabel }: { loadingLabel: string }) {
@@ -88,39 +68,27 @@ export default function CustomerDetail() {
   const capabilities = useUserCapabilities();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
   const activeRouteId = useRef(id);
-  const committedProjection = useRef<CustomerTransactionalEditResult | null>(
-    getCommittedCustomerProjection(location.state, id)
-  );
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [customerEstablishments, setCustomerEstablishments] = useState<
-    CustomerEstablishment[] | null
-  >(null);
-  const [establishmentLookups, setEstablishmentLookups] = useState<
-    EstablishmentLookup[]
-  >([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [assignmentLoading, setAssignmentLoading] = useState(false);
-  const [assignmentLoadError, setAssignmentLoadError] = useState<string | null>(
-    null
-  );
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const domainNames = useDomainAssignmentNames(
-    customer ? [{ legal_entity_id: customer.legal_entity_id }] : []
+  const customerEstablishments =
+    customer?.id === id ? customer?.customer_establishments : undefined;
+  const canLoadNames =
+    capabilities.organization && Boolean(customerEstablishments?.length);
+  const readEstablishments = useCallback(
+    (signal: AbortSignal) =>
+      canLoadNames ? listEstablishments(signal) : Promise.resolve([]),
+    [canLoadNames]
   );
+  const establishments = useResourceRead(readEstablishments);
 
   useLayoutEffect(() => {
     activeRouteId.current = id;
-    const nextProjection = getCommittedCustomerProjection(location.state, id);
-    if (nextProjection) committedProjection.current = nextProjection;
-    else if (committedProjection.current?.id !== id) {
-      committedProjection.current = null;
-    }
-  }, [id, location.state]);
+  }, [id]);
 
   useEffect(() => {
     // Capture a per-`id` cancellation flag so that a slow fetch for the
@@ -140,12 +108,8 @@ export default function CustomerDetail() {
       // new fetch resolved, letting a user act on the wrong record
       // during that window.
       setCustomer(null);
-      setCustomerEstablishments(null);
-      setEstablishmentLookups([]);
       setLoading(true);
       setLoadError(null);
-      setAssignmentLoading(false);
-      setAssignmentLoadError(null);
       setShowDeleteDialog(false);
       setDeleteError(null);
       setDeleting(false);
@@ -153,60 +117,10 @@ export default function CustomerDetail() {
         setLoading(false);
         return;
       }
-      const projectedCustomer =
-        committedProjection.current?.id === id
-          ? committedProjection.current
-          : null;
-      committedProjection.current = null;
-      if (projectedCustomer) {
-        setCustomer(projectedCustomer);
-        setCustomerEstablishments(projectedCustomer.customer_establishments);
-        setLoading(false);
-        navigate(
-          {
-            pathname: location.pathname,
-            search: location.search,
-            hash: location.hash,
-          },
-          { replace: true, state: null }
-        );
-        try {
-          const lookups = await listEstablishmentLookups(
-            projectedCustomer.legal_entity_id
-          );
-          if (!cancelled) setEstablishmentLookups(lookups);
-        } catch {
-          if (!cancelled) {
-            setAssignmentLoadError(
-              _(msg`Some establishment details could not be loaded.`)
-            );
-          }
-        }
-        return;
-      }
       try {
         const data = await getCustomer(id);
         if (cancelled) return;
         setCustomer(data);
-        setLoading(false);
-        setAssignmentLoading(true);
-
-        const [links, lookups] = await Promise.allSettled([
-          listAllCustomerEstablishments({ customer_id: id }),
-          listEstablishmentLookups(data.legal_entity_id),
-        ]);
-        if (cancelled) return;
-        if (links.status === "fulfilled") {
-          setCustomerEstablishments(links.value);
-        }
-        if (lookups.status === "fulfilled") {
-          setEstablishmentLookups(lookups.value);
-        }
-        if (links.status === "rejected" || lookups.status === "rejected") {
-          setAssignmentLoadError(
-            _(msg`Some establishment details could not be loaded.`)
-          );
-        }
       } catch (err) {
         if (cancelled) return;
         setLoadError(
@@ -215,7 +129,6 @@ export default function CustomerDetail() {
       } finally {
         if (!cancelled) {
           setLoading(false);
-          setAssignmentLoading(false);
         }
       }
     }
@@ -223,7 +136,7 @@ export default function CustomerDetail() {
     return () => {
       cancelled = true;
     };
-  }, [_, id, location.hash, location.pathname, location.search, navigate]);
+  }, [_, id]);
 
   async function handleDelete() {
     if (!customer) return;
@@ -297,31 +210,6 @@ export default function CustomerDetail() {
 
       {customer ? (
         <div className="space-y-8">
-          {/* Legal Entity */}
-          <div>
-            <PageTitle level={2} className="mb-4">
-              <Trans>Legal Entity</Trans>
-            </PageTitle>
-            <DescriptionList>
-              <DescriptionTerm>
-                <Trans>Legal Entity</Trans>
-              </DescriptionTerm>
-              <DescriptionDetails>
-                {typeof customer.legal_entity_id === "string" &&
-                customer.legal_entity_id.trim().length > 0 ? (
-                  (domainNames.legalEntities[customer.legal_entity_id] ??
-                  customer.legal_entity_id)
-                ) : (
-                  <span className="text-destructive">
-                    <Trans>
-                      This customer requires a Legal Entity assignment.
-                    </Trans>
-                  </span>
-                )}
-              </DescriptionDetails>
-            </DescriptionList>
-          </div>
-
           {/* Billing Address */}
           <div>
             <PageTitle level={2} className="mb-4">
@@ -376,28 +264,23 @@ export default function CustomerDetail() {
                 These contact details apply only to their establishment.
               </Trans>
             </PageText>
-            {assignmentLoadError ? (
-              <Alert role="alert" className="mb-4">
-                <AlertDescription>{assignmentLoadError}</AlertDescription>
-              </Alert>
-            ) : null}
-            {assignmentLoading ? (
-              <SectionSkeleton
-                loadingLabel={_(msg`Loading establishment details`)}
-                rows={2}
-              />
-            ) : customerEstablishments ===
-              null ? null : customerEstablishments.length === 0 ? (
+            {customerEstablishments === undefined ? (
               <PageText>
-                <Trans>No establishments assigned.</Trans>
+                <Trans>Establishment contacts are unavailable.</Trans>
+              </PageText>
+            ) : customerEstablishments.length === 0 ? (
+              <PageText>
+                <Trans>No establishment contacts are visible.</Trans>
               </PageText>
             ) : (
               <div className="space-y-4">
                 {customerEstablishments.map((assignment) => {
                   const establishmentName =
-                    establishmentLookups.find(
-                      (lookup) => lookup.id === assignment.establishment_id
-                    )?.name ?? assignment.establishment_id;
+                    establishments.status === "ready"
+                      ? establishments.value.find(
+                          (item) => item.id === assignment.establishment_id
+                        )?.name
+                      : undefined;
                   return (
                     <section
                       key={assignment.id}
@@ -408,7 +291,8 @@ export default function CustomerDetail() {
                         id={`establishment-${assignment.id}`}
                         className="mb-3 font-semibold"
                       >
-                        {establishmentName}
+                        {establishmentName ??
+                          _(msg`Establishment details are unavailable.`)}
                       </h3>
                       <DescriptionList>
                         {assignment.contact_name ? (

@@ -8,12 +8,11 @@ import userEvent from "@testing-library/user-event";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Customer } from "@/types/api/customers";
+import type { CustomerTransactionalEditResult as Customer } from "@/types/api/customers";
 import CustomerDetail from "./CustomerDetail";
 import CustomerEdit from "./CustomerEdit";
 import * as customersApi from "../../services/customersApi";
 import * as domainApi from "../../services/customerDomainApi";
-import * as legalEntityApi from "../../services/customerLegalEntitiesApi";
 
 vi.mock("../../services/customersApi", async (importOriginal) => {
   const actual = await importOriginal<typeof customersApi>();
@@ -26,7 +25,6 @@ vi.mock("../../services/customersApi", async (importOriginal) => {
   };
 });
 vi.mock("../../services/customerDomainApi");
-vi.mock("../../services/customerLegalEntitiesApi");
 vi.mock("../../hooks/useUserCapabilities", () => ({
   useUserCapabilities: () => ({
     actions: { customers: { update: true, delete: true } },
@@ -36,7 +34,6 @@ vi.mock("../../hooks/useUserCapabilities", () => ({
 const loadedCustomer: Customer = {
   id: "customer-1",
   customer_number: "KD-1",
-  legal_entity_id: "legal-1",
   name: "Original Customer",
   billing_address: {
     street: "Street 1",
@@ -101,38 +98,30 @@ describe("transactional customer edit projection", () => {
     vi.mocked(customersApi.transactionallyEditCustomer).mockResolvedValue(
       committedCustomer
     );
-    vi.mocked(domainApi.listEstablishmentLookups).mockResolvedValue([
-      { id: "est-1", name: "Berlin Establishment" },
-    ]);
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockResolvedValue([
-      { id: "legal-1", name: "SecPal GmbH" },
-    ]);
   });
 
-  it("renders the committed projection after save without immediate detail refetches", async () => {
+  it("reads the current authorized detail after save without putting contact data in history", async () => {
     const user = userEvent.setup();
+    vi.mocked(customersApi.getCustomer).mockResolvedValue({
+      ...committedCustomer,
+      customer_establishments: [],
+    });
     renderFlow();
 
     await screen.findByLabelText(/customer name/i);
-    type Lookups = Awaited<
-      ReturnType<typeof domainApi.listEstablishmentLookups>
-    >;
-    let finishLookups!: (value: Lookups) => void;
-    const lookups = new Promise<Lookups>((resolve) => {
-      finishLookups = resolve;
-    });
-    vi.mocked(domainApi.listEstablishmentLookups).mockReturnValue(lookups);
     await user.click(screen.getByRole("button", { name: /save changes/i }));
 
     expect(
       await screen.findByRole("heading", { name: "Committed Customer" })
-    ).toBeInTheDocument();
-    expect(screen.getByText("Committed Contact")).toBeInTheDocument();
-
-    finishLookups([{ id: "est-1", name: "Berlin Establishment" }]);
-    expect(await screen.findByText("Berlin Establishment")).toBeInTheDocument();
-    expect(screen.getByText("Committed Contact")).toBeInTheDocument();
-    expect(customersApi.getCustomer).not.toHaveBeenCalled();
+    ).toBeVisible();
+    expect(
+      screen.getByText("No establishment contacts are visible.")
+    ).toBeVisible();
+    expect(screen.queryByText("Committed Contact")).toBeNull();
+    expect(JSON.stringify(window.history.state)).not.toContain(
+      "Committed Contact"
+    );
+    expect(customersApi.getCustomer).toHaveBeenCalledWith("customer-1");
     expect(domainApi.listAllCustomerEstablishments).not.toHaveBeenCalled();
   });
 });

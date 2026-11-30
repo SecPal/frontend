@@ -12,7 +12,6 @@ describe("authState", () => {
       email: "test@secpal.dev",
       roles: [],
       permissions: [],
-      hasOrganizationalScopes: false,
       hasCustomerAccess: false,
       hasSiteAccess: false,
     });
@@ -22,7 +21,6 @@ describe("authState", () => {
       name: "Test User",
       email: "test@secpal.dev",
       emailVerified: false,
-      hasOrganizationalScopes: false,
       hasCustomerAccess: false,
       hasSiteAccess: false,
     });

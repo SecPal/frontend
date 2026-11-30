@@ -678,7 +678,7 @@ export async function completeLiveOnboardingWizard(
 
         throw new Error(
           `Onboarding submission ${submissionResponse.request().method()} failed (${submissionResponse.status()}): ${body.slice(0, 1500)}. ` +
-            "If this mentions workflow state, align `onboarding_workflow.status` for the E2E employee in the API (see contrib/secpal-api/README.md)."
+            "If the API reports a workflow-state conflict, use an editable test dossier as documented in contrib/secpal-api/README.md."
         );
       }
 
@@ -727,7 +727,7 @@ export async function completeLiveOnboardingWizard(
         const body = await submissionResponse.text().catch(() => "");
         throw new Error(
           `Onboarding submission ${submissionResponse.request().method()} failed (${submissionResponse.status()}): ${body.slice(0, 1500)}. ` +
-            "If this mentions workflow state, align `onboarding_workflow.status` for the E2E employee in the API (see contrib/secpal-api/README.md)."
+            "If the API reports a workflow-state conflict, use an editable test dossier as documented in contrib/secpal-api/README.md."
         );
       }
 

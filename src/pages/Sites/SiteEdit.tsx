@@ -27,10 +27,7 @@ import type {
   UpdateSiteRequest,
   Contact,
 } from "../../types/customers";
-import {
-  DomainAssignmentFields,
-  type DomainAssignmentStatus,
-} from "../../components/DomainAssignmentFields";
+import { SiteAssignmentFields } from "@/components/SiteAssignmentFields";
 import {
   Alert,
   AlertDescription,
@@ -59,8 +56,7 @@ export default function SiteEdit() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const [domainStatus, setDomainStatus] =
-    useState<DomainAssignmentStatus>("loading");
+  const [assignmentReady, setAssignmentReady] = useState(false);
   const [site, setSite] = useState<Site | null>(null);
 
   const [formData, setFormData] = useState<SiteEditForm>({
@@ -96,6 +92,7 @@ export default function SiteEdit() {
       // before the new fetch resolves would write the old record's
       // values to the new id.
       setSite(null);
+      setAssignmentReady(false);
       setFormData({ address: emptyBusinessAddress });
       setLoading(true);
       setError(null);
@@ -106,7 +103,6 @@ export default function SiteEdit() {
         setSite(siteData);
         setFormData({
           customer_id: siteData.customer_id,
-          legal_entity_id: siteData.legal_entity_id,
           establishment_id: siteData.establishment_id,
           name: siteData.name,
           address: siteData.address,
@@ -155,11 +151,14 @@ export default function SiteEdit() {
     return Boolean(contact?.name || contact?.email || contact?.phone);
   }
 
-  function buildUpdatePayload(): UpdateSiteRequest {
+  function buildUpdatePayload(original: Site): UpdateSiteRequest {
     const payload: UpdateSiteRequest = {
-      customer_id: formData.customer_id,
-      legal_entity_id: formData.legal_entity_id,
-      establishment_id: formData.establishment_id,
+      ...(formData.customer_id !== original.customer_id && {
+        customer_id: formData.customer_id,
+      }),
+      ...(formData.establishment_id !== original.establishment_id && {
+        establishment_id: formData.establishment_id,
+      }),
       name: formData.name,
       address: formData.address,
     };
@@ -175,29 +174,12 @@ export default function SiteEdit() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!id) return;
+    if (!id || site?.id !== id) return;
 
-    const domainErrors: Record<string, string[]> = {};
-    if (!formData.legal_entity_id)
-      domainErrors.legal_entity_id = [_(msg`Legal entity is required`)];
-    if (!formData.establishment_id)
-      domainErrors.establishment_id = [_(msg`Establishment is required`)];
-    if (!formData.customer_id)
-      domainErrors.customer_id = [_(msg`Customer is required`)];
-    if (domainStatus !== "ready") {
-      setFieldErrors(domainErrors);
-      setError(
-        domainStatus === "loading"
-          ? _(msg`The domain assignment is still loading.`)
-          : domainStatus === "error"
-            ? _(msg`The domain assignment options could not be loaded.`)
-            : _(
-                msg`Select an authorized legal entity, establishment, and customer.`
-              )
-      );
+    if (!assignmentReady) {
+      setError(_(msg`Select an authorized establishment and customer.`));
       return;
     }
-
     const siteId = id;
     if (pendingSaveSiteIds.current.has(siteId)) return;
     const routeOwner = activeRouteOwner.current;
@@ -209,7 +191,7 @@ export default function SiteEdit() {
     setFieldErrors({});
 
     try {
-      await updateSite(siteId, buildUpdatePayload());
+      await updateSite(siteId, buildUpdatePayload(site));
       if (activeRouteOwner.current !== routeOwner) return;
       navigate(`/sites/${siteId}`);
     } catch (err: unknown) {
@@ -269,26 +251,27 @@ export default function SiteEdit() {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Basic Information */}
             <FieldGroup>
-              <DomainAssignmentFields
-                idPrefix="site"
-                includeCustomer
-                onStatusChange={setDomainStatus}
+              <SiteAssignmentFields
                 value={{
-                  legal_entity_id: formData.legal_entity_id ?? "",
                   establishment_id: formData.establishment_id ?? "",
                   customer_id: formData.customer_id ?? "",
                 }}
-                onChange={(assignment) =>
-                  setFormData((current) => ({ ...current, ...assignment }))
-                }
+                existing={{
+                  establishment_id: site.establishment_id,
+                  customer_id: site.customer_id,
+                  customerName: site.customer?.name,
+                }}
+                onReadyChange={setAssignmentReady}
+                onChange={(assignment) => {
+                  setFormData((current) => ({ ...current, ...assignment }));
+                  setFieldErrors((current) => ({
+                    ...current,
+                    establishment_id: [],
+                    customer_id: [],
+                  }));
+                  setError(null);
+                }}
                 errors={fieldErrors}
-                onClearErrors={(fields) =>
-                  setFieldErrors((current) => {
-                    const next = { ...current };
-                    for (const field of fields) delete next[field];
-                    return next;
-                  })
-                }
               />
 
               <Field>
@@ -440,10 +423,7 @@ export default function SiteEdit() {
 
             {/* Actions */}
             <div className="flex gap-4 pt-4 border-t">
-              <Button
-                type="submit"
-                disabled={saving || domainStatus === "loading"}
-              >
+              <Button type="submit" disabled={saving || !assignmentReady}>
                 {saving ? (
                   <Trans>Saving...</Trans>
                 ) : (

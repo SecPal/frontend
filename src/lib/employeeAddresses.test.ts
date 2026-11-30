@@ -20,7 +20,6 @@ function addr(
     city: null,
     supplement: null,
     country: null,
-    state: null,
     resided_from: null,
     resided_until: null,
     ...partial,
@@ -79,7 +78,6 @@ describe("buildAddressesPayloadForCurrentEdit", () => {
         city: "Berlin",
         supplement: null,
         country: "DE",
-        state: null,
         resided_from: null,
         resided_until: null,
       },
@@ -97,7 +95,6 @@ describe("buildAddressesPayloadForCurrentEdit", () => {
       id: "cur-1",
       street: "Jetztstraße",
       city: "Berlin",
-      state: "BE",
       resided_from: "2019-06-02",
       resided_until: null,
     });
@@ -120,43 +117,9 @@ describe("buildAddressesPayloadForCurrentEdit", () => {
       city: "Berlin",
       supplement: null,
       country: "DE",
-      state: "BE",
       resided_from: "2019-06-02",
       resided_until: null,
     });
-  });
-
-  it("preserves state from the current row when the draft omits the state field", () => {
-    const current = addr({
-      id: "cur-1",
-      street: "Jetztstraße",
-      city: "Berlin",
-      state: "BE",
-      resided_from: "2019-06-02",
-      resided_until: null,
-    });
-
-    const payload = buildAddressesPayloadForCurrentEdit([current], draft);
-
-    expect(payload[0]?.state).toBe("BE");
-  });
-
-  it("clears state when the draft explicitly provides an empty string", () => {
-    const current = addr({
-      id: "cur-1",
-      street: "Jetztstraße",
-      city: "Berlin",
-      state: "BE",
-      resided_from: "2019-06-02",
-      resided_until: null,
-    });
-
-    const payload = buildAddressesPayloadForCurrentEdit([current], {
-      ...draft,
-      state: "",
-    });
-
-    expect(payload[0]?.state).toBeNull();
   });
 
   it("carries resided_from from the resolved current row when rebuilding", () => {
@@ -191,7 +154,6 @@ describe("buildAddressesPayloadForCurrentEdit", () => {
       postal_code: "10115",
       city: "Berlin",
       country: "DE",
-      state: "BE",
       resided_from: "2025-01-01",
       resided_until: null,
     });
@@ -213,81 +175,10 @@ describe("buildAddressesPayloadForCurrentEdit", () => {
         city: "Köln",
         supplement: null,
         country: "DE",
-        state: null,
         resided_from: "2018-01-01",
         resided_until: "2024-12-31",
       },
     ]);
-  });
-
-  it("preserves the current row when only the state field is filled in the draft", () => {
-    const current = addr({
-      id: "cur-1",
-      resided_from: "2023-01-01",
-      resided_until: null,
-    });
-
-    const payload = buildAddressesPayloadForCurrentEdit([current], {
-      street: "",
-      houseNumber: "",
-      postalCode: "",
-      city: "",
-      supplement: "",
-      country: "",
-      state: "BY",
-    });
-
-    expect(payload).toHaveLength(1);
-    expect(payload[0]?.state).toBe("BY");
-    expect(payload[0]?.resided_until).toBeNull();
-  });
-
-  it("clears state when the country changes", () => {
-    const current = addr({
-      id: "cur-1",
-      country: "DE",
-      state: "BY",
-      city: "Munich",
-      resided_from: "2020-01-01",
-      resided_until: null,
-    });
-
-    const payload = buildAddressesPayloadForCurrentEdit([current], {
-      street: "Rue de Rivoli",
-      houseNumber: "1",
-      postalCode: "75001",
-      city: "Paris",
-      supplement: "",
-      country: "FR",
-    });
-
-    expect(payload).toHaveLength(1);
-    expect(payload[0]?.state).toBeNull();
-    expect(payload[0]?.country).toBe("FR");
-  });
-
-  it("preserves state when the country is unchanged", () => {
-    const current = addr({
-      id: "cur-1",
-      country: "DE",
-      state: "BY",
-      city: "Munich",
-      resided_from: "2020-01-01",
-      resided_until: null,
-    });
-
-    const payload = buildAddressesPayloadForCurrentEdit([current], {
-      street: "Maximilianstraße",
-      houseNumber: "2",
-      postalCode: "80539",
-      city: "München",
-      supplement: "",
-      country: "DE",
-    });
-
-    expect(payload).toHaveLength(1);
-    expect(payload[0]?.state).toBe("BY");
-    expect(payload[0]?.country).toBe("DE");
   });
 
   it("does not invent a blank current row when only historical addresses exist", () => {
@@ -319,7 +210,6 @@ describe("buildAddressesPayloadForCurrentEdit", () => {
         city: "Köln",
         supplement: null,
         country: "DE",
-        state: null,
         resided_from: "2018-01-01",
         resided_until: "2024-12-31",
       },
@@ -359,7 +249,6 @@ describe("buildAddressesPayloadForCurrentEdit", () => {
         city: "Köln",
         supplement: null,
         country: "DE",
-        state: null,
         resided_from: "2018-01-01",
         resided_until: "2024-12-31",
       },

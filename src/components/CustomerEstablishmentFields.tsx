@@ -68,6 +68,14 @@ export function CustomerEstablishmentFields({
                 className="border-input bg-background h-10 rounded-md border px-3"
               >
                 <option value="">{_(msg`Select establishment...`)}</option>
+                {assignment.establishment_id &&
+                  !establishments.some(
+                    (item) => item.id === assignment.establishment_id
+                  ) && (
+                    <option value={assignment.establishment_id}>
+                      {_(msg`Current establishment`)}
+                    </option>
+                  )}
                 {establishments.map((establishment) => (
                   <option key={establishment.id} value={establishment.id}>
                     {establishment.name}
@@ -117,16 +125,14 @@ export function CustomerEstablishmentFields({
                 />
               </label>
             </div>
-            {assignments.length > 1 ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={disabled}
-                onClick={() => onRemove(assignment.key)}
-              >
-                {_(msg`Remove establishment ${number}`)}
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              onClick={() => onRemove(assignment.key)}
+            >
+              {_(msg`Remove establishment ${number}`)}
+            </Button>
           </fieldset>
         );
       })}
@@ -134,7 +140,7 @@ export function CustomerEstablishmentFields({
         type="button"
         variant="outline"
         onClick={onAdd}
-        disabled={disabled}
+        disabled={disabled || establishments.length === 0}
       >
         {_(msg`Add establishment`)}
       </Button>

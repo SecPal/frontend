@@ -38,6 +38,13 @@ import {
   clearOfflineVaultSession,
 } from "../lib/offlineVault";
 import * as authTransport from "../services/authTransport";
+import * as uiAuthorizationApi from "../services/uiAuthorizationApi";
+import {
+  membershipAuthorization,
+  testMembershipId,
+} from "../testUtils/membershipUiAuthorizationFixture";
+
+vi.mock("../services/uiAuthorizationApi");
 import { messages as deMessages } from "../locales/de/messages.mjs";
 
 const mockClearSensitiveClientState = vi.hoisted(() =>
@@ -164,10 +171,6 @@ async function seedAuthenticatedUser(user: Record<string, unknown>) {
     permissions: Array.isArray(user.permissions)
       ? (user.permissions as string[])
       : [],
-    hasOrganizationalScopes:
-      typeof user.hasOrganizationalScopes === "boolean"
-        ? user.hasOrganizationalScopes
-        : false,
     hasCustomerAccess:
       typeof user.hasCustomerAccess === "boolean"
         ? user.hasCustomerAccess
@@ -224,10 +227,9 @@ describe("ApplicationLayout", () => {
     appSurfaceMock.isAndroidSurface = true;
     await Promise.all([
       db.analytics.clear(),
-      db.organizationalUnitCache.clear(),
+
       db.vaultProfile.clear(),
       db.vaultAnalytics.clear(),
-      db.vaultOrganizationalUnitCache.clear(),
     ]);
     localStorage.clear();
     clearOfflineVaultSession();
@@ -1179,14 +1181,17 @@ describe("ApplicationLayout", () => {
 
   describe("permission-based navigation", () => {
     beforeEach(() => mockNativeSnapshotTransport());
-    afterEach(() => vi.mocked(authTransport.getAuthTransport).mockRestore());
+    afterEach(() => {
+      if (vi.isMockFunction(authTransport.getAuthTransport)) {
+        vi.mocked(authTransport.getAuthTransport).mockRestore();
+      }
+    });
 
-    it("hides Organization link when user has no organizational scopes", async () => {
+    it("hides Establishments when membership authorization is unavailable", async () => {
       await seedAuthenticatedUser({
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
-        hasOrganizationalScopes: false,
       });
 
       renderWithProviders(
@@ -1195,7 +1200,7 @@ describe("ApplicationLayout", () => {
         </ApplicationLayout>
       );
 
-      expect(screen.queryByText("Organization")).not.toBeInTheDocument();
+      expect(screen.queryByText("Establishments")).not.toBeInTheDocument();
     });
 
     it("hides Customers link when user has no organizational scopes", async () => {
@@ -1203,7 +1208,6 @@ describe("ApplicationLayout", () => {
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
-        hasOrganizationalScopes: false,
       });
 
       renderWithProviders(
@@ -1220,7 +1224,6 @@ describe("ApplicationLayout", () => {
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
-        hasOrganizationalScopes: true,
         roles: [],
         permissions: [],
       });
@@ -1231,17 +1234,38 @@ describe("ApplicationLayout", () => {
         </ApplicationLayout>
       );
 
-      expect(screen.queryByText("Organization")).not.toBeInTheDocument();
+      expect(screen.queryByText("Establishments")).not.toBeInTheDocument();
       expect(screen.queryByText("Customers")).not.toBeInTheDocument();
       expect(screen.queryByText("Employees")).not.toBeInTheDocument();
     });
 
-    it("shows management links from explicit permissions and org scopes", async () => {
+    it("shows management links from the selected membership projection", async () => {
+      vi.mocked(authTransport.getAuthTransport).mockRestore();
+      appSurfaceMock.isAndroidSurface = false;
+      vi.mocked(authApi.getMembershipContext).mockResolvedValueOnce({
+        preference: "ask",
+        memberships: [
+          {
+            membership_id: testMembershipId,
+            status: "active",
+            selected: true,
+            tenant_name: "Synthetic tenant",
+          },
+        ],
+      });
+      vi.mocked(
+        uiAuthorizationApi.getMembershipUiAuthorization
+      ).mockResolvedValueOnce(
+        membershipAuthorization({
+          establishments: "scoped",
+          customers: "scoped",
+          employees: "tenant",
+        })
+      );
       await seedAuthenticatedUser({
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
-        hasOrganizationalScopes: true,
         roles: [],
         permissions: ["customers.read", "employees.read"],
       });
@@ -1252,7 +1276,7 @@ describe("ApplicationLayout", () => {
         </ApplicationLayout>
       );
 
-      expect(await screen.findByText("Organization")).toBeInTheDocument();
+      expect(await screen.findByText("Establishments")).toBeInTheDocument();
       expect(await screen.findByText("Customers")).toBeInTheDocument();
       expect(await screen.findByText("Employees")).toBeInTheDocument();
     });
@@ -1262,7 +1286,6 @@ describe("ApplicationLayout", () => {
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
-        hasOrganizationalScopes: false,
         roles: [],
         permissions: ["customers.read"],
       });
@@ -1276,7 +1299,7 @@ describe("ApplicationLayout", () => {
       expect(
         await screen.findByRole("link", { name: /customers/i })
       ).toBeInTheDocument();
-      expect(screen.queryByText("Organization")).not.toBeInTheDocument();
+      expect(screen.queryByText("Establishments")).not.toBeInTheDocument();
       expect(screen.queryByText("Employees")).not.toBeInTheDocument();
     });
 
@@ -1285,7 +1308,6 @@ describe("ApplicationLayout", () => {
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
-        hasOrganizationalScopes: false,
         hasCustomerAccess: true,
         roles: [],
         permissions: [],
@@ -1300,7 +1322,7 @@ describe("ApplicationLayout", () => {
       expect(
         await screen.findByRole("link", { name: /customers/i })
       ).toBeInTheDocument();
-      expect(screen.queryByText("Organization")).not.toBeInTheDocument();
+      expect(screen.queryByText("Establishments")).not.toBeInTheDocument();
       expect(screen.queryByText("Employees")).not.toBeInTheDocument();
     });
 
@@ -1309,7 +1331,6 @@ describe("ApplicationLayout", () => {
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
-        hasOrganizationalScopes: false,
       });
 
       renderWithProviders(
@@ -1321,7 +1342,7 @@ describe("ApplicationLayout", () => {
       expect(screen.getAllByText("Home").length).toBeGreaterThan(0);
     });
 
-    it("treats undefined hasOrganizationalScopes as false", async () => {
+    it("hides management navigation for an identity without grants", async () => {
       await seedAuthenticatedUser({
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
@@ -1335,7 +1356,7 @@ describe("ApplicationLayout", () => {
       );
 
       // Should not show organizational menu items
-      expect(screen.queryByText("Organization")).not.toBeInTheDocument();
+      expect(screen.queryByText("Establishments")).not.toBeInTheDocument();
       expect(screen.queryByText("Customers")).not.toBeInTheDocument();
     });
   });
@@ -1485,7 +1506,6 @@ describe("ApplicationLayout", () => {
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
-        hasOrganizationalScopes: true,
         roles: [],
         permissions: ["customers.read"],
       });
@@ -1506,7 +1526,6 @@ describe("ApplicationLayout", () => {
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
-        hasOrganizationalScopes: true,
         roles: [],
         permissions: ["android_enrollment.read"],
       });
@@ -1530,7 +1549,6 @@ describe("ApplicationLayout", () => {
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
-        hasOrganizationalScopes: true,
         roles: [],
         permissions: ["customers.read"],
       });

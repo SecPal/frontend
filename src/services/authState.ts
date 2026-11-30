@@ -135,13 +135,6 @@ export function sanitizeAuthUser(
     sanitizedUser.permissions = permissions;
   }
 
-  const hasOrganizationalScopes = sanitizeBoolean(
-    candidate.hasOrganizationalScopes
-  );
-  if (hasOrganizationalScopes !== undefined) {
-    sanitizedUser.hasOrganizationalScopes = hasOrganizationalScopes;
-  }
-
   const hasCustomerAccess = sanitizeBoolean(candidate.hasCustomerAccess);
   if (hasCustomerAccess !== undefined) {
     sanitizedUser.hasCustomerAccess = hasCustomerAccess;
@@ -208,11 +201,6 @@ export function sanitizePersistedAuthUser(
 
   if (sanitizedUser.permissions) {
     persistedAuthUser.permissions = sanitizedUser.permissions;
-  }
-
-  if (sanitizedUser.hasOrganizationalScopes !== undefined) {
-    persistedAuthUser.hasOrganizationalScopes =
-      sanitizedUser.hasOrganizationalScopes;
   }
 
   if (sanitizedUser.hasCustomerAccess !== undefined) {

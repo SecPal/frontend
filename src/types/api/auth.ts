@@ -44,7 +44,6 @@ export interface AuthenticatedUser {
   emailVerified: boolean;
   roles: string[];
   permissions: string[];
-  hasOrganizationalScopes: boolean;
   hasCustomerAccess: boolean;
   hasSiteAccess: boolean;
   employee?: AuthenticatedUserEmployee | null;

@@ -10,11 +10,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import CustomerDetail from "./CustomerDetail";
 import * as customersApi from "../../services/customersApi";
 import * as domainApi from "../../services/customerDomainApi";
-import * as legalEntityApi from "../../services/customerLegalEntitiesApi";
 
 vi.mock("../../services/customersApi");
 vi.mock("../../services/customerDomainApi");
-vi.mock("../../services/customerLegalEntitiesApi");
 const { mockUseUserCapabilities } = vi.hoisted(() => ({
   mockUseUserCapabilities: vi.fn(),
 }));
@@ -49,7 +47,6 @@ describe("CustomerDetail", () => {
     vi.mocked(customersApi.getCustomer).mockResolvedValue({
       id: "customer-1",
       customer_number: "KD-1",
-      legal_entity_id: "legal-1",
       vat_id: "DE123",
       name: "ACME GmbH",
       billing_address: {
@@ -77,77 +74,6 @@ describe("CustomerDetail", () => {
         updated_at: "2026-01-01T00:00:00Z",
       },
     ]);
-    vi.mocked(domainApi.listEstablishmentLookups).mockResolvedValue([
-      { id: "est-1", name: "Berlin Establishment" },
-    ]);
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockResolvedValue([
-      { id: "legal-1", name: "SecPal GmbH" },
-    ]);
-  });
-
-  it("renders legal-entity master data and local contacts in separate sections", async () => {
-    renderPage();
-    expect(
-      await screen.findByRole("heading", { name: "ACME GmbH" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: /legal entity/i })
-    ).toBeInTheDocument();
-    expect(await screen.findByText("SecPal GmbH")).toBeInTheDocument();
-    expect(screen.queryByText("legal-1")).not.toBeInTheDocument();
-    expect(screen.queryByText("Legal Entity ID")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", {
-        name: /establishments and local contacts/i,
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Berlin Establishment" })
-    ).toBeInTheDocument();
-    expect(screen.getByText("Berlin Contact")).toBeInTheDocument();
-    expect(screen.getByText("berlin@secpal.dev").closest("a")).toHaveAttribute(
-      "href",
-      "mailto:berlin@secpal.dev"
-    );
-    expect(screen.queryByText(/organizational unit/i)).not.toBeInTheDocument();
-  });
-
-  it("keeps customer master data visible when assignment loading fails", async () => {
-    vi.mocked(domainApi.listAllCustomerEstablishments).mockRejectedValue(
-      new Error("Assignments unavailable")
-    );
-
-    renderPage();
-
-    expect(
-      await screen.findByRole("heading", { name: "ACME GmbH" })
-    ).toBeInTheDocument();
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /some establishment details could not be loaded/i
-    );
-    expect(screen.getByText("Street 1")).toBeInTheDocument();
-    expect(
-      screen.queryByText(/no establishments assigned/i)
-    ).not.toBeInTheDocument();
-  });
-
-  it("falls back to establishment IDs when name lookup fails", async () => {
-    vi.mocked(domainApi.listEstablishmentLookups).mockRejectedValue(
-      new Error("Names unavailable")
-    );
-
-    renderPage();
-
-    expect(
-      await screen.findByRole("heading", { name: "ACME GmbH" })
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole("heading", { name: "est-1" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/some establishment details could not be loaded/i)
-    ).toBeVisible();
-    expect(screen.getByText("Berlin Contact")).toBeInTheDocument();
   });
 
   it("opens, cancels, and confirms the destructive flow", async () => {
@@ -224,7 +150,6 @@ describe("CustomerDetail", () => {
     vi.mocked(customersApi.getCustomer).mockImplementation(async (id) => ({
       id,
       customer_number: id === "customer-1" ? "KD-1" : "KD-2",
-      legal_entity_id: "legal-1",
       name: id === "customer-1" ? "ACME GmbH" : "Other GmbH",
       billing_address: {
         street: "Street",
@@ -266,7 +191,6 @@ describe("CustomerDetail", () => {
     vi.mocked(customersApi.getCustomer).mockImplementation(async (id) => ({
       id,
       customer_number: id === "customer-1" ? "KD-1" : "KD-2",
-      legal_entity_id: "legal-1",
       name: id === "customer-1" ? "ACME GmbH" : "Other GmbH",
       billing_address: {
         street: "Street",

@@ -36,12 +36,10 @@ const scopedEntries = [
   "src/pages/Employees/EmployeeStatusOptions.tsx",
   "src/pages/ActivityLog/ActivityLogList.tsx",
   "src/pages/ActivityLog/ActivityDetailDialog.tsx",
-  "src/components/OrganizationalUnitTree.tsx",
-  "src/components/OrganizationalUnitFormDialog.tsx",
-  "src/components/MoveOrganizationalUnitDialog.tsx",
-  "src/components/DeleteOrganizationalUnitDialog.tsx",
-  "src/components/ScopeAssignmentForm.tsx",
-  "src/components/OrganizationalUnitPicker.tsx",
+  "src/components/SiteAssignmentFields.tsx",
+  "src/components/CustomerEstablishmentFields.tsx",
+  "src/pages/Employees/EmploymentPanel.tsx",
+  "src/pages/Employees/PersonnelEvidencePanel.tsx",
   "src/components/MfaQrCode.tsx",
 ] as const;
 

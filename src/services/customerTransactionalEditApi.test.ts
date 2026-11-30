@@ -16,7 +16,6 @@ vi.mock("./csrf");
 const customer = {
   id: "550e8400-e29b-41d4-a716-446655440000",
   customer_number: "KD-1",
-  legal_entity_id: "770e8400-e29b-41d4-a716-446655440000",
   name: "ACME GmbH",
   billing_address: {
     street: "Street 1",

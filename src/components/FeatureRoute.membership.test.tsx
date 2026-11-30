@@ -56,7 +56,6 @@ const auth: AuthContextType = {
   login: vi.fn(),
   logout: vi.fn(),
   retryBootstrap: vi.fn(),
-  hasOrganizationalAccess: vi.fn(),
   hasPermission: vi.fn(),
   membershipContext: {
     preference: "ask",

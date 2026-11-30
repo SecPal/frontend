@@ -59,18 +59,11 @@ function readUseDesktopTable(): boolean {
 }
 
 function getCustomerSitesSummary(customer: Customer): string {
-  if (typeof customer.sites_count === "number" && customer.sites_count > 0) {
+  if (typeof customer.sites_count === "number") {
     return String(customer.sites_count);
   }
 
   return "—";
-}
-
-function getLegalEntitySummary(customer: Customer): string {
-  return typeof customer.legal_entity_id === "string" &&
-    customer.legal_entity_id.trim().length > 0
-    ? customer.legal_entity_id
-    : "—";
 }
 
 function CustomerTableSkeletonRows({
@@ -271,9 +264,6 @@ export default function CustomersPage() {
                     <Trans>Name</Trans>
                   </TableHeader>
                   <TableHeader>
-                    <Trans>Legal Entity</Trans>
-                  </TableHeader>
-                  <TableHeader>
                     <Trans>Sites</Trans>
                   </TableHeader>
                   <TableHeader>
@@ -286,7 +276,7 @@ export default function CustomersPage() {
               </TableHead>
               <TableBody>
                 {loading && customers.length === 0 ? (
-                  <CustomerTableSkeletonRows columns={6} rows={5} />
+                  <CustomerTableSkeletonRows columns={5} rows={5} />
                 ) : null}
 
                 {customers.map((customer) => (
@@ -295,9 +285,6 @@ export default function CustomersPage() {
                       {customer.customer_number}
                     </TableCell>
                     <TableCell>{customer.name}</TableCell>
-                    <TableCell className="text-muted-foreground break-all">
-                      {getLegalEntitySummary(customer)}
-                    </TableCell>
                     <TableCell className="text-muted-foreground">
                       {getCustomerSitesSummary(customer)}
                     </TableCell>
@@ -321,7 +308,7 @@ export default function CustomersPage() {
 
                 {!loading && customers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-12 text-center">
+                    <TableCell colSpan={5} className="py-12 text-center">
                       <PageText className="text-muted-foreground">
                         <Trans>No customers found</Trans>
                       </PageText>
@@ -372,22 +359,6 @@ export default function CustomersPage() {
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <p className="text-muted-foreground">
-                      <Trans>Sites</Trans>
-                    </p>
-                    <p className="text-foreground">
-                      {getCustomerSitesSummary(customer)}
-                    </p>
-                  </div>
-                  <div className="col-span-2">
-                    <p className="text-muted-foreground">
-                      <Trans>Legal Entity</Trans>
-                    </p>
-                    <p className="text-foreground break-all">
-                      {getLegalEntitySummary(customer)}
-                    </p>
-                  </div>
                   <div className="col-span-2">
                     <p className="text-muted-foreground">
                       <Trans>Billing Address</Trans>

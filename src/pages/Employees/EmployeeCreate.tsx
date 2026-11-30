@@ -9,27 +9,15 @@ import { useLingui } from "@lingui/react";
 import type { EmployeeFormData, EmployeeStatus } from "@/types/api";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/ui/select";
-import { Switch } from "@/ui/switch";
+import { Select, SelectContent, SelectTrigger, SelectValue } from "@/ui/select";
 import { createEmployee } from "../../services/employeeApi";
 import { ApiError } from "../../services/ApiError";
-import {
-  DomainAssignmentFields,
-  type DomainAssignmentStatus,
-} from "../../components/DomainAssignmentFields";
 import {
   Alert,
   AlertDescription,
   Card,
   CardContent,
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -46,12 +34,7 @@ import {
   emptyPostalAddressDraft,
 } from "./employeeAddressDraft";
 import type { PostalAddressDraft } from "../../lib/employeeAddresses";
-import {
-  GERMAN_CONTRACT_START_DATE_ERROR,
-  GERMAN_CONTRACT_START_DATE_HINT,
-  parseEmployeeDateToISO,
-} from "./employeeDateUtils";
-import { EmployeeManagementLevelField } from "./EmployeeManagementLevelField";
+import { parseEmployeeDateToISO } from "./employeeDateUtils";
 
 type EmployeeFormField = keyof EmployeeFormData;
 type EmployeeFormErrors = Partial<Record<EmployeeFormField, string>>;
@@ -61,14 +44,7 @@ const fieldOrder: EmployeeFormField[] = [
   "last_name",
   "email",
   "date_of_birth",
-  "position",
-  "contract_start_date",
-  "legal_entity_id",
-  "establishment_id",
-  "management_level",
   "status",
-  "send_invitation",
-  "contract_type",
 ];
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -82,13 +58,9 @@ export function EmployeeCreate() {
   const [loading, setLoading] = useState(false);
   // Display values for date inputs
   const [birthDateDisplay, setBirthDateDisplay] = useState("");
-  const [contractDateDisplay, setContractDateDisplay] = useState("");
   const [fieldErrors, setFieldErrors] = useState<EmployeeFormErrors>({});
   const [submitFeedback, setSubmitFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [domainStatus, setDomainStatus] =
-    useState<DomainAssignmentStatus>("loading");
-  const [isLeadership, setIsLeadership] = useState(false);
   const [addressDraft, setAddressDraft] = useState<PostalAddressDraft>(
     emptyPostalAddressDraft
   );
@@ -101,17 +73,8 @@ export function EmployeeCreate() {
     email: "",
     phone: "",
     date_of_birth: "",
-    position: "",
-    contract_start_date: "",
-    legal_entity_id: "",
-    establishment_id: "",
-    management_level: 0,
     status: "pre_contract",
-    contract_type: "full_time",
-    send_invitation: true,
   });
-
-  const inviteSupported = formData.status === "pre_contract";
 
   function getFieldErrorId(field: EmployeeFormField): string {
     return `${field}-error`;
@@ -177,7 +140,6 @@ export function EmployeeCreate() {
     errors: EmployeeFormErrors;
     normalizedData: EmployeeFormData;
     normalizedBirthDateDisplay: string;
-    normalizedContractDateDisplay: string;
   } {
     const errors: EmployeeFormErrors = {};
     const normalizedData: EmployeeFormData = {
@@ -186,14 +148,6 @@ export function EmployeeCreate() {
       last_name: formData.last_name.trim(),
       email: formData.email.trim(),
       phone: formData.phone?.trim() ?? "",
-      position: formData.position?.trim() ?? "",
-      legal_entity_id: formData.legal_entity_id.trim(),
-      establishment_id: formData.establishment_id.trim(),
-      management_level: isLeadership ? formData.management_level : 0,
-      send_invitation:
-        formData.status === "pre_contract"
-          ? Boolean(formData.send_invitation)
-          : false,
     };
     const addressPayload = buildCreateAddressPayload(addressDraft);
     if (addressPayload) {
@@ -202,7 +156,6 @@ export function EmployeeCreate() {
       delete normalizedData.addresses;
     }
     let normalizedBirthDateDisplay = birthDateDisplay.trim();
-    let normalizedContractDateDisplay = contractDateDisplay.trim();
 
     if (!normalizedData.first_name) {
       errors.first_name = i18n._(msg`First name is required`);
@@ -245,65 +198,14 @@ export function EmployeeCreate() {
       }
     }
 
-    if (!normalizedData.position) {
-      errors.position = i18n._(msg`Position is required`);
-    }
-
-    if (!normalizedContractDateDisplay) {
-      errors.contract_start_date = i18n._(msg`Contract start date is required`);
-    } else {
-      const contractDate = parseEmployeeDateToISO(
-        normalizedContractDateDisplay,
-        i18n.locale,
-        {
-          allowIsoInput: true,
-          defaultCurrentYearForMissingYear: i18n.locale === "de",
-        }
-      );
-      if (!contractDate.valid) {
-        errors.contract_start_date =
-          i18n.locale === "de"
-            ? GERMAN_CONTRACT_START_DATE_ERROR
-            : "Invalid date. Please use format MM/DD/YYYY";
-      } else {
-        normalizedData.contract_start_date = contractDate.iso;
-        normalizedContractDateDisplay = contractDate.formatted;
-      }
-    }
-
-    if (!normalizedData.legal_entity_id)
-      errors.legal_entity_id = i18n._(msg`Legal entity is required`);
-    if (!normalizedData.establishment_id)
-      errors.establishment_id = i18n._(msg`Establishment is required`);
-
     if (!normalizedData.status) {
       errors.status = i18n._(msg`Status is required`);
-    }
-
-    if (!normalizedData.contract_type) {
-      errors.contract_type = i18n._(msg`Contract type is required`);
-    }
-
-    if (isLeadership) {
-      if (
-        Number.isNaN(normalizedData.management_level) ||
-        normalizedData.management_level < 1
-      ) {
-        errors.management_level = i18n._(
-          msg`Management level is required when leadership position is enabled`
-        );
-      } else if (normalizedData.management_level > 255) {
-        errors.management_level = i18n._(
-          msg`Management level must be between 1 and 255`
-        );
-      }
     }
 
     return {
       errors,
       normalizedData,
       normalizedBirthDateDisplay,
-      normalizedContractDateDisplay,
     };
   }
 
@@ -316,7 +218,6 @@ export function EmployeeCreate() {
       errors: validationErrors,
       normalizedData,
       normalizedBirthDateDisplay,
-      normalizedContractDateDisplay,
     } = validateForm();
 
     if (Object.keys(validationErrors).length > 0) {
@@ -332,7 +233,6 @@ export function EmployeeCreate() {
       setLoading(true);
       setFieldErrors({});
       setBirthDateDisplay(normalizedBirthDateDisplay);
-      setContractDateDisplay(normalizedContractDateDisplay);
       setFormData(normalizedData);
       const employee = await createEmployee(normalizedData);
       navigate(`/employees/${employee.id}`);
@@ -365,10 +265,7 @@ export function EmployeeCreate() {
     }
   }
 
-  function handleChange(
-    field: keyof EmployeeFormData,
-    value: string | number | boolean | null
-  ) {
+  function handleChange(field: keyof EmployeeFormData, value: string) {
     setFormData((prev) => ({ ...prev, [field]: value }));
     clearFieldError(field);
     clearSubmitMessages();
@@ -378,10 +275,8 @@ export function EmployeeCreate() {
     setFormData((prev) => ({
       ...prev,
       status,
-      ...(status !== "pre_contract" && { send_invitation: false }),
     }));
     clearFieldError("status");
-    clearFieldError("send_invitation");
     clearSubmitMessages();
   }
 
@@ -557,7 +452,7 @@ export function EmployeeCreate() {
                       id="phone"
                       type="tel"
                       name="phone"
-                      value={formData.phone}
+                      value={formData.phone ?? ""}
                       onChange={(e) => handleChange("phone", e.target.value)}
                     />
                   </Field>
@@ -576,292 +471,41 @@ export function EmployeeCreate() {
               </FieldGroup>
             </Fieldset>
 
-            {/* Employment Details */}
             <Fieldset>
               <Legend>
-                <Trans>Employment Details</Trans>
+                <Trans>Personnel status</Trans>
               </Legend>
               <FieldGroup>
-                <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel htmlFor="position">
-                      <Trans>Position</Trans> *
-                    </FieldLabel>
-                    <Input
-                      id="position"
-                      ref={(element) => setFieldRef("position", element)}
-                      type="text"
-                      name="position"
-                      required
-                      aria-invalid={fieldErrors.position ? true : undefined}
-                      aria-describedby={getAriaDescribedBy("position")}
-                      data-invalid={fieldErrors.position ? true : undefined}
-                      value={formData.position}
-                      onChange={(e) => handleChange("position", e.target.value)}
-                    />
-                    {fieldErrors.position && (
-                      <FieldError id={getFieldErrorId("position")}>
-                        {fieldErrors.position}
-                      </FieldError>
-                    )}
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="contract_start_date">
-                      <Trans>Contract Start Date</Trans> *
-                    </FieldLabel>
-                    <Input
-                      id="contract_start_date"
-                      ref={(element) =>
-                        setFieldRef("contract_start_date", element)
-                      }
-                      type="text"
-                      name="contract_start_date"
-                      required
-                      aria-invalid={
-                        fieldErrors.contract_start_date ? true : undefined
-                      }
-                      aria-describedby={getAriaDescribedBy(
-                        "contract_start_date"
-                      )}
-                      data-invalid={
-                        fieldErrors.contract_start_date ? true : undefined
-                      }
-                      placeholder={
-                        i18n.locale === "de" ? "TT.MM.JJJJ" : "MM/DD/YYYY"
-                      }
-                      value={contractDateDisplay}
-                      onChange={(e) => {
-                        setContractDateDisplay(e.target.value);
-                        clearFieldError("contract_start_date");
-                        clearSubmitMessages();
-                      }}
-                      onBlur={(e) => {
-                        const result = parseEmployeeDateToISO(
-                          e.target.value,
-                          i18n.locale,
-                          {
-                            allowIsoInput: true,
-                            defaultCurrentYearForMissingYear:
-                              i18n.locale === "de",
-                          }
-                        );
-                        if (result.valid) {
-                          setContractDateDisplay(result.formatted);
-                          handleChange("contract_start_date", result.iso);
-                        } else if (e.target.value) {
-                          setFieldErrors((prev) => ({
-                            ...prev,
-                            contract_start_date:
-                              i18n.locale === "de"
-                                ? GERMAN_CONTRACT_START_DATE_ERROR
-                                : "Invalid date. Please use format MM/DD/YYYY",
-                          }));
-                        }
-                      }}
-                    />
-                    {i18n.locale === "de" && (
-                      <FieldDescription>
-                        {GERMAN_CONTRACT_START_DATE_HINT}
-                      </FieldDescription>
-                    )}
-                    {fieldErrors.contract_start_date && (
-                      <FieldError id={getFieldErrorId("contract_start_date")}>
-                        {fieldErrors.contract_start_date}
-                      </FieldError>
-                    )}
-                  </Field>
-
-                  <DomainAssignmentFields
-                    idPrefix="employee"
-                    value={formData}
-                    onStatusChange={setDomainStatus}
-                    triggerRefs={{
-                      legal_entity_id: (element) =>
-                        setFieldRef("legal_entity_id", element),
-                      establishment_id: (element) =>
-                        setFieldRef("establishment_id", element),
-                    }}
-                    onChange={(assignment) =>
-                      setFormData((current) => ({ ...current, ...assignment }))
-                    }
-                    errors={fieldErrors}
-                    onClearErrors={(fields) =>
-                      setFieldErrors((current) => {
-                        const next = { ...current };
-                        for (const field of fields) {
-                          if (field !== "customer_id") delete next[field];
-                        }
-                        return next;
-                      })
-                    }
-                  />
-
-                  <EmployeeManagementLevelField
-                    checked={isLeadership}
-                    describedBy={getAriaDescribedBy("management_level")}
-                    error={fieldErrors.management_level}
-                    inputRef={(element) =>
-                      setFieldRef("management_level", element)
-                    }
-                    noManagementPlaceholder={i18n._(
-                      msg`No management position`
-                    )}
-                    onCheckedChange={(checked) => {
-                      setIsLeadership(checked);
-                      clearSubmitMessages();
-                      if (!checked) {
-                        handleChange("management_level", 0);
-                        clearFieldError("management_level");
-                      }
-                    }}
+                <Field>
+                  <FieldLabel htmlFor="status">
+                    <Trans>Status</Trans> *
+                  </FieldLabel>
+                  <Select
+                    items={employeeStatusItems}
+                    value={formData.status}
                     onValueChange={(value) =>
-                      handleChange("management_level", value)
+                      handleStatusChange(value as EmployeeStatus)
                     }
-                    value={formData.management_level}
-                  />
-
-                  <Field>
-                    <FieldLabel htmlFor="status">
-                      <Trans>Status</Trans> *
-                    </FieldLabel>
-                    <Select
-                      items={employeeStatusItems}
-                      value={formData.status}
-                      onValueChange={(value) =>
-                        handleStatusChange(value as EmployeeStatus)
-                      }
+                  >
+                    <SelectTrigger
+                      id="status"
+                      ref={(element) => setFieldRef("status", element)}
+                      aria-invalid={fieldErrors.status ? true : undefined}
+                      aria-describedby={getAriaDescribedBy("status")}
+                      data-invalid={fieldErrors.status ? true : undefined}
                     >
-                      <SelectTrigger
-                        id="status"
-                        ref={(element) => setFieldRef("status", element)}
-                        aria-invalid={fieldErrors.status ? true : undefined}
-                        aria-describedby={getAriaDescribedBy("status")}
-                        data-invalid={fieldErrors.status ? true : undefined}
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <EmployeeStatusSelectItems />
-                      </SelectContent>
-                    </Select>
-                    {fieldErrors.status && (
-                      <FieldError id={getFieldErrorId("status")}>
-                        {fieldErrors.status}
-                      </FieldError>
-                    )}
-                    <FieldDescription>
-                      <Trans>
-                        Applicant / Pre-Contract / Active / On Leave /
-                        Terminated
-                      </Trans>
-                    </FieldDescription>
-                    <FieldDescription>
-                      {inviteSupported ? (
-                        <Trans>
-                          Pre-Contract is the only status that allows onboarding
-                          invitations.
-                        </Trans>
-                      ) : (
-                        <Trans>
-                          Invitations are only available for employees in
-                          pre-contract status.
-                        </Trans>
-                      )}
-                    </FieldDescription>
-                  </Field>
-
-                  <Field>
-                    <FieldLabel htmlFor="contract_type">
-                      <Trans>Contract Type</Trans> *
-                    </FieldLabel>
-                    <Select
-                      value={formData.contract_type}
-                      onValueChange={(value) =>
-                        handleChange("contract_type", value)
-                      }
-                    >
-                      <SelectTrigger
-                        id="contract_type"
-                        ref={(element) => setFieldRef("contract_type", element)}
-                        aria-invalid={
-                          fieldErrors.contract_type ? true : undefined
-                        }
-                        aria-describedby={getAriaDescribedBy("contract_type")}
-                        data-invalid={
-                          fieldErrors.contract_type ? true : undefined
-                        }
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="full_time" data-value="full_time">
-                          {i18n._(msg`Full Time`)}
-                        </SelectItem>
-                        <SelectItem value="part_time" data-value="part_time">
-                          {i18n._(msg`Part Time`)}
-                        </SelectItem>
-                        <SelectItem value="minijob" data-value="minijob">
-                          {i18n._(msg`Minijob`)}
-                        </SelectItem>
-                        <SelectItem value="freelance" data-value="freelance">
-                          {i18n._(msg`Freelance`)}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {fieldErrors.contract_type && (
-                      <FieldError id={getFieldErrorId("contract_type")}>
-                        {fieldErrors.contract_type}
-                      </FieldError>
-                    )}
-                  </Field>
-
-                  <Field>
-                    <div className="flex items-center justify-between gap-4 rounded-lg border border-border px-4 py-3">
-                      <div className="space-y-1">
-                        <FieldLabel htmlFor="send_invitation">
-                          <Trans>Send Onboarding Invitation</Trans>
-                        </FieldLabel>
-                        <PageText>
-                          {inviteSupported ? (
-                            <Trans>
-                              The new employee will receive an onboarding email
-                              immediately after creation.
-                            </Trans>
-                          ) : (
-                            <Trans>
-                              Invitations are only available for employees in
-                              pre-contract status.
-                            </Trans>
-                          )}
-                        </PageText>
-                      </div>
-                      <Switch
-                        id="send_invitation"
-                        name="send_invitation"
-                        aria-invalid={
-                          fieldErrors.send_invitation ? true : undefined
-                        }
-                        aria-describedby={getAriaDescribedBy("send_invitation")}
-                        checked={
-                          Boolean(formData.send_invitation) && inviteSupported
-                        }
-                        disabled={!inviteSupported}
-                        onChange={(checked) =>
-                          handleChange(
-                            "send_invitation",
-                            inviteSupported ? checked : false
-                          )
-                        }
-                      />
-                    </div>
-                    {fieldErrors.send_invitation && (
-                      <FieldError id={getFieldErrorId("send_invitation")}>
-                        {fieldErrors.send_invitation}
-                      </FieldError>
-                    )}
-                  </Field>
-                </div>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <EmployeeStatusSelectItems />
+                    </SelectContent>
+                  </Select>
+                  {fieldErrors.status && (
+                    <FieldError id={getFieldErrorId("status")}>
+                      {fieldErrors.status}
+                    </FieldError>
+                  )}
+                </Field>
               </FieldGroup>
             </Fieldset>
 
@@ -884,10 +528,7 @@ export function EmployeeCreate() {
               >
                 <Trans>Cancel</Trans>
               </Button>
-              <Button
-                type="submit"
-                disabled={loading || domainStatus === "loading"}
-              >
+              <Button type="submit" disabled={loading}>
                 {loading ? (
                   <Trans>Creating...</Trans>
                 ) : (

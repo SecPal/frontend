@@ -34,7 +34,6 @@ const renderWithProviders = (props: {
 const mockActivity: Activity = {
   id: "log-1",
   tenant_id: "tenant-1",
-  organizational_unit_id: "unit-1",
   log_name: "default",
   description: "User logged in",
   subject_type: "App\\Models\\User",
@@ -58,11 +57,6 @@ const mockActivity: Activity = {
   orphaned_at: null,
   created_at: "2025-12-27T10:00:00Z",
   updated_at: "2025-12-27T10:00:00Z",
-  organizational_unit: {
-    id: "unit-1",
-    name: "Engineering",
-    unit_type: "department",
-  },
 };
 
 const mockVerification: ActivityVerification = {
@@ -122,7 +116,6 @@ describe("ActivityDetailDialog", () => {
     expect(screen.getByText("John Doe")).toBeInTheDocument();
     // Email is displayed in parentheses after name
     expect(screen.getByText(/\(john@secpal\.dev\)/i)).toBeInTheDocument();
-    expect(screen.getByText("Engineering")).toBeInTheDocument();
   });
 
   it("keeps detail descriptions, badges, and verification callouts on canonical theme tokens", async () => {
@@ -368,24 +361,6 @@ describe("ActivityDetailDialog", () => {
 
     // Subject section should not be present
     expect(screen.queryByText("Test User")).not.toBeInTheDocument();
-  });
-
-  it("should handle activity without organizational unit", async () => {
-    const activityNoUnit: Activity = {
-      ...mockActivity,
-      organizational_unit: null,
-      organizational_unit_id: null,
-    };
-
-    const onClose = vi.fn();
-    renderWithProviders({ activity: activityNoUnit, open: true, onClose });
-
-    await waitFor(() => {
-      expect(screen.getByText("User logged in")).toBeInTheDocument();
-    });
-
-    // Should not show Engineering
-    expect(screen.queryByText("Engineering")).not.toBeInTheDocument();
   });
 
   it("should display verifying state", async () => {

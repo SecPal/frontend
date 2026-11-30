@@ -6,7 +6,7 @@ import { isRemoteE2ETarget } from "./auth-helpers";
 import {
   buildOfflineLiveMockUser,
   installMockAuthRoutes,
-  installMockOrganizationRoutes,
+  selectedMembershipFixture,
   installStoredMockBrowserSession,
 } from "./offline-live-helpers";
 
@@ -29,8 +29,10 @@ test.beforeEach(async ({ page, context }) => {
   await context.route("**/v1/**", (route) =>
     route.fulfill({ json: { data: [] } })
   );
-  await installMockAuthRoutes(context, user);
-  await installMockOrganizationRoutes(context);
+  await installMockAuthRoutes(context, user, selectedMembershipFixture, {
+    collections: { employees: "tenant" },
+    targetlessActions: ["employees.create"],
+  });
   await installStoredMockBrowserSession(page, user);
 
   await context.route("**/v1/addresses/de/localities?**", (route) => {

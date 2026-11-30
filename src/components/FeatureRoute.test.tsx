@@ -31,9 +31,8 @@ describe("FeatureRoute", () => {
         create: true,
         update: true,
         delete: true,
-        activate: true,
+
         confirmOnboarding: true,
-        terminate: true,
       },
     },
   };
@@ -56,7 +55,6 @@ describe("FeatureRoute", () => {
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
       hasPermission: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
     vi.mocked(capabilitiesHook.useUserCapabilities).mockReturnValue(
       capabilities
@@ -78,7 +76,6 @@ describe("FeatureRoute", () => {
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
       hasPermission: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -120,7 +117,6 @@ describe("FeatureRoute", () => {
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
       hasPermission: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -167,7 +163,6 @@ describe("FeatureRoute", () => {
       retryBootstrap: vi.fn(),
       hidePrivacyShield: vi.fn(),
       hasPermission: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -231,7 +226,6 @@ describe("FeatureRoute", () => {
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
       hasPermission: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
     vi.mocked(capabilitiesHook.useUserCapabilities).mockReturnValue({
       ...capabilities,
@@ -277,7 +271,6 @@ describe("FeatureRoute", () => {
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
       hasPermission: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -318,7 +311,6 @@ describe("FeatureRoute", () => {
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
       hasPermission: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -357,7 +349,6 @@ describe("FeatureRoute", () => {
       unlock: vi.fn(async () => true),
       retryBootstrap: vi.fn(),
       hasPermission: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
