@@ -21,6 +21,12 @@ export type SelectMembershipRequest = Schemas["SelectMembershipRequest"];
 export type UpdateMembershipPreferenceRequest =
   Schemas["UpdateMembershipPreferenceRequest"];
 export type MembershipUnavailable = Schemas["MembershipUnavailable"];
+export type MembershipUiAuthorization = Schemas["MembershipUiAuthorization"];
+export type ResourceUiAuthorization = Schemas["ResourceUiAuthorization"];
+export type UiAuthorizationContext = Schemas["UiAuthorizationContext"];
+export type UiResourceAction = Schemas["UiResourceAction"];
+export type UiResourceKind = Schemas["UiResourceKind"];
+export type UiTargetlessAction = Schemas["UiTargetlessAction"];
 
 export type AuthenticatedUserId = number | string;
 

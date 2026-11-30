@@ -6,6 +6,13 @@ import { detectLocale } from "../i18n";
 import { authLifecycle } from "../lib/authLifecycle";
 import { sessionEvents, isOnline } from "./sessionEvents";
 
+// These endpoints back the collection, record and action hints in the UI
+// projection. Independent lookups and subresources have their own policies.
+const projectedResourcePath =
+  /^(?:customers|sites|employees|establishments|activity-logs)(?:\/[^/]+)?\/?$/;
+const projectedActionPath =
+  /^(?:customers\/[^/]+\/transactional-edit|memberships\/[^/]+\/access-assignments(?:\/[^/]+)?|onboarding-review\/employees\/[^/]+\/confirm)\/?$/;
+
 /**
  * Custom error class for CSRF-related errors
  */
@@ -150,6 +157,27 @@ export async function apiFetch(
       );
     }
   };
+  const observeAuthorizationResponse = (response: Response) => {
+    if (!isOnline()) {
+      return;
+    }
+    if (response.status === 401) {
+      sessionEvents.emit("session:expired");
+      return;
+    }
+    if (response.status === 403) {
+      const base = new URL(buildApiUrl("/v1/"), window.location.href);
+      const request = new URL(url, window.location.href);
+      const path = request.pathname.slice(base.pathname.length);
+      if (
+        request.origin === base.origin &&
+        request.pathname.startsWith(base.pathname) &&
+        (projectedResourcePath.test(path) || projectedActionPath.test(path))
+      ) {
+        sessionEvents.emit("session:authorization-denied");
+      }
+    }
+  };
   const method = (options.method ?? "GET").toUpperCase();
   const needsCsrf = CSRF_REQUIRED_METHODS.includes(method);
 
@@ -191,11 +219,7 @@ export async function apiFetch(
 
   assertSessionGeneration();
 
-  // Handle session expiry (401 Unauthorized)
-  // Only emit when online - offline 401s might be from stale cache
-  if (response.status === 401 && isOnline()) {
-    sessionEvents.emit("session:expired");
-  }
+  observeAuthorizationResponse(response);
 
   // Retry on CSRF token mismatch (only for methods that send CSRF)
   if (response.status === 419 && needsCsrf) {
@@ -227,6 +251,7 @@ export async function apiFetch(
       headers: newHeaders,
     });
     assertSessionGeneration();
+    observeAuthorizationResponse(retry);
     return retry;
   }
 

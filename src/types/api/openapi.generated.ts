@@ -339,6 +339,59 @@ export interface components {
     UpdateMembershipPreferenceRequest: {
       preference: components["schemas"]["MembershipPreference"];
     };
+    ApiTimestamp: string;
+    UiAuthorizationCoverage: "none" | "scoped" | "tenant";
+    UiAuthorizationContext: {
+      /**
+       * Format: uuid
+       * @description The selected active membership of the credential used for this response.
+       */
+      membership_id: string;
+      checked_at: components["schemas"]["ApiTimestamp"];
+      expires_at: components["schemas"]["ApiTimestamp"];
+    };
+    UiCollectionAuthorization: {
+      customers: components["schemas"]["UiAuthorizationCoverage"];
+      sites: components["schemas"]["UiAuthorizationCoverage"];
+      employees: components["schemas"]["UiAuthorizationCoverage"];
+      establishments: components["schemas"]["UiAuthorizationCoverage"];
+      activity_logs: components["schemas"]["UiAuthorizationCoverage"];
+    };
+    UiAccessAdministration: {
+      read: components["schemas"]["UiAuthorizationCoverage"];
+      assign_permission: components["schemas"]["UiAuthorizationCoverage"];
+      assign_role: components["schemas"]["UiAuthorizationCoverage"];
+      assign_scope: components["schemas"]["UiAuthorizationCoverage"];
+      revoke: components["schemas"]["UiAuthorizationCoverage"];
+    };
+    UiTargetlessAction:
+      "customers.create" | "sites.create" | "employees.create";
+    MembershipUiAuthorization: {
+      context: components["schemas"]["UiAuthorizationContext"];
+      collections: components["schemas"]["UiCollectionAuthorization"];
+      targetless_actions: components["schemas"]["UiTargetlessAction"][];
+      administration: components["schemas"]["UiAccessAdministration"];
+    };
+    MembershipUiAuthorizationResponse: {
+      authorization: components["schemas"]["MembershipUiAuthorization"] | null;
+    };
+    UiResourceKind: "customer" | "site" | "employee";
+    UiResourceAction:
+      | "customers.transactional_edit"
+      | "customers.delete"
+      | "sites.update"
+      | "sites.delete"
+      | "employees.update"
+      | "employees.delete"
+      | "onboarding.confirm";
+    ResourceUiAuthorization: {
+      context: components["schemas"]["UiAuthorizationContext"];
+      actions: components["schemas"]["UiResourceAction"][];
+    };
+    ResourceUiAuthorizationResponse: {
+      authorization: components["schemas"]["ResourceUiAuthorization"] | null;
+    };
+
     MembershipUnavailable: {
       /** @constant */
       message: "This membership is unavailable.";

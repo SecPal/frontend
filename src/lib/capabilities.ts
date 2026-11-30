@@ -1,6 +1,10 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type {
+  MembershipUiAuthorization,
+  ResourceUiAuthorization,
+} from "@/types/api";
 import type { User } from "../contexts/auth-context";
 
 const CUSTOMER_FEATURE_VIEW_PERMISSIONS = [
@@ -240,6 +244,48 @@ export function getUserCapabilities(
         activate: canActivateEmployees,
         confirmOnboarding: canConfirmEmployeeOnboarding,
         terminate: canTerminateEmployees,
+      },
+    },
+  };
+}
+
+export function getMembershipCapabilities(
+  isAuthenticated: boolean,
+  membership: MembershipUiAuthorization | null,
+  resource: ResourceUiAuthorization | null
+): UserCapabilities {
+  const collections = membership?.collections;
+  const targetless = membership?.targetless_actions;
+  const actions = membership ? resource?.actions : undefined;
+
+  return {
+    home: isAuthenticated,
+    profile: isAuthenticated,
+    settings: isAuthenticated,
+    // The organization route still uses the retired hierarchy API.
+    organization: false,
+    customers: !!collections && collections.customers !== "none",
+    sites: !!collections && collections.sites !== "none",
+    employees: !!collections && collections.employees !== "none",
+    activityLogs: !!collections && collections.activity_logs !== "none",
+    actions: {
+      customers: {
+        create: targetless?.includes("customers.create") ?? false,
+        update: actions?.includes("customers.transactional_edit") ?? false,
+        delete: actions?.includes("customers.delete") ?? false,
+      },
+      sites: {
+        create: targetless?.includes("sites.create") ?? false,
+        update: actions?.includes("sites.update") ?? false,
+        delete: actions?.includes("sites.delete") ?? false,
+      },
+      employees: {
+        create: targetless?.includes("employees.create") ?? false,
+        update: actions?.includes("employees.update") ?? false,
+        delete: actions?.includes("employees.delete") ?? false,
+        activate: false,
+        confirmOnboarding: actions?.includes("onboarding.confirm") ?? false,
+        terminate: false,
       },
     },
   };
