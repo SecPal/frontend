@@ -38,6 +38,7 @@ import { loadAuthenticatedAppModule } from "./lib/lazyAppModules";
 import { isRecoverableLazyModuleError } from "./lib/lazyModuleErrors";
 import {
   identityLinkRoutes,
+  isIdentityLinkRoute,
   isIdentityPublicRoute,
   readIdentityLink,
   type IdentityLink,
@@ -251,7 +252,7 @@ function IdentityProofEntry({
 function IdentityProofBoundary({ children }: { children: ReactNode }) {
   const location = useLocation();
   const pathname = normalizePathname(location.pathname).toLowerCase();
-  if (!Object.prototype.hasOwnProperty.call(identityLinkRoutes, pathname)) {
+  if (!isIdentityLinkRoute(pathname)) {
     return children;
   }
   return (
@@ -699,6 +700,32 @@ function NativeRuntimeDiscoveryGate({
   );
 }
 
+function ApplicationRoutes() {
+  const location = useLocation();
+  const pathname = normalizePathname(location.pathname).toLowerCase();
+  // Route consumers may retain return paths in history state. Identity pages
+  // receive the canonical path while the proof boundary holds the verifier.
+  const routesLocation = isIdentityLinkRoute(pathname)
+    ? { ...location, pathname, search: "", hash: "", state: null }
+    : undefined;
+
+  return (
+    <Routes location={routesLocation}>
+      <Route path="/login" element={<LoginRoute />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      {Object.entries(identityLinkRoutes).map(([pathname, kind]) => (
+        <Route
+          key={pathname}
+          path={pathname}
+          element={<IdentityFlowRoute kind={kind} />}
+        />
+      ))}
+      <Route path="/source" element={<SourcePage />} />
+      <Route path="*" element={<AuthenticatedAppRoute />} />
+    </Routes>
+  );
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -708,22 +735,7 @@ function App() {
         <IdentityProofBoundary>
           <NativeRuntimeDiscoveryGate>
             <Suspense fallback={<PublicRouteLoader />}>
-              <Routes>
-                <Route path="/login" element={<LoginRoute />} />
-                <Route
-                  path="/forgot-password"
-                  element={<ForgotPasswordPage />}
-                />
-                {Object.entries(identityLinkRoutes).map(([pathname, kind]) => (
-                  <Route
-                    key={pathname}
-                    path={pathname}
-                    element={<IdentityFlowRoute kind={kind} />}
-                  />
-                ))}
-                <Route path="/source" element={<SourcePage />} />
-                <Route path="*" element={<AuthenticatedAppRoute />} />
-              </Routes>
+              <ApplicationRoutes />
             </Suspense>
           </NativeRuntimeDiscoveryGate>
         </IdentityProofBoundary>

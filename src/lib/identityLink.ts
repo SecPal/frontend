@@ -16,11 +16,12 @@ export const identityLinkRoutes = {
 export type IdentityLinkKind =
   (typeof identityLinkRoutes)[keyof typeof identityLinkRoutes];
 
+export function isIdentityLinkRoute(pathname: string): boolean {
+  return Object.prototype.hasOwnProperty.call(identityLinkRoutes, pathname);
+}
+
 export function isIdentityPublicRoute(pathname: string): boolean {
-  return (
-    pathname === "/forgot-password" ||
-    Object.prototype.hasOwnProperty.call(identityLinkRoutes, pathname)
-  );
+  return pathname === "/forgot-password" || isIdentityLinkRoute(pathname);
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
