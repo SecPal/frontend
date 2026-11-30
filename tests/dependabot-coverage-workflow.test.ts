@@ -75,15 +75,16 @@ describe("frontend manifest coverage adoption", () => {
     }
   });
 
-  it("labels verified pre-commit proposals and keeps Docker out of auto-merge", () => {
+  it("labels Docker and pre-commit proposals for central source verification", () => {
     const docker = updates().find(
       (entry) => entry["package-ecosystem"] === "docker"
     );
     const hooks = updates().find(
       (entry) => entry["package-ecosystem"] === "pre-commit"
     );
-    expect(docker?.labels).toContain("dependabot");
-    expect(docker?.labels).not.toContain("dependencies");
+    expect(docker?.labels).toEqual(
+      expect.arrayContaining(["dependabot", "dependencies"])
+    );
     expect(hooks?.labels).toEqual(
       expect.arrayContaining(["dependabot", "dependencies"])
     );
@@ -104,10 +105,20 @@ describe("frontend manifest coverage adoption", () => {
         "publisher-events": "${{ vars.DEPENDABOT_MERGER_APP_ID != '' }}",
         phase: "2",
         "merge-method": "squash",
-        "allowed-ecosystems": "github_actions,npm_and_yarn,pre_commit",
+        "allowed-ecosystems": "github_actions,npm_and_yarn,pre_commit,docker",
+        "docker-rules": expect.any(String),
         "pre-commit-path": ".pre-commit-config.yaml",
       },
     });
+    expect(JSON.parse(job?.with["docker-rules"] ?? "[]")).toEqual([
+      {
+        image: "library/node",
+        paths: ["Containerfile"],
+        line: "26",
+        suffix: "-bookworm-slim",
+        digestRefreshOnly: true,
+      },
+    ]);
     expect(workflow.on.pull_request).toBeUndefined();
     expect(workflow.on.pull_request_target?.branches).toBeUndefined();
     expect(workflow.on.pull_request_target?.types).toEqual([

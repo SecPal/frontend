@@ -40,12 +40,14 @@ permissions:
 jobs:
   auto-merge:
     # yamllint disable-line rule:line-length
-    uses: SecPal/.github/.github/workflows/reusable-dependabot-auto-merge.yml@56f7ee88608c46e51da8641328d34cadcf299408 # v1.1.2
+    uses: SecPal/.github/.github/workflows/reusable-dependabot-auto-merge.yml@90c74e57ce59da3e7b7c2678b59e41f21c656752 # v1.1.4
     secrets:
       dependabot-merger-private-key: ${{ secrets.DEPENDABOT_MERGER_PRIVATE_KEY }}
     with:
       publisher-events: ${{ vars.DEPENDABOT_MERGER_APP_ID != '' }}
-      allowed-ecosystems: "github_actions,npm_and_yarn,pre_commit"
+      allowed-ecosystems: "github_actions,npm_and_yarn,pre_commit,docker"
+      docker-rules: >-
+        [{"image":"library/node","paths":["Containerfile"],"line":"26","suffix":"-bookworm-slim","digestRefreshOnly":true}]
       pre-commit-path: ".pre-commit-config.yaml"
       phase: "2" # Source Safety is required before this revision is accepted
       merge-method: "squash" # Use squash merge for cleaner history

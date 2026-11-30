@@ -88,8 +88,8 @@ updates:
         update-types:
           - "major"
 
-  # Containerfile OCI bases: proposals require full runtime/security qualification.
-  # Custom labels replace default labels; omit dependencies to prevent auto-merge.
+  # All candidates require the native Container Contract and repository security.
+  # Automatic admission is scoped to same-tag refreshes of the Node builder.
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
@@ -99,6 +99,7 @@ updates:
     labels:
       - "config-infrastructure"
       - "dependabot"
+      - "dependencies"
 
   # Remote pre-commit hook revisions; repo: local hooks remain locally owned.
   - package-ecosystem: "pre-commit"
