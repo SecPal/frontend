@@ -30,6 +30,8 @@ export const routeModuleLoaders = {
   siteDetail: () => import("./pages/Sites/SiteDetail"),
   siteEdit: () => import("./pages/Sites/SiteEdit"),
   activityLogs: () => import("./pages/ActivityLog/ActivityLogList"),
+  accessAdministration: () =>
+    import("./pages/AccessAdministration/AccessAdministrationPage"),
 } satisfies Record<string, RouteModuleLoader>;
 
 export type RouteModuleKey = keyof typeof routeModuleLoaders;
