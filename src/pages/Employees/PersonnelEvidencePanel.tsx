@@ -12,6 +12,7 @@ import {
 import type { components } from "@/types/api/flatResources.generated";
 import { Button } from "@/ui";
 import { useResourceRead } from "@/hooks/useResourceRead";
+import { isAndroidSurface } from "@/platform/appSurface";
 
 type Schema = components["schemas"];
 type Evidence = Schema["PersonnelEvidence"];
@@ -33,14 +34,13 @@ const classifications = {
   ReturnType<typeof msg>
 >;
 
-function EvidenceItem({
+function EvidenceDownload({
   employeeId,
   item,
 }: {
   employeeId: string;
   item: Evidence;
 }) {
-  const { _ } = useLingui();
   const active = useRef<AbortController | null>(null);
   const [state, setState] = useState<"idle" | "pending" | "unavailable">(
     "idle"
@@ -76,6 +76,34 @@ function EvidenceItem({
   }
 
   return (
+    <div>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={state === "pending"}
+        onClick={() => void download()}
+      >
+        <Trans>Request download</Trans>
+      </Button>
+      {state === "unavailable" && (
+        <p role="alert">
+          <Trans>This document is unavailable for download.</Trans>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function EvidenceItem({
+  employeeId,
+  item,
+}: {
+  employeeId: string;
+  item: Evidence;
+}) {
+  const { _ } = useLingui();
+
+  return (
     <li className="space-y-2 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
@@ -86,20 +114,10 @@ function EvidenceItem({
             {_(classifications[item.classification])}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={state === "pending"}
-          onClick={() => void download()}
-        >
-          <Trans>Request download</Trans>
-        </Button>
+        {!isAndroidSurface && (
+          <EvidenceDownload employeeId={employeeId} item={item} />
+        )}
       </div>
-      {state === "unavailable" && (
-        <p role="alert">
-          <Trans>This document is unavailable for download.</Trans>
-        </p>
-      )}
     </li>
   );
 }

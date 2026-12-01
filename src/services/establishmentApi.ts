@@ -33,7 +33,7 @@ export async function getEstablishment(
 ): Promise<Establishment> {
   const operation = "Establishment details unavailable";
   const response = await apiFetch(
-    buildApiUrl("/v1/establishments/" + encodeURIComponent(id)),
+    buildApiUrl(`/v1/establishments/${encodeURIComponent(id)}`),
     { headers: { Accept: "application/json" }, cache: "no-store", signal }
   );
   if (!response.ok) throw await createAuthApiError(response, operation);

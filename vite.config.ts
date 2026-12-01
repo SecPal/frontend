@@ -342,6 +342,15 @@ export default defineConfig(({ mode, command }) => {
     ].filter(Boolean),
     resolve: {
       alias: {
+        ...(resolvedAppSurface === "android-native" ||
+        resolvedAppSurface === "android-mock"
+          ? {
+              "@/platform/browserRouteModules": path.resolve(
+                __dirname,
+                "src/platform/browserRouteModules.android.ts"
+              ),
+            }
+          : {}),
         "@": path.resolve(__dirname, "src"),
       },
     },

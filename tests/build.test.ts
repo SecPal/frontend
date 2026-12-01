@@ -567,6 +567,25 @@ describe("Build Configuration and Source Verification", () => {
         runtimeConfigScript!.compareDocumentPosition(applicationModule!)
       ).toBe(document.defaultView!.Node.DOCUMENT_POSITION_FOLLOWING);
       expectStrictBuildAssets(distRoot);
+      const assetRoot = path.join(distRoot, "assets");
+      const packagedScripts = readdirSync(assetRoot)
+        .filter((name) => name.endsWith(".js"))
+        .map((name) => readFileSync(path.join(assetRoot, name), "utf8"))
+        .join("\n");
+      for (const browserOnlyPath of [
+        "/v1/auth/membership-context",
+        "/v1/auth/password-reset-requests",
+        "/v1/me/membership-preference",
+        "/v1/me/email-change-requests",
+        "/v1/invitations",
+        "/v1/access-administration/recipients",
+        "/v1/memberships",
+        "/personnel-evidence/",
+        "email/verifications",
+        "/v1/auth/${",
+      ]) {
+        expect(packagedScripts, browserOnlyPath).not.toContain(browserOnlyPath);
+      }
       expect(existsSync(path.join(distRoot, "sw.js"))).toBe(true);
       expect(existsSync(path.join(distRoot, "dependencies.spdx.json"))).toBe(
         true

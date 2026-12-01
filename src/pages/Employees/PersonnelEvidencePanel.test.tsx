@@ -13,6 +13,12 @@ import {
 } from "@/services/employmentApi";
 import { PersonnelEvidencePanel } from "./PersonnelEvidencePanel";
 
+const surface = vi.hoisted(() => ({ isAndroidSurface: false }));
+vi.mock("@/platform/appSurface", () => ({
+  get isAndroidSurface() {
+    return surface.isAndroidSurface;
+  },
+}));
 vi.mock("@/services/employmentApi");
 
 function renderPanel() {
@@ -26,6 +32,7 @@ function renderPanel() {
 describe("PersonnelEvidencePanel", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    surface.isAndroidSurface = false;
     i18n.activate("en");
   });
 
@@ -57,6 +64,25 @@ describe("PersonnelEvidencePanel", () => {
       "evidence-1",
       expect.any(AbortSignal)
     );
+  });
+
+  it("shows Android metadata without a binary download action", async () => {
+    surface.isAndroidSurface = true;
+    vi.mocked(listPersonnelEvidence).mockResolvedValueOnce([
+      {
+        id: "evidence-1",
+        classification: "agreement",
+        title: "Allowed agreement",
+        file_name: null,
+      },
+    ]);
+    renderPanel();
+
+    expect(await screen.findByText("Allowed agreement")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Request download" })
+    ).toBeNull();
+    expect(downloadPersonnelEvidence).not.toHaveBeenCalled();
   });
 
   it("shows a neutral unavailable state for rejected metadata", async () => {

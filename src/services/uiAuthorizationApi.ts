@@ -11,6 +11,7 @@ import type {
 } from "@/types/api";
 import { buildApiUrl } from "../config";
 import { isCanonicalApiTimestamp } from "../lib/dateUtils";
+import { isAndroidSurface } from "../platform/appSurface";
 import { AuthApiError } from "./AuthApiError";
 import { createAuthApiError, parseJsonResponse } from "./authApiShared";
 import { apiFetch } from "./csrf";
@@ -134,6 +135,7 @@ async function requestProjection(
 export async function getMembershipUiAuthorization(
   signal: AbortSignal
 ): Promise<MembershipUiAuthorization | null> {
+  if (isAndroidSurface) throw invalidProjection();
   const projection = await requestProjection(path, signal);
   if (projection === null) {
     return null;
@@ -160,6 +162,7 @@ export async function getResourceUiAuthorization(
   id: string,
   signal: AbortSignal
 ): Promise<ResourceUiAuthorization | null> {
+  if (isAndroidSurface) throw invalidProjection();
   if (!uuid.test(id)) {
     return null;
   }

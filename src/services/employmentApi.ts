@@ -8,27 +8,8 @@ import { apiFetch } from "./csrf";
 
 type Schemas = components["schemas"];
 
-async function personnelRequest<T>(
-  employeeId: string,
-  path: string,
-  signal: AbortSignal,
-  body?: object
-): Promise<T> {
+async function parsePersonnelResponse<T>(response: Response): Promise<T> {
   const operation = "Personnel data unavailable";
-  const response = await apiFetch(
-    buildApiUrl("/v1/employees/" + encodeURIComponent(employeeId) + path),
-    {
-      cache: "no-store",
-      headers: {
-        Accept: "application/json",
-        ...(body && { "Content-Type": "application/json" }),
-      },
-      method: body ? "POST" : "GET",
-      body: body && JSON.stringify(body),
-      signal,
-    }
-  );
-
   if (!response.ok) throw await createAuthApiError(response, operation);
   return parseJsonResponse<T>(response, operation);
 }
@@ -37,75 +18,135 @@ export async function listEmploymentPeriods(
   employeeId: string,
   signal: AbortSignal
 ): Promise<Schemas["EmploymentPeriod"][]> {
-  const periods = await personnelRequest<Schemas["EmploymentPeriod"][]>(
-    employeeId,
-    "/employment-periods",
-    signal
+  const response = await apiFetch(
+    buildApiUrl(
+      `/v1/employees/${encodeURIComponent(employeeId)}/employment-periods`
+    ),
+    {
+      method: "GET",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal,
+    }
   );
+
+  const periods =
+    await parsePersonnelResponse<Schemas["EmploymentPeriod"][]>(response);
   if (!Array.isArray(periods)) throw new Error("Invalid employment periods");
   return periods;
 }
 
-export function createEmploymentPeriod(
+export async function createEmploymentPeriod(
   employeeId: string,
   data: Schemas["EmploymentPeriodCreateRequest"],
   signal: AbortSignal
 ): Promise<Schemas["EmploymentPeriod"]> {
-  return personnelRequest(employeeId, "/employment-periods", signal, data);
+  const response = await apiFetch(
+    buildApiUrl(
+      `/v1/employees/${encodeURIComponent(employeeId)}/employment-periods`
+    ),
+    {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+      signal,
+    }
+  );
+
+  return parsePersonnelResponse(response);
 }
 
-export function getApplicableEmploymentTerms(
+export async function getApplicableEmploymentTerms(
   employeeId: string,
   periodId: string,
   effectiveAt: string,
   signal: AbortSignal
 ): Promise<Schemas["EmploymentTermsVersion"]> {
-  const query = new URLSearchParams({ effective_at: effectiveAt });
-  return personnelRequest(
-    employeeId,
-    "/employment-periods/" +
-      encodeURIComponent(periodId) +
-      "/applicable-terms?" +
-      query,
-    signal
+  const query = new URLSearchParams();
+  query.set("effective_at", effectiveAt);
+  const response = await apiFetch(
+    buildApiUrl(
+      `/v1/employees/${encodeURIComponent(employeeId)}/employment-periods/${encodeURIComponent(periodId)}/applicable-terms?${query}`
+    ),
+    {
+      method: "GET",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal,
+    }
   );
+
+  return parsePersonnelResponse(response);
 }
 
-export function getEffectiveEstablishmentAssignment(
+export async function getEffectiveEstablishmentAssignment(
   employeeId: string,
   effectiveAt: string,
   signal: AbortSignal
 ): Promise<Schemas["EmployeeEstablishmentAssignment"]> {
-  const query = new URLSearchParams({ effective_at: effectiveAt });
-  return personnelRequest(
-    employeeId,
-    "/establishment-assignments?" + query,
-    signal
+  const query = new URLSearchParams();
+  query.set("effective_at", effectiveAt);
+  const response = await apiFetch(
+    buildApiUrl(
+      `/v1/employees/${encodeURIComponent(employeeId)}/establishment-assignments?${query}`
+    ),
+    {
+      method: "GET",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal,
+    }
   );
+
+  return parsePersonnelResponse(response);
 }
 
-export function createEstablishmentAssignment(
+export async function createEstablishmentAssignment(
   employeeId: string,
   data: Schemas["EmployeeEstablishmentAssignmentCreateRequest"],
   signal: AbortSignal
 ): Promise<Schemas["EmployeeEstablishmentAssignment"]> {
-  return personnelRequest(
-    employeeId,
-    "/establishment-assignments",
-    signal,
-    data
+  const response = await apiFetch(
+    buildApiUrl(
+      `/v1/employees/${encodeURIComponent(employeeId)}/establishment-assignments`
+    ),
+    {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+      signal,
+    }
   );
+
+  return parsePersonnelResponse(response);
 }
 
 export async function listPersonnelEvidence(
   employeeId: string,
   signal: AbortSignal
 ): Promise<Schemas["PersonnelEvidence"][]> {
-  const evidence = await personnelRequest<Schemas["PersonnelEvidence"][]>(
-    employeeId,
-    "/personnel-evidence",
-    signal
+  const response = await apiFetch(
+    buildApiUrl(
+      `/v1/employees/${encodeURIComponent(employeeId)}/personnel-evidence`
+    ),
+    {
+      method: "GET",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal,
+    }
   );
+
+  const evidence =
+    await parsePersonnelResponse<Schemas["PersonnelEvidence"][]>(response);
   if (!Array.isArray(evidence)) throw new Error("Invalid personnel evidence");
   return evidence;
 }
@@ -115,16 +156,15 @@ export async function downloadPersonnelEvidence(
   evidenceId: string,
   signal: AbortSignal
 ): Promise<Blob> {
-  const path =
-    "/v1/employees/" +
-    encodeURIComponent(employeeId) +
-    "/personnel-evidence/" +
-    encodeURIComponent(evidenceId) +
-    "/download";
-  const response = await apiFetch(buildApiUrl(path), {
-    cache: "no-store",
-    signal,
-  });
+  const response = await apiFetch(
+    buildApiUrl(
+      `/v1/employees/${encodeURIComponent(employeeId)}/personnel-evidence/${encodeURIComponent(evidenceId)}/download`
+    ),
+    {
+      cache: "no-store",
+      signal,
+    }
+  );
   if (!response.ok)
     throw await createAuthApiError(response, "Document download unavailable");
   return response.blob();
