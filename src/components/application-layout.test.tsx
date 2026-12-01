@@ -41,6 +41,7 @@ import * as authTransport from "../services/authTransport";
 import * as uiAuthorizationApi from "../services/uiAuthorizationApi";
 import {
   membershipAuthorization,
+  selectedMembershipContext,
   testMembershipId,
 } from "../testUtils/membershipUiAuthorizationFixture";
 
@@ -207,6 +208,10 @@ function mockNativeSnapshotTransport() {
   vi.spyOn(authTransport, "getAuthTransport").mockReturnValue({
     ...browser,
     kind: "native-bridge",
+    membership: {
+      getContext: async () => selectedMembershipContext(),
+      select: vi.fn(),
+    },
     isNetworkAvailable: async () => false,
   });
 }
@@ -224,6 +229,9 @@ describe("ApplicationLayout", () => {
   beforeEach(async () => {
     restoreSerializedWebLocks = installSerializedWebLocks();
     vi.clearAllMocks();
+    vi.mocked(uiAuthorizationApi.getMembershipUiAuthorization)
+      .mockReset()
+      .mockResolvedValue(null);
     appSurfaceMock.isAndroidSurface = true;
     await Promise.all([
       db.analytics.clear(),
@@ -641,6 +649,9 @@ describe("ApplicationLayout", () => {
 
     it("closes the mobile sidebar after primary navigation", async () => {
       mockNativeSnapshotTransport();
+      vi.mocked(
+        uiAuthorizationApi.getMembershipUiAuthorization
+      ).mockResolvedValue(membershipAuthorization({ customers: "scoped" }));
       const user = userEvent.setup();
       const originalInnerWidth = window.innerWidth;
 
@@ -652,7 +663,6 @@ describe("ApplicationLayout", () => {
 
         await seedAuthenticatedUser({
           ...authenticatedUser,
-          hasCustomerAccess: true,
         });
 
         renderWithProviders(
@@ -670,7 +680,9 @@ describe("ApplicationLayout", () => {
           name: /navigation/i,
         });
 
-        const customersLink = screen.getByRole("link", { name: /customers/i });
+        const customersLink = await screen.findByRole("link", {
+          name: /customers/i,
+        });
         expect(customersLink).toHaveClass("min-h-11");
 
         await user.click(customersLink);
@@ -1281,13 +1293,15 @@ describe("ApplicationLayout", () => {
       expect(await screen.findByText("Employees")).toBeInTheDocument();
     });
 
-    it("shows Customers for users with explicit customer permissions", async () => {
+    it("shows Customers for a native membership with tenant-wide read access", async () => {
+      vi.mocked(
+        uiAuthorizationApi.getMembershipUiAuthorization
+      ).mockResolvedValue(membershipAuthorization({ customers: "tenant" }));
       await seedAuthenticatedUser({
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
         email: "john@secpal.dev",
         roles: [],
-        permissions: ["customers.read"],
       });
 
       renderWithProviders(
@@ -1303,7 +1317,7 @@ describe("ApplicationLayout", () => {
       expect(screen.queryByText("Employees")).not.toBeInTheDocument();
     });
 
-    it("shows Customers for users with backend scoped-access flags", async () => {
+    it("ignores legacy scoped-access flags when the native projection is unavailable", async () => {
       await seedAuthenticatedUser({
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "John Doe",
@@ -1319,9 +1333,14 @@ describe("ApplicationLayout", () => {
         </ApplicationLayout>
       );
 
+      await waitFor(() =>
+        expect(
+          uiAuthorizationApi.getMembershipUiAuthorization
+        ).toHaveBeenCalled()
+      );
       expect(
-        await screen.findByRole("link", { name: /customers/i })
-      ).toBeInTheDocument();
+        screen.queryByRole("link", { name: /customers/i })
+      ).not.toBeInTheDocument();
       expect(screen.queryByText("Establishments")).not.toBeInTheDocument();
       expect(screen.queryByText("Employees")).not.toBeInTheDocument();
     });
@@ -1409,11 +1428,13 @@ describe("ApplicationLayout", () => {
     afterEach(() => vi.mocked(authTransport.getAuthTransport).mockRestore());
 
     it("shows Activity Logs menu item when user has permission", async () => {
+      vi.mocked(
+        uiAuthorizationApi.getMembershipUiAuthorization
+      ).mockResolvedValue(membershipAuthorization({ activity_logs: "scoped" }));
       await seedAuthenticatedUser({
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
-        permissions: ["activity_log.read"],
       });
 
       renderWithProviders(
@@ -1443,11 +1464,13 @@ describe("ApplicationLayout", () => {
     });
 
     it("highlights Activity Logs when on that page", async () => {
+      vi.mocked(
+        uiAuthorizationApi.getMembershipUiAuthorization
+      ).mockResolvedValue(membershipAuthorization({ activity_logs: "scoped" }));
       await seedAuthenticatedUser({
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
-        permissions: ["activity_log.read"],
       });
 
       renderWithProviders(
@@ -1466,11 +1489,13 @@ describe("ApplicationLayout", () => {
     });
 
     it("links to /activity-logs route", async () => {
+      vi.mocked(
+        uiAuthorizationApi.getMembershipUiAuthorization
+      ).mockResolvedValue(membershipAuthorization({ activity_logs: "scoped" }));
       await seedAuthenticatedUser({
         id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
         name: "Operations User",
         email: "operations@secpal.dev",
-        permissions: ["activity_log.read"],
       });
 
       renderWithProviders(

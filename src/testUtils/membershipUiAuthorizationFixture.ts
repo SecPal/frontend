@@ -2,11 +2,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {
+  MembershipContext,
   MembershipUiAuthorization,
   UiAuthorizationContext,
 } from "@/types/api";
 
 export const testMembershipId = "0193c0c4-9c00-7000-8000-000000000001";
+export const testResourceId = "0193c0c4-9c00-7000-8000-000000000002";
+
+export function selectedMembershipContext(
+  employeeId?: string
+): MembershipContext {
+  return {
+    preference: "ask",
+    memberships: [
+      {
+        membership_id: testMembershipId,
+        tenant_name: "Synthetic tenant",
+        status: "active",
+        selected: true,
+        ...(employeeId && { employee_id: employeeId }),
+      },
+    ],
+  };
+}
 
 export function authorizationContext(): UiAuthorizationContext {
   const now = Math.floor(Date.now() / 1000) * 1000;

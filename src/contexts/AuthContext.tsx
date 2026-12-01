@@ -1691,11 +1691,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       : null;
   const nativeMembership = useNativeMembershipContext(
     authTransport.membership,
-    !isBrowser &&
-      user?.emailVerified &&
-      !isLoading &&
-      !isVaultLocked &&
-      !isPrivacyShielded
+    !isBrowser && !isLoading && !isVaultLocked && !isPrivacyShielded
       ? user
       : null
   );
