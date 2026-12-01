@@ -84,7 +84,6 @@ const mockVerifiedRevalidatingAuth = (): ReturnType<typeof vi.spyOn> =>
     logout: vi.fn(),
     retryBootstrap: vi.fn(),
     hasPermission: vi.fn(() => true),
-    hasOrganizationalAccess: vi.fn(() => true),
   });
 
 const TestComponent = () => <div>Protected Content</div>;
@@ -234,10 +233,9 @@ describe("ProtectedRoute", () => {
     }
     await Promise.all([
       db.analytics.clear(),
-      db.organizationalUnitCache.clear(),
+
       db.vaultProfile.clear(),
       db.vaultAnalytics.clear(),
-      db.vaultOrganizationalUnitCache.clear(),
     ]);
     localStorage.clear();
     clearOfflineVaultSession();
@@ -360,7 +358,6 @@ describe("ProtectedRoute", () => {
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
       hasPermission: vi.fn(() => true),
-      hasOrganizationalAccess: vi.fn(() => true),
     });
 
     render(
@@ -653,7 +650,6 @@ describe("ProtectedRoute", () => {
       retryBootstrap: vi.fn(),
       hidePrivacyShield: vi.fn(),
       hasPermission: vi.fn(() => true),
-      hasOrganizationalAccess: vi.fn(() => true),
     });
 
     render(
@@ -690,7 +686,6 @@ describe("ProtectedRoute", () => {
       retryBootstrap: vi.fn(),
       hidePrivacyShield: vi.fn(),
       hasPermission: vi.fn(() => true),
-      hasOrganizationalAccess: vi.fn(() => true),
     });
 
     render(

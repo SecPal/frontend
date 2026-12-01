@@ -118,15 +118,6 @@ describe("sensitive client state cleanup", () => {
       synced: false,
       sessionId: "session-1",
     });
-    await db.organizationalUnitCache.add({
-      id: "org-1",
-      type: "company",
-      name: "SecPal GmbH",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      cachedAt: new Date(),
-      lastSynced: new Date(),
-    });
 
     mockCaches.keys.mockResolvedValue([
       "static-assets",
@@ -149,7 +140,6 @@ describe("sensitive client state cleanup", () => {
     expect(sessionStorage.getItem("share-draft")).toBeNull();
 
     expect(await db.analytics.count()).toBe(0);
-    expect(await db.organizationalUnitCache.count()).toBe(0);
 
     expect(mockCaches.delete).toHaveBeenCalledWith(SENSITIVE_CACHE_NAMES[0]);
     expect(mockCaches.delete).toHaveBeenCalledWith(SENSITIVE_CACHE_NAMES[2]);
@@ -169,13 +159,6 @@ describe("sensitive client state cleanup", () => {
       timestamp: 1,
       synced: false,
     });
-    const now = new Date();
-    await db.vaultOrganizationalUnitCache.add({
-      ...record,
-      id: "cached-unit",
-      cachedAt: now,
-      lastSynced: now,
-    });
     mockCaches.keys.mockResolvedValue(["api-users", "html-shell"]);
     mockPushManager.getSubscription.mockResolvedValueOnce(mockPushSubscription);
     const close = vi.fn();
@@ -192,7 +175,6 @@ describe("sensitive client state cleanup", () => {
     const controller = new AbortController();
     await clearMembershipClientState(controller.signal, () => true);
 
-    expect(await db.vaultOrganizationalUnitCache.count()).toBe(0);
     expect(await db.vaultAnalytics.get(pendingId)).toMatchObject({
       synced: false,
       ciphertext: "opaque",

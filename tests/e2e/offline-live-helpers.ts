@@ -2,7 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, type BrowserContext, type Page } from "@playwright/test";
-import type { MembershipContext } from "../../src/types/api";
+import type {
+  MembershipContext,
+  MembershipUiAuthorization,
+  UiResourceAction,
+} from "../../src/types/api";
+import {
+  authorizationContext,
+  membershipAuthorization,
+  testMembershipId,
+} from "../../src/testUtils/membershipUiAuthorizationFixture";
+import { establishmentFixture } from "../../src/testUtils/establishmentFixture";
 import {
   OFFLINE_SESSION_DB_NAME,
   OFFLINE_SESSION_STATE_KEY,
@@ -76,7 +86,6 @@ export const offlineLiveMockUser = {
   emailVerified: true,
   roles: ["Manager"],
   permissions: [],
-  hasOrganizationalScopes: true,
   hasCustomerAccess: true,
   hasSiteAccess: true,
 };
@@ -121,23 +130,38 @@ function requestHasMockSessionCookie(cookieHeader: string | null): boolean {
     );
 }
 
-export const offlineLiveMockOrganizationUnit = {
-  id: "org-root-1",
-  type: "holding",
-  name: "Headquarters Holding",
-  custom_type_name: null,
-  description:
-    "Primary organizational root for offline live Playwright coverage.",
-  parent: null,
-  created_at: "2026-04-19T00:00:00Z",
-  updated_at: "2026-04-19T00:00:00Z",
+export const selectedMembershipFixture: MembershipContext = {
+  preference: "ask",
+  memberships: [
+    {
+      membership_id: testMembershipId,
+      tenant_name: "Workspace One",
+      status: "active",
+      selected: true,
+    },
+  ],
 };
+
+type MockUiAuthorization = Pick<
+  MembershipUiAuthorization,
+  "collections" | "targetless_actions"
+>;
+type MockResourceAuthorization = Record<string, UiResourceAction[]>;
 
 export async function installMockAuthRoutes(
   context: BrowserContext,
   user = offlineLiveMockUser,
-  membershipContext: MembershipContext = { preference: "ask", memberships: [] }
+  initialMembershipContext: MembershipContext = {
+    preference: "ask",
+    memberships: [],
+  },
+  ui?: {
+    collections: Partial<MockUiAuthorization["collections"]>;
+    targetlessActions?: MockUiAuthorization["targetless_actions"];
+    resources?: MockResourceAuthorization;
+  }
 ): Promise<void> {
+  let membershipContext = initialMembershipContext;
   const identity = {
     id: user.id,
     name: user.name,
@@ -232,12 +256,74 @@ export async function installMockAuthRoutes(
     const signedIn = requestHasMockSessionCookie(
       await route.request().headerValue("cookie")
     );
+    if (signedIn && route.request().method() === "PUT") {
+      const { membership_id } = route.request().postDataJSON() as {
+        membership_id: string;
+      };
+      const target = membershipContext.memberships.find(
+        (member) =>
+          member.membership_id === membership_id && member.status === "active"
+      );
+      if (!target) {
+        await route.fulfill({
+          status: 404,
+          json: { message: "Unavailable." },
+          headers: { "cache-control": "no-store" },
+        });
+        return;
+      }
+      membershipContext = {
+        ...membershipContext,
+        memberships: membershipContext.memberships.map((member) => ({
+          ...member,
+          selected: member === target,
+        })),
+      };
+    }
     await route.fulfill({
       status: signedIn ? 200 : 401,
       json: signedIn ? membershipContext : { message: "Unauthenticated." },
       headers: { "cache-control": "no-store" },
     });
   });
+
+  await context.route(
+    "**/v1/auth/membership-context/ui-authorization**",
+    async (route) => {
+      const signedIn = requestHasMockSessionCookie(
+        await route.request().headerValue("cookie")
+      );
+      const selected = membershipContext.memberships.find(
+        (member) => member.selected && member.status === "active"
+      );
+      const resource = new URL(route.request().url()).pathname.split(
+        "/ui-authorization/"
+      )[1];
+      const context = {
+        ...authorizationContext(),
+        membership_id: selected?.membership_id,
+      };
+      const actions =
+        resource === undefined ? undefined : ui?.resources?.[resource];
+      const authorization =
+        selected && ui
+          ? resource === undefined
+            ? {
+                ...membershipAuthorization(ui.collections),
+                context,
+                targetless_actions: ui.targetlessActions ?? [],
+              }
+            : actions === undefined
+              ? null
+              : { context, actions }
+          : null;
+      await route.fulfill({
+        status: signedIn ? 200 : 401,
+        json: signedIn ? { authorization } : { message: "Unauthenticated." },
+        headers: { "cache-control": "no-store" },
+      });
+    }
+  );
 
   await context.route("**/v1/auth/logout", async (route) => {
     const isHttps = isRemoteE2ETarget();
@@ -279,25 +365,18 @@ export async function installMockAuthRoutes(
   });
 }
 
-export async function installMockOrganizationRoutes(
-  context: BrowserContext
-): Promise<void> {
-  await context.route("**/v1/organizational-units**", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        data: [offlineLiveMockOrganizationUnit],
-        meta: {
-          current_page: 1,
-          last_page: 1,
-          per_page: 100,
-          total: 1,
-          root_unit_ids: [offlineLiveMockOrganizationUnit.id],
-        },
-      }),
-    });
-  });
+export const offlineLiveMockEstablishment = establishmentFixture({
+  id: "0193c0c4-9c00-7000-8000-000000000022",
+  name: "Bremen Establishment",
+});
+
+export async function installMockEstablishmentRoutes(context: BrowserContext) {
+  await context.route("**/v1/establishments", (route) =>
+    route.fulfill({
+      json: [offlineLiveMockEstablishment],
+      headers: { "cache-control": "no-store" },
+    })
+  );
 }
 
 export async function accessWorkerSessionState(

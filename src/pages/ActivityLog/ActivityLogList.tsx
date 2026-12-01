@@ -28,9 +28,6 @@ import {
   type Activity,
   type ActivityFilters,
 } from "../../services/activityLogApi";
-import { listOrganizationalUnits } from "../../services/organizationalUnitApi";
-import type { OrganizationalUnit } from "../../types/organizational";
-import { OrganizationalUnitPicker } from "../../components/OrganizationalUnitPicker";
 import {
   Alert,
   AlertDescription,
@@ -100,8 +97,7 @@ function ActivityTableSkeletonRows({
               className={cn(
                 "px-4 py-3",
                 columnIndex === 2 ? "hidden md:table-cell" : "",
-                columnIndex === 3 ? "hidden lg:table-cell" : "",
-                columnIndex === 4 ? "hidden xl:table-cell" : ""
+                columnIndex === 3 ? "hidden lg:table-cell" : ""
               )}
             >
               <Skeleton
@@ -180,12 +176,6 @@ function ActivityTableChrome({ children }: ActivityTableChromeProps) {
             >
               <Trans>Causer</Trans>
             </th>
-            <th
-              scope="col"
-              className="text-muted-foreground hidden px-4 py-3 text-left font-medium xl:table-cell"
-            >
-              <Trans>Organizational Unit</Trans>
-            </th>
             <th scope="col" className="w-20 px-4 py-3">
               <span className="sr-only">
                 <Trans>Verification Status</Trans>
@@ -207,10 +197,9 @@ function ActivityTableChrome({ children }: ActivityTableChromeProps) {
  * - Date range filtering
  * - Log name filtering
  * - Full-text search in descriptions
- * - Organizational unit filtering
  * - Detail view with verification status
  *
- * Security: Only displays logs accessible based on user's organizational scopes
+ * Security: Only displays logs accessible under the selected membership's resource scope
  * and leadership levels (enforced by ActivityPolicy on backend).
  */
 export function ActivityLogList() {
@@ -234,8 +223,6 @@ export function ActivityLogList() {
     to_date: searchParams.get("to_date") || undefined,
     log_name: searchParams.get("log_name") || undefined,
     search: searchParams.get("search") || undefined,
-    organizational_unit_id:
-      searchParams.get("organizational_unit_id") || undefined,
   }));
 
   const [pagination, setPagination] = useState({
@@ -247,10 +234,6 @@ export function ActivityLogList() {
     to: 0 as number | null,
   });
 
-  const [organizationalUnits, setOrganizationalUnits] = useState<
-    OrganizationalUnit[]
-  >([]);
-  const [unitsLoading, setUnitsLoading] = useState(true);
   const [useDesktopTable, setUseDesktopTable] = useState(readUseDesktopTable);
 
   // Update URL search params when filters change
@@ -264,8 +247,6 @@ export function ActivityLogList() {
     if (filters.to_date) params.set("to_date", filters.to_date);
     if (filters.log_name) params.set("log_name", filters.log_name);
     if (filters.search) params.set("search", filters.search);
-    if (filters.organizational_unit_id)
-      params.set("organizational_unit_id", filters.organizational_unit_id);
 
     setSearchParams(params, { replace: true });
   }, [filters, setSearchParams]);
@@ -300,23 +281,6 @@ export function ActivityLogList() {
         setLoading(false);
       });
   }, [filters]);
-
-  // Load organizational units on mount
-  useEffect(() => {
-    async function loadUnits() {
-      try {
-        setUnitsLoading(true);
-        const response = await listOrganizationalUnits();
-        setOrganizationalUnits(response.data);
-      } catch (err) {
-        console.error("Failed to load organizational units:", err);
-        // Don't block the UI if units fail to load
-      } finally {
-        setUnitsLoading(false);
-      }
-    }
-    loadUnits();
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -405,14 +369,6 @@ export function ActivityLogList() {
     setLoading(true);
     setError(null);
     setFilters({ ...filters, log_name, page: 1 });
-  }
-
-  function handleOrganizationalUnitFilter(
-    organizational_unit_id: string | undefined
-  ) {
-    setLoading(true);
-    setError(null);
-    setFilters({ ...filters, organizational_unit_id, page: 1 });
   }
 
   function handleSearch(search: string) {
@@ -604,20 +560,6 @@ export function ActivityLogList() {
                 </SelectContent>
               </Select>
             </Field>
-
-            <Field>
-              <FieldLabel>
-                <Trans>Organizational Unit</Trans>
-              </FieldLabel>
-              <OrganizationalUnitPicker
-                units={organizationalUnits}
-                value={filters.organizational_unit_id || ""}
-                onChange={handleOrganizationalUnitFilter}
-                allUnitsLabel={_(msg`All units`)}
-                disabled={unitsLoading}
-                ariaLabel={_(msg`Filter by organizational unit`)}
-              />
-            </Field>
           </div>
         </div>
       </div>
@@ -636,7 +578,7 @@ export function ActivityLogList() {
         {showInitialActivitySkeleton ? (
           useDesktopTable ? (
             <ActivityTableChrome>
-              <ActivityTableSkeletonRows columns={6} rows={5} />
+              <ActivityTableSkeletonRows columns={5} rows={5} />
             </ActivityTableChrome>
           ) : (
             <div data-slot="activity-log-mobile-list" className="grid gap-3">
@@ -670,13 +612,6 @@ export function ActivityLogList() {
                   {activity.causer?.name || (
                     <span className="text-muted-foreground">
                       <Trans>System</Trans>
-                    </span>
-                  )}
-                </td>
-                <td className="text-foreground hidden px-4 py-3 xl:table-cell">
-                  {activity.organizational_unit?.name || (
-                    <span className="text-muted-foreground">
-                      <Trans>Global</Trans>
                     </span>
                   )}
                 </td>

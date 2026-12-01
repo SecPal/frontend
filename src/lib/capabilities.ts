@@ -14,23 +14,6 @@ const CUSTOMER_FEATURE_VIEW_PERMISSIONS = [
 
 const SITE_FEATURE_VIEW_PERMISSIONS = ["sites.read", "sites.*"] as const;
 
-const EMPLOYEE_FEATURE_PERMISSIONS = [
-  "employee.read",
-  "employee.write",
-  "employee.create",
-  "employee.update",
-  "employee.delete",
-  "employee.activate",
-  "employee.*",
-  "employees.read",
-  "employees.write",
-  "employees.create",
-  "employees.update",
-  "employees.delete",
-  "employees.activate",
-  "employees.*",
-] as const;
-
 const ACTIVITY_LOG_FEATURE_PERMISSIONS = ["activity_log.read"] as const;
 
 const CUSTOMER_CREATE_PERMISSIONS = [
@@ -50,56 +33,6 @@ const SITE_CREATE_PERMISSIONS = ["sites.create", "sites.*"] as const;
 const SITE_UPDATE_PERMISSIONS = ["sites.update", "sites.*"] as const;
 const SITE_DELETE_PERMISSIONS = ["sites.delete", "sites.*"] as const;
 
-const EMPLOYEE_CREATE_PERMISSIONS = [
-  "employee.write",
-  "employee.create",
-  "employee.*",
-  "employees.write",
-  "employees.create",
-  "employees.*",
-] as const;
-
-const EMPLOYEE_UPDATE_PERMISSIONS = [
-  "employee.write",
-  "employee.update",
-  "employee.*",
-  "employees.write",
-  "employees.update",
-  "employees.*",
-] as const;
-
-const EMPLOYEE_DELETE_PERMISSIONS = [
-  "employee.write",
-  "employee.delete",
-  "employee.*",
-  "employees.write",
-  "employees.delete",
-  "employees.*",
-] as const;
-
-const EMPLOYEE_ACTIVATE_PERMISSIONS = [
-  "employee.write",
-  "employee.activate",
-  "employee.*",
-  "employees.write",
-  "employees.activate",
-  "employees.*",
-] as const;
-
-const EMPLOYEE_TERMINATE_PERMISSIONS = [
-  "employee.write",
-  "employee.terminate",
-  "employee.*",
-  "employees.write",
-  "employees.terminate",
-  "employees.*",
-] as const;
-
-const EMPLOYEE_CONFIRM_ONBOARDING_PERMISSIONS = [
-  "onboarding.confirm",
-  "onboarding.*",
-] as const;
-
 export interface ResourceActionCapabilities {
   create: boolean;
   update: boolean;
@@ -107,9 +40,7 @@ export interface ResourceActionCapabilities {
 }
 
 export interface EmployeeActionCapabilities extends ResourceActionCapabilities {
-  activate: boolean;
   confirmOnboarding: boolean;
-  terminate: boolean;
 }
 
 export interface UserActionCapabilities {
@@ -167,7 +98,6 @@ export function getUserCapabilities(
   user: User | null | undefined
 ): UserCapabilities {
   const isAuthenticated = user !== null && user !== undefined;
-  const hasOrganizationalScopes = user?.hasOrganizationalScopes ?? false;
   const hasCustomerAccess = user?.hasCustomerAccess ?? false;
   const hasSiteAccess = user?.hasSiteAccess ?? false;
   const canCreateCustomers =
@@ -182,35 +112,11 @@ export function getUserCapabilities(
     isAuthenticated && hasAnyUserPermission(user, SITE_UPDATE_PERMISSIONS);
   const canDeleteSites =
     isAuthenticated && hasAnyUserPermission(user, SITE_DELETE_PERMISSIONS);
-  const canCreateEmployees =
-    isAuthenticated &&
-    hasOrganizationalScopes &&
-    hasAnyUserPermission(user, EMPLOYEE_CREATE_PERMISSIONS);
-  const canUpdateEmployees =
-    isAuthenticated &&
-    hasOrganizationalScopes &&
-    hasAnyUserPermission(user, EMPLOYEE_UPDATE_PERMISSIONS);
-  const canDeleteEmployees =
-    isAuthenticated &&
-    hasOrganizationalScopes &&
-    hasAnyUserPermission(user, EMPLOYEE_DELETE_PERMISSIONS);
-  const canActivateEmployees =
-    isAuthenticated &&
-    hasOrganizationalScopes &&
-    hasAnyUserPermission(user, EMPLOYEE_ACTIVATE_PERMISSIONS);
-  const canTerminateEmployees =
-    isAuthenticated &&
-    hasOrganizationalScopes &&
-    hasAnyUserPermission(user, EMPLOYEE_TERMINATE_PERMISSIONS);
-  const canConfirmEmployeeOnboarding =
-    isAuthenticated &&
-    hasOrganizationalScopes &&
-    hasAnyUserPermission(user, EMPLOYEE_CONFIRM_ONBOARDING_PERMISSIONS);
   return {
     home: isAuthenticated,
     profile: isAuthenticated,
     settings: isAuthenticated,
-    organization: isAuthenticated && hasOrganizationalScopes,
+    organization: false,
     customers:
       isAuthenticated &&
       (hasCustomerAccess ||
@@ -219,10 +125,7 @@ export function getUserCapabilities(
       isAuthenticated &&
       (hasSiteAccess ||
         hasAnyUserPermission(user, SITE_FEATURE_VIEW_PERMISSIONS)),
-    employees:
-      isAuthenticated &&
-      hasOrganizationalScopes &&
-      hasAnyUserPermission(user, EMPLOYEE_FEATURE_PERMISSIONS),
+    employees: false,
     activityLogs:
       isAuthenticated &&
       hasAnyUserPermission(user, ACTIVITY_LOG_FEATURE_PERMISSIONS),
@@ -238,12 +141,10 @@ export function getUserCapabilities(
         delete: canDeleteSites,
       },
       employees: {
-        create: canCreateEmployees,
-        update: canUpdateEmployees,
-        delete: canDeleteEmployees,
-        activate: canActivateEmployees,
-        confirmOnboarding: canConfirmEmployeeOnboarding,
-        terminate: canTerminateEmployees,
+        create: false,
+        update: false,
+        delete: false,
+        confirmOnboarding: false,
       },
     },
   };
@@ -262,8 +163,7 @@ export function getMembershipCapabilities(
     home: isAuthenticated,
     profile: isAuthenticated,
     settings: isAuthenticated,
-    // The organization route still uses the retired hierarchy API.
-    organization: false,
+    organization: !!collections && collections.establishments !== "none",
     customers: !!collections && collections.customers !== "none",
     sites: !!collections && collections.sites !== "none",
     employees: !!collections && collections.employees !== "none",
@@ -283,9 +183,7 @@ export function getMembershipCapabilities(
         create: targetless?.includes("employees.create") ?? false,
         update: actions?.includes("employees.update") ?? false,
         delete: actions?.includes("employees.delete") ?? false,
-        activate: false,
         confirmOnboarding: actions?.includes("onboarding.confirm") ?? false,
-        terminate: false,
       },
     },
   };

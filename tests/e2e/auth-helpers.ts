@@ -40,12 +40,6 @@ const DEFAULT_LOCAL_TEST_USER: TestUserCredentials = {
   password: "password",
 };
 
-/** Seeded pre-contract onboarding user — see `contrib/secpal-api/README.md`. */
-const DEFAULT_LIVE_ONBOARDING_USER: TestUserCredentials = {
-  email: "onboarding@example.com",
-  password: "password",
-};
-
 const LOGIN_READY_TIMEOUT_MS = 15_000;
 const AUTH_RESOLUTION_TIMEOUT_MS = 15_000;
 const BOOTSTRAP_RECOVERY_SELECTOR =
@@ -84,33 +78,18 @@ export function buildTestUser(
   const resolvedBase = baseUrl ?? resolvePlaywrightBaseUrl(env);
   const liveOnboarding = env.PLAYWRIGHT_LIVE_ONBOARDING === "1";
 
-  // Pure live targets (non-workspace HTTPS) are intentionally not part of the
-  // workspace E2E surface (issue #1199). Silently falling back to seeded dev
-  // credentials against an arbitrary production host is a security risk, so we
-  // require explicit TEST_USER_* when the target is a non-workspace remote.
+  const preview = isWorkspacePreviewTarget(resolvedBase);
   if (
     isRemoteE2ETarget(resolvedBase) &&
-    !isWorkspacePreviewTarget(resolvedBase)
+    (!preview || liveOnboarding) &&
+    (!email || !password)
   ) {
-    if (!email || !password) {
-      throw new Error(
-        `TEST_USER_EMAIL and TEST_USER_PASSWORD must be set when Playwright targets a non-workspace remote (${resolvedBase}). ` +
-          "Pure live targets such as app.secpal.dev are intentionally not part of the workspace E2E surface. " +
-          "Either run inside an assigned Herdr tab or set both TEST_USER_* variables explicitly."
-      );
-    }
-    return { email, password };
-  }
-
-  // The workspace preview ships with the standard seeded
-  // `test@example.com` / `password` user (and `onboarding@example.com` /
-  // `password` for the live-onboarding flow). Explicit TEST_USER_* overrides
-  // still win for both flows, allowing operator-driven runs with custom users.
-  if (liveOnboarding && isRemoteE2ETarget(resolvedBase)) {
-    return {
-      email: email || DEFAULT_LIVE_ONBOARDING_USER.email,
-      password: password || DEFAULT_LIVE_ONBOARDING_USER.password,
-    };
+    const purpose = preview
+      ? "for a provisioned live-onboarding test account"
+      : "for a non-workspace remote target";
+    throw new Error(
+      `TEST_USER_EMAIL and TEST_USER_PASSWORD must be set ${purpose} (${resolvedBase}).`
+    );
   }
 
   return {
@@ -119,11 +98,7 @@ export function buildTestUser(
   };
 }
 
-// `buildTestUser` either throws (for non-workspace remote targets without
-// TEST_USER_*) or returns non-empty credentials (local development,
-// workspace preview, configured TEST_USER_* overrides). This
-// helper exists only as a named entry point for call sites that document
-// the throw contract; it intentionally has no additional fallback branch.
+// Named entry point for callers that require credentials before starting Playwright.
 export function getConfiguredTestUserOrThrow(
   env: NodeJS.ProcessEnv = process.env,
   baseUrl?: string

@@ -74,10 +74,7 @@ export function getRoutePrefetchPlan(
     case "/settings":
       return routePlan(["settings"]);
     case "/organization":
-      return routePlan(
-        ["organization"],
-        [listApiPath("organizational-units", { per_page: "100" })]
-      );
+      return routePlan(["organization"]);
     case "/customers":
       return routePlan(
         ["customers"],
@@ -91,17 +88,14 @@ export function getRoutePrefetchPlan(
         [listApiPath("sites", { page: "1", per_page: "15" })]
       );
     case "/sites/new":
-      return routePlan(["siteCreate"], ["/v1/lookups/legal-entities"]);
+      return routePlan(["siteCreate"]);
     case "/employees":
       return routePlan(
         ["employeeList"],
-        [
-          listApiPath("employees", { page: "1", per_page: "15" }),
-          "/v1/lookups/legal-entities",
-        ]
+        [listApiPath("employees", { page: "1", per_page: "15" })]
       );
     case "/employees/create":
-      return routePlan(["employeeCreate"], ["/v1/lookups/legal-entities"]);
+      return routePlan(["employeeCreate"]);
     case "/activity-logs":
       return routePlan(
         ["activityLogs"],
@@ -111,7 +105,6 @@ export function getRoutePrefetchPlan(
             per_page: "50",
             include_verification: "1",
           }),
-          "/v1/organizational-units",
         ]
       );
     default:
@@ -149,28 +142,19 @@ export function getRoutePrefetchPlan(
   );
   if (customerSiteCreateMatch) {
     const customerId = encodePathSegment(customerSiteCreateMatch[1] ?? "");
-    return routePlan(
-      ["siteCreate"],
-      [`/v1/customers/${customerId}`, "/v1/lookups/legal-entities"]
-    );
+    return routePlan(["siteCreate"], [`/v1/customers/${customerId}`]);
   }
 
   const siteMatch = pathname.match(/^\/sites\/([^/]+)$/);
   if (siteMatch) {
     const id = encodePathSegment(siteMatch[1] ?? "");
-    return routePlan(
-      ["siteDetail"],
-      [`/v1/sites/${id}`, "/v1/lookups/legal-entities"]
-    );
+    return routePlan(["siteDetail"], [`/v1/sites/${id}`]);
   }
 
   const siteEditMatch = pathname.match(/^\/sites\/([^/]+)\/edit$/);
   if (siteEditMatch) {
     const id = encodePathSegment(siteEditMatch[1] ?? "");
-    return routePlan(
-      ["siteEdit"],
-      [`/v1/sites/${id}`, "/v1/lookups/legal-entities"]
-    );
+    return routePlan(["siteEdit"], [`/v1/sites/${id}`]);
   }
 
   const employeeContactsMatch = pathname.match(
@@ -184,19 +168,13 @@ export function getRoutePrefetchPlan(
   const employeeEditMatch = pathname.match(/^\/employees\/([^/]+)\/edit$/);
   if (employeeEditMatch) {
     const id = encodePathSegment(employeeEditMatch[1] ?? "");
-    return routePlan(
-      ["employeeEdit"],
-      [`/v1/employees/${id}`, "/v1/lookups/legal-entities"]
-    );
+    return routePlan(["employeeEdit"], [`/v1/employees/${id}`]);
   }
 
   const employeeMatch = pathname.match(/^\/employees\/([^/]+)$/);
   if (employeeMatch) {
     const id = encodePathSegment(employeeMatch[1] ?? "");
-    return routePlan(
-      ["employeeDetail"],
-      [`/v1/employees/${id}`, "/v1/lookups/legal-entities"]
-    );
+    return routePlan(["employeeDetail"], [`/v1/employees/${id}`]);
   }
 
   return null;

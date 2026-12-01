@@ -13,7 +13,6 @@ const authUser = {
   emailVerified: true,
   roles: [],
   permissions: [],
-  hasOrganizationalScopes: false,
   hasCustomerAccess: false,
   hasSiteAccess: false,
 };

@@ -18,11 +18,6 @@ import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import { Check, ChevronDown, Circle, Search } from "lucide-react";
 import { PrefetchLink } from "@/components/PrefetchLink";
-import {
-  getTypeBadgeColor,
-  getTypeLabel,
-  type OrganizationalUnitBadgeColor,
-} from "@/lib/organizationalUnitUtils";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Label } from "./label";
@@ -762,14 +757,6 @@ const customerSiteBadgeColors = {
   zinc: "bg-muted text-muted-foreground",
 } satisfies Record<CustomerSiteBadgeColor, string>;
 
-const organizationalUnitBadgeColors = {
-  blue: "bg-primary/10 text-primary",
-  green: "bg-emerald-500/10 text-foreground",
-  purple: "bg-purple-500/10 text-foreground",
-  orange: "bg-orange-500/10 text-foreground",
-  zinc: "bg-muted text-muted-foreground",
-} satisfies Record<OrganizationalUnitBadgeColor, string>;
-
 export interface CustomerSitePageTitleProps extends ComponentPropsWithoutRef<"h1"> {
   level?: 1 | 2;
 }
@@ -871,28 +858,6 @@ export function CustomerSiteStatusBadge({
       className={cn(customerSiteBadgeColors[color], className)}
       {...props}
     />
-  );
-}
-
-export interface OrganizationalUnitTypeBadgeProps extends ComponentPropsWithoutRef<"span"> {
-  type: string;
-}
-
-export function OrganizationalUnitTypeBadge({
-  type,
-  className,
-  ...props
-}: OrganizationalUnitTypeBadgeProps) {
-  return (
-    <Badge
-      className={cn(
-        organizationalUnitBadgeColors[getTypeBadgeColor(type)],
-        className
-      )}
-      {...props}
-    >
-      {getTypeLabel(type)}
-    </Badge>
   );
 }
 

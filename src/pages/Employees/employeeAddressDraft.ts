@@ -55,7 +55,6 @@ export function buildCreateAddressPayload(
       city: draft.city.trim() || null,
       supplement: draft.supplement.trim() || null,
       country: draft.country.trim().toUpperCase() || null,
-      state: null,
       resided_from: null,
       resided_until: null,
     },

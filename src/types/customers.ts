@@ -6,12 +6,12 @@
  * Generated from contracts/docs/openapi.yaml (Epic #210)
  */
 
+import type { components, operations } from "./api/flatResources.generated";
 import type {
   Address as ApiAddress,
   Contact as ApiContact,
   CreateCustomerRequest as ApiCreateCustomerRequest,
   Customer as ApiCustomer,
-  LegalEntityLookup as ApiCustomerLegalEntityLookup,
   UpdateCustomerRequest as ApiUpdateCustomerRequest,
 } from "./api/customers";
 
@@ -43,165 +43,17 @@ export interface CustomerFilters {
   per_page?: number;
 }
 
-export type CustomerLegalEntityLookup = ApiCustomerLegalEntityLookup;
-
 // ============================================================================
 // Site (de: Objekt)
 // ============================================================================
 
-export type SiteType = "permanent" | "temporary";
-
-export interface Site {
-  id: string;
-  customer_id: string;
-  customer?: SiteCustomer | null;
-  legal_entity_id: string;
-  establishment_id: string;
-  site_number: string; // OBJ-YYYY-####
-  name: string;
-  type: SiteType;
-  address: Address;
-  contact?: Contact | null;
-  access_instructions?: string | null;
-  notes?: string | null;
-  metadata?: Record<string, unknown> | null;
-  is_active: boolean;
-  valid_from?: string | null; // ISO 8601 date
-  valid_until?: string | null; // ISO 8601 date
-  is_expired: boolean;
-  full_address: string;
-  created_at: string;
-  updated_at: string;
-  deleted_at?: string | null;
-}
-
-export interface CreateSiteRequest {
-  customer_id: string;
-  legal_entity_id: string;
-  establishment_id: string;
-  name: string;
-  type: SiteType;
-  address: Address;
-  contact?: Contact | null;
-  access_instructions?: string | null;
-  notes?: string | null;
-  metadata?: Record<string, unknown> | null;
-  is_active?: boolean;
-  valid_from?: string | null;
-  valid_until?: string | null;
-}
-
-export interface UpdateSiteRequest {
-  customer_id?: string;
-  legal_entity_id?: string;
-  establishment_id?: string;
-  name?: string;
-  type?: SiteType;
-  address?: Address;
-  contact?: Contact | null;
-  access_instructions?: string | null;
-  notes?: string | null;
-  metadata?: Record<string, unknown> | null;
-  is_active?: boolean;
-  valid_from?: string | null;
-  valid_until?: string | null;
-}
-
-export interface SiteFilters {
-  customer_id?: string;
-  legal_entity_id?: string;
-  establishment_id?: string;
-  type?: SiteType;
-  is_active?: boolean;
-  currently_valid?: boolean;
-  search?: string;
-  page?: number;
-  per_page?: number;
-}
-
-// ============================================================================
-// Customer Assignment
-// ============================================================================
-
-export interface CustomerAssignment {
-  id: string;
-  customer_id: string;
-  user_id: string;
-  role: string; // Flexible: "Key Account Manager", "Billing Contact", etc.
-  valid_from?: string | null; // ISO 8601 date
-  valid_until?: string | null; // ISO 8601 date
-  notes?: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CreateCustomerAssignmentRequest {
-  user_id: string;
-  role: string;
-  valid_from?: string | null;
-  valid_until?: string | null;
-  notes?: string | null;
-}
-
-export interface UpdateCustomerAssignmentRequest {
-  role?: string;
-  valid_from?: string | null;
-  valid_until?: string | null;
-  notes?: string | null;
-}
-
-export interface CustomerAssignmentFilters {
-  customer_id?: string;
-  user_id?: string;
-  role?: string;
-  active_only?: boolean;
-  page?: number;
-  per_page?: number;
-}
-
-// ============================================================================
-// Site Assignment
-// ============================================================================
-
-export interface SiteAssignment {
-  id: string;
-  site_id: string;
-  user_id: string;
-  role: string; // Flexible: "Site Manager", "Account Manager", etc.
-  is_primary: boolean;
-  valid_from?: string | null; // ISO 8601 date
-  valid_until?: string | null; // ISO 8601 date
-  notes?: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CreateSiteAssignmentRequest {
-  user_id: string;
-  role: string;
-  is_primary?: boolean;
-  valid_from?: string | null;
-  valid_until?: string | null;
-  notes?: string | null;
-}
-
-export interface UpdateSiteAssignmentRequest {
-  role?: string;
-  is_primary?: boolean;
-  valid_from?: string | null;
-  valid_until?: string | null;
-  notes?: string | null;
-}
-
-export interface SiteAssignmentFilters {
-  site_id?: string;
-  user_id?: string;
-  role?: string;
-  is_primary?: boolean;
-  active_only?: boolean;
-  page?: number;
-  per_page?: number;
-}
+export type Site = components["schemas"]["Site"];
+export type SiteType = Site["type"];
+export type CreateSiteRequest = components["schemas"]["SiteCreateRequest"];
+export type UpdateSiteRequest = components["schemas"]["SiteUpdateRequest"];
+export type SiteFilters = NonNullable<
+  operations["listSites"]["parameters"]["query"]
+>;
 
 // ============================================================================
 // Cost Center

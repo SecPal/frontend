@@ -302,7 +302,7 @@ function SitesPageContent({ customerId }: { customerId?: string }) {
                         {site.customer.name}
                       </PageLink>
                     ) : (
-                      site.customer_id
+                      <Trans>Unavailable</Trans>
                     )}
                   </TableCell>
                   <TableCell>

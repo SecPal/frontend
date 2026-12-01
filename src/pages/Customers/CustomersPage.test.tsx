@@ -52,7 +52,6 @@ const mockCustomers: Customer[] = [
   {
     id: "cust-1",
     customer_number: "C001",
-    legal_entity_id: "550e8400-e29b-41d4-a716-446655440001",
     name: "Acme Corp",
     billing_address: {
       street: "Main St",
@@ -68,7 +67,6 @@ const mockCustomers: Customer[] = [
   {
     id: "cust-2",
     customer_number: "C002",
-    legal_entity_id: "550e8400-e29b-41d4-a716-446655440001",
     name: "Tech Solutions Ltd",
     billing_address: {
       street: "Tech Ave",
@@ -122,18 +120,23 @@ describe("CustomersPage", () => {
       })
     ).toBeInTheDocument();
     expect(screen.getByText("C001")).toBeInTheDocument();
-    expect(
-      screen.getAllByText(mockCustomers[0]!.legal_entity_id).length
-    ).toBeGreaterThan(0);
   });
 
-  it("renders customers as mobile cards on narrow viewports", async () => {
+  it("shows only server-provided site counts in mobile customer cards", async () => {
     setViewportMatchesDesktop(false);
+    vi.mocked(customersApi.listCustomers).mockResolvedValueOnce({
+      ...mockResponse,
+      data: [{ ...mockCustomers[0]!, sites_count: 7 }, mockCustomers[1]!],
+    });
 
     renderWithProviders();
 
     expect(await screen.findByText("Acme Corp")).toBeInTheDocument();
     expect(screen.getByText("C001")).toBeInTheDocument();
+    expect(screen.getAllByText("Sites")).toHaveLength(2);
+    expect(screen.getByText("7", { exact: true })).toBeVisible();
+    expect(screen.getByText("—", { exact: true })).toBeVisible();
+    expect(screen.queryByText("0", { exact: true })).not.toBeInTheDocument();
     expect(screen.getByText(/12345 Berlin/)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /view acme corp/i })

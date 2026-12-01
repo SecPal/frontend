@@ -179,7 +179,7 @@ export function ApplicationLayout({ children }: { children: React.ReactNode }) {
         : null,
       capabilities.organization
         ? {
-            title: t`Organization`,
+            title: t`Establishments`,
             url: "/organization",
             icon: Building2,
             isActive: isCurrentPath("/organization"),

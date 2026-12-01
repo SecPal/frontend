@@ -28,7 +28,6 @@ describe("employeeAddressToDraft", () => {
         city: "Berlin",
         supplement: "c/o Test",
         country: "DE",
-        state: null,
         resided_from: null,
         resided_until: null,
       })

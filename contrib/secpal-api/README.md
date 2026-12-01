@@ -3,37 +3,19 @@ SPDX-FileCopyrightText: 2026 SecPal Contributors
 SPDX-License-Identifier: CC0-1.0
 -->
 
-# SecPal API — Onboarding E2E / Demo-Nutzer
+# Live onboarding test account
 
-## Canonical (SecPal/api Monorepo)
+Use a private SecPal workspace with the protected API and PostgreSQL. Create a
+disposable personnel record in `pre_contract` status and invite the account
+through the regular membership invitation flow. Select the active workspace
+membership linked to that employee. The membership needs `onboarding.self.read`
+and `onboarding.self.update` for its linked employee.
 
-Im **API**-Repository existiert bereits `database/seeders/OnboardingDemoUserSeeder.php`
-(`onboarding@example.com` / `password`, pre-contract, SecPal Holding).
+Use an editable onboarding dossier in `account_initialized` or `in_progress`.
+Create the applicable employment period through the employment API if the test
+scenario needs a contractual start. The wizard obtains the date from
+`GET /v1/onboarding/steps` for the selected membership.
 
-Wichtig für Playwright-Live-Tests: `onboarding_workflow_status` muss **`account_initialized`** (oder `in_progress`) sein — im Zustand **`invited`** lehnt die API Entwürfe mit 422 ab, weil der erste Schritt den Workflow auf `in_progress` setzen will, was von `invited` aus nicht erlaubt ist (`Employee::ALLOWED_WORKFLOW_TRANSITIONS`).
-
-`DatabaseSeeder` ruft `OnboardingDemoUserSeeder` auf; nach `php artisan migrate:fresh --seed` ist der Nutzer lauffähig.
-
-## Referenz-Seeder in diesem Ordner
-
-`OnboardingE2eUserSeeder.php` ist eine **vereinfachte Roh-SQL-Variante** für Forks ohne `OnboardingDemoUserSeeder`. Spalte für den Workflow:
-
-| Spalte                       | Wert                  |
-| ---------------------------- | --------------------- |
-| `onboarding_workflow_status` | `account_initialized` |
-
-## Soll-Daten (Kurz)
-
-| Feld                | Wert                                                                   |
-| ------------------- | ---------------------------------------------------------------------- |
-| E-Mail / Login      | `onboarding@example.com`                                               |
-| Passwort            | `password`                                                             |
-| Name                | John Doe                                                               |
-| Geburtstag          | 1990-01-01                                                             |
-| Position            | Sicherheitsmitarbeiter                                                 |
-| Führung             | nein (`management_level` 0)                                            |
-| Vertragsbeginn      | 2028-05-01                                                             |
-| Status              | `pre_contract`                                                         |
-| Onboarding-Workflow | `onboarding_workflow_status` = `account_initialized` (nicht `invited`) |
-
-Playwright nutzt dieses Konto automatisch, wenn `PLAYWRIGHT_BASE_URL` mit `https://` gesetzt ist und `PLAYWRIGHT_LIVE_ONBOARDING=1` — ohne `TEST_USER_*` Override.
+Set `TEST_USER_EMAIL` and `TEST_USER_PASSWORD` for the accepted invitation and
+run `npm run test:e2e:live:onboarding` in the assigned workspace. Use a fresh
+disposable dossier to run the full wizard again after submission.

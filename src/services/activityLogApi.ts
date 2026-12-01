@@ -10,7 +10,6 @@ import { apiFetch } from "./csrf";
 export interface Activity {
   id: string;
   tenant_id: string;
-  organizational_unit_id: string | null;
   log_name: string;
   description: string;
   subject_type: string | null;
@@ -42,11 +41,6 @@ export interface Activity {
   orphaned_at: string | null;
   created_at: string;
   updated_at: string;
-  organizational_unit: {
-    id: string;
-    name: string;
-    unit_type: string;
-  } | null;
   // Verification data (optional, included when include_verification=1)
   verification?: {
     chain_valid: boolean | null;
@@ -100,7 +94,6 @@ export interface ActivityFilters {
   to_date?: string;
   log_name?: string;
   search?: string;
-  organizational_unit_id?: string;
   causer_type?: string;
   causer_id?: string;
   subject_type?: string;
@@ -181,8 +174,6 @@ export async function fetchActivityLogs(
   if (filters.to_date) params.append("to_date", filters.to_date);
   if (filters.log_name) params.append("log_name", filters.log_name);
   if (filters.search) params.append("search", filters.search);
-  if (filters.organizational_unit_id)
-    params.append("organizational_unit_id", filters.organizational_unit_id);
   if (filters.causer_type) params.append("causer_type", filters.causer_type);
   if (filters.causer_id) params.append("causer_id", filters.causer_id);
   if (filters.subject_type) params.append("subject_type", filters.subject_type);

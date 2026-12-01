@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { employeeFixture } from "@/testUtils/employeeFixture";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   act,
@@ -16,12 +17,8 @@ import { messages as deMessages } from "../../locales/de/messages.mjs";
 import { messages as enMessages } from "../../locales/en/messages.mjs";
 import type { Employee } from "@/types/api";
 import { EmployeeDetail } from "./EmployeeDetail";
-import { ApiError } from "../../services/ApiError";
 import * as employeeApi from "../../services/employeeApi";
 import * as qualificationApi from "../../services/qualificationApi";
-import * as documentApi from "../../services/employeeDocumentApi";
-import * as legalEntityApi from "../../services/customerLegalEntitiesApi";
-import * as domainApi from "../../services/customerDomainApi";
 
 const { mockUseUserCapabilities } = vi.hoisted(() => ({
   mockUseUserCapabilities: vi.fn(),
@@ -40,22 +37,9 @@ vi.mock("../../services/addressApi", () => ({
     meta: { source: "OpenPLZ API Data", imported_at: "2026-10-18T00:00:00Z" },
   }),
 }));
-vi.mock("../../services/employeeDocumentApi");
-vi.mock("../../services/customerLegalEntitiesApi");
-vi.mock("../../services/customerDomainApi");
 vi.mock("../../hooks/useUserCapabilities", () => ({
   useUserCapabilities: mockUseUserCapabilities,
 }));
-
-// Mock useNavigate
-const mockNavigate = vi.fn();
-vi.mock("react-router", async () => {
-  const actual = await vi.importActual("react-router");
-  return {
-    ...actual,
-    useNavigate: () => mockNavigate,
-  };
-});
 
 // Helper to render with all required providers and route parameter
 const renderWithProviders = (employeeId: string, hash = "") => {
@@ -94,25 +78,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-async function selectOption(triggerName: RegExp, optionName: RegExp | string) {
-  const trigger = screen.getByRole("combobox", { name: triggerName });
-  fireEvent.click(trigger, { button: 0 });
-
-  const option = await screen.findByRole("option", { name: optionName });
-  fireEvent.pointerDown(option, {
-    button: 0,
-    pointerId: 1,
-    pointerType: "mouse",
-  });
-  fireEvent.pointerUp(option, {
-    button: 0,
-    pointerId: 1,
-    pointerType: "mouse",
-  });
-  fireEvent.click(option, { button: 0 });
-}
-
-const mockEmployee: Employee = {
+const mockEmployee: Employee = employeeFixture({
   id: "emp-1",
   employee_number: "E001",
   first_name: "John",
@@ -121,30 +87,15 @@ const mockEmployee: Employee = {
   email: "john.doe@secpal.dev",
   phone: "+1234567890",
   date_of_birth: "1990-01-01",
-  position: "Developer",
-  contract_start_date: "2025-01-01",
   bwr_id: null,
   bwr_status: "not_registered",
   bwr_registered_at: null,
   bwr_submission_date: null,
-  bwr_notes: null,
   status: "active",
-  contract_type: "full_time",
-  management_level: 0,
   onboarding_completed: false,
   onboarding_workflow: {
     status: "invited",
   },
-  onboarding_invitation: {
-    status: "sent",
-    requested_at: "2025-01-01T09:00:00Z",
-    token_created_at: "2025-01-01T09:00:00Z",
-    mail_sent_at: "2025-01-01T09:01:00Z",
-    mail_failed_at: null,
-    failure_reason: null,
-  },
-  legal_entity_id: "legal-entity-1",
-  establishment_id: "establishment-1",
   addresses: [
     {
       id: "addr-default",
@@ -154,7 +105,6 @@ const mockEmployee: Employee = {
       city: null,
       supplement: null,
       country: null,
-      state: null,
       resided_from: null,
       resided_until: null,
     },
@@ -162,7 +112,7 @@ const mockEmployee: Employee = {
   structured_address: null,
   created_at: "2025-01-01T00:00:00Z",
   updated_at: "2025-01-01T00:00:00Z",
-};
+});
 
 describe("EmployeeDetail", () => {
   beforeEach(() => {
@@ -176,9 +126,7 @@ describe("EmployeeDetail", () => {
           create: true,
           update: true,
           delete: true,
-          activate: true,
           confirmOnboarding: true,
-          terminate: true,
         },
       },
     });
@@ -191,13 +139,23 @@ describe("EmployeeDetail", () => {
     vi.mocked(qualificationApi.fetchEmployeeQualifications).mockResolvedValue(
       []
     );
-    vi.mocked(documentApi.fetchEmployeeDocuments).mockResolvedValue([]);
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockResolvedValue([
-      { id: "legal-entity-1", name: "SecPal GmbH" },
-    ]);
-    vi.mocked(domainApi.listEstablishmentLookups).mockResolvedValue([
-      { id: "establishment-1", name: "Engineering" },
-    ]);
+  });
+
+  it("opens authorized employment history separately from the personnel record", async () => {
+    const fetchEmployment = vi.fn().mockResolvedValueOnce(Response.json([]));
+    vi.stubGlobal("fetch", fetchEmployment);
+    try {
+      renderWithProviders("emp-1", "#employment");
+      expect(
+        await screen.findByText("No employment periods are visible.")
+      ).toBeVisible();
+      expect(fetchEmployment).toHaveBeenCalledWith(
+        expect.stringMatching(/\/v1\/employees\/emp-1\/employment-periods$/u),
+        expect.objectContaining({ credentials: "include", cache: "no-store" })
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("should render employee details", async () => {
@@ -210,26 +168,9 @@ describe("EmployeeDetail", () => {
     });
 
     expect(screen.getAllByText("E001").length).toBeGreaterThan(0);
-    expect(screen.getByText("Developer")).toBeInTheDocument();
-    expect(await screen.findByText("SecPal GmbH")).toBeInTheDocument();
-    expect(screen.getByText("Engineering")).toBeInTheDocument();
     expect(screen.queryByText("legal-entity-1")).not.toBeInTheDocument();
     expect(screen.queryByText("establishment-1")).not.toBeInTheDocument();
-    expect(screen.getByText("Sent")).toBeInTheDocument();
-  });
-
-  it("keeps employee details visible with ID fallbacks when names fail", async () => {
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockRejectedValue(
-      new Error("Names unavailable")
-    );
-
-    renderWithProviders("emp-1");
-
-    expect(
-      await screen.findByRole("heading", { name: "John Doe" })
-    ).toBeInTheDocument();
-    expect(await screen.findByText("legal-entity-1")).toBeInTheDocument();
-    expect(screen.getByText("establishment-1")).toBeInTheDocument();
+    expect(screen.queryByText("Sent")).not.toBeInTheDocument();
   });
 
   it("hides the previous employee while a new detail route is loading", async () => {
@@ -270,7 +211,7 @@ describe("EmployeeDetail", () => {
     expect(await screen.findByText("Employee 2 failed to load")).toBeVisible();
   });
 
-  const nextEmployee: Employee = {
+  const nextEmployee: Employee = employeeFixture({
     ...mockEmployee,
     id: "emp-2",
     employee_number: "E002",
@@ -278,7 +219,7 @@ describe("EmployeeDetail", () => {
     last_name: "Roe",
     full_name: "Jane Roe",
     email: "jane.roe@secpal.dev",
-  };
+  });
 
   function mockRouteEmployees(firstEmployee: Employee) {
     vi.mocked(employeeApi.fetchEmployee).mockImplementation(async (id) =>
@@ -296,71 +237,6 @@ describe("EmployeeDetail", () => {
       await screen.findByRole("heading", { name: "Jane Roe" })
     ).toBeInTheDocument();
   }
-
-  async function changeToFirstEmployee(expectedName: string) {
-    const firstEmployeeLink = document.querySelector<HTMLAnchorElement>(
-      'a[href="/employees/emp-1"]'
-    );
-    expect(firstEmployeeLink).not.toBeNull();
-    fireEvent.click(firstEmployeeLink!);
-    expect(
-      await screen.findByRole("heading", { name: expectedName })
-    ).toBeInTheDocument();
-  }
-
-  it("ignores an activation completion after the employee route changes", async () => {
-    const activation = deferred<Employee>();
-    mockRouteEmployees({
-      ...mockEmployee,
-      status: "pre_contract",
-      onboarding_completed: true,
-      onboarding_workflow: { status: "ready_for_activation" },
-    });
-    vi.mocked(employeeApi.activateEmployee).mockReturnValue(activation.promise);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    renderWithRouteChange();
-
-    fireEvent.click(await screen.findByRole("button", { name: /^activate$/i }));
-    await waitFor(() =>
-      expect(employeeApi.activateEmployee).toHaveBeenCalledWith("emp-1")
-    );
-    await changeToNextEmployee();
-    expect(screen.getByRole("button", { name: /terminate/i })).toBeEnabled();
-
-    await act(async () => activation.resolve(mockEmployee));
-
-    expect(employeeApi.fetchEmployee).toHaveBeenCalledTimes(2);
-    expect(
-      screen.getByRole("heading", { name: "Jane Roe" })
-    ).toBeInTheDocument();
-  });
-
-  it("ignores a termination error after the employee route changes", async () => {
-    const termination = deferred<Employee>();
-    mockRouteEmployees(mockEmployee);
-    vi.mocked(employeeApi.terminateEmployee).mockReturnValue(
-      termination.promise
-    );
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    renderWithRouteChange();
-
-    fireEvent.click(await screen.findByRole("button", { name: /terminate/i }));
-    await waitFor(() =>
-      expect(employeeApi.terminateEmployee).toHaveBeenCalledWith("emp-1")
-    );
-    await changeToNextEmployee();
-
-    await act(async () =>
-      termination.reject(new Error("Employee 1 termination failed"))
-    );
-
-    expect(
-      screen.queryByText("Employee 1 termination failed")
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Jane Roe" })
-    ).toBeInTheDocument();
-  });
 
   it("ignores an onboarding completion after the employee route changes", async () => {
     const confirmation = deferred<Employee>();
@@ -412,6 +288,7 @@ describe("EmployeeDetail", () => {
     );
 
     await changeToNextEmployee();
+    fireEvent.click(screen.getByRole("button", { name: /^contact$/i }));
     fireEvent.click(await screen.findByRole("button", { name: /edit email/i }));
     expect(screen.getByRole("button", { name: /^save$/i })).toBeEnabled();
 
@@ -426,150 +303,6 @@ describe("EmployeeDetail", () => {
       screen.getByRole("dialog", { name: /edit email/i })
     ).toBeInTheDocument();
   });
-
-  it.each(["report date", "status"] as const)(
-    "does not refresh the old employee after a BWR %s completes on a new route",
-    async (action) => {
-      const mutation = deferred<Employee>();
-      mockRouteEmployees({
-        ...mockEmployee,
-        bwr_status: action === "report date" ? "not_registered" : "pending",
-      });
-      if (action === "report date") {
-        vi.mocked(employeeApi.updateEmployee).mockReturnValue(mutation.promise);
-      } else {
-        vi.mocked(employeeApi.updateEmployeeBwrStatus).mockReturnValue(
-          mutation.promise
-        );
-      }
-      renderWithRouteChange();
-
-      await screen.findByRole("heading", { name: "John Doe" });
-      fireEvent.click(
-        await screen.findByRole("button", { name: /bewacherregister/i })
-      );
-      if (action === "report date") {
-        fireEvent.change(
-          await screen.findByLabelText(/^BWR Submission Date$/i),
-          {
-            target: { value: "2026-11-27" },
-          }
-        );
-      }
-      fireEvent.click(
-        await screen.findByRole("button", {
-          name:
-            action === "report date"
-              ? /save bwr submission date/i
-              : /save bwr status/i,
-        })
-      );
-      await waitFor(() =>
-        expect(
-          action === "report date"
-            ? employeeApi.updateEmployee
-            : employeeApi.updateEmployeeBwrStatus
-        ).toHaveBeenCalled()
-      );
-      await changeToNextEmployee();
-
-      await act(async () => mutation.resolve(mockEmployee));
-
-      expect(employeeApi.fetchEmployee).toHaveBeenCalledTimes(2);
-      expect(
-        screen.getByRole("heading", { name: "Jane Roe" })
-      ).toBeInTheDocument();
-    }
-  );
-
-  it.each(["report date", "status"] as const)(
-    "ignores a stale BWR %s follow-up refresh after returning to the employee route",
-    async (action) => {
-      const staleRefresh = deferred<Employee>();
-      const initialEmployee = {
-        ...mockEmployee,
-        bwr_status: action === "report date" ? "not_registered" : "pending",
-      } satisfies Employee;
-      const currentEmployee = {
-        ...initialEmployee,
-        full_name: "Current Employee A",
-        bwr_notes: "Current route data",
-      } satisfies Employee;
-      const staleEmployee = {
-        ...initialEmployee,
-        full_name: "Stale Employee A",
-        bwr_notes: "Stale refresh data",
-      } satisfies Employee;
-      let employeeAFetchCount = 0;
-      vi.mocked(employeeApi.fetchEmployee).mockImplementation((employeeId) => {
-        if (employeeId === "emp-2") {
-          return Promise.resolve(nextEmployee);
-        }
-        employeeAFetchCount += 1;
-        if (employeeAFetchCount === 1) {
-          return Promise.resolve(initialEmployee);
-        }
-        if (employeeAFetchCount === 2) {
-          return staleRefresh.promise;
-        }
-        return Promise.resolve(currentEmployee);
-      });
-      vi.mocked(employeeApi.updateEmployee).mockResolvedValue(initialEmployee);
-      vi.mocked(employeeApi.updateEmployeeBwrStatus).mockResolvedValue(
-        initialEmployee
-      );
-      renderWithRouteChange();
-
-      await screen.findByRole("heading", { name: "John Doe" });
-      fireEvent.click(
-        await screen.findByRole("button", { name: /bewacherregister/i })
-      );
-      if (action === "report date") {
-        fireEvent.change(
-          await screen.findByLabelText(/^BWR Submission Date$/i),
-          {
-            target: { value: "2026-11-27" },
-          }
-        );
-      }
-      fireEvent.click(
-        await screen.findByRole("button", {
-          name:
-            action === "report date"
-              ? /save bwr submission date/i
-              : /save bwr status/i,
-        })
-      );
-      await waitFor(() =>
-        expect(employeeApi.fetchEmployee).toHaveBeenCalledTimes(2)
-      );
-
-      await changeToNextEmployee();
-      await changeToFirstEmployee("Current Employee A");
-
-      await act(async () => staleRefresh.resolve(staleEmployee));
-
-      expect(
-        screen.getByRole("heading", { name: "Current Employee A" })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole("heading", { name: "Stale Employee A" })
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByText(/bwr submission date saved|bwr status updated/i)
-      ).not.toBeInTheDocument();
-      fireEvent.click(
-        await screen.findByRole("button", { name: /bewacherregister/i })
-      );
-      if (action === "report date") {
-        expect(screen.getByLabelText(/^BWR Submission Date$/i)).toHaveValue("");
-      } else {
-        expect(
-          screen.getByRole("button", { name: /save bwr status/i })
-        ).toBeEnabled();
-      }
-    }
-  );
 
   it("renders the migrated shadcn/Base UI detail surface with dark-mode classes", async () => {
     renderWithProviders("emp-1");
@@ -686,6 +419,26 @@ describe("EmployeeDetail", () => {
     });
   });
 
+  it("follows a same-record fragment navigation to another tab", async () => {
+    render(
+      <I18nProvider i18n={i18n}>
+        <MemoryRouter initialEntries={["/employees/emp-1#contacts"]}>
+          <Link to="#profile">Profile permalink</Link>
+          <Routes>
+            <Route path="/employees/:id" element={<EmployeeDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </I18nProvider>
+    );
+
+    expect(await screen.findByText("john.doe@secpal.dev")).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "Profile permalink" }));
+
+    expect(await screen.findByText("BWR Status")).toBeVisible();
+    expect(screen.queryByText("john.doe@secpal.dev")).not.toBeInTheDocument();
+    expect(employeeApi.fetchEmployee).toHaveBeenCalledTimes(1);
+  });
+
   it("should allow switching tabs after loading from #contacts hash", async () => {
     render(
       <I18nProvider i18n={i18n}>
@@ -779,7 +532,6 @@ describe("EmployeeDetail", () => {
             city: "Berlin",
             supplement: null,
             country: "DE",
-            state: null,
             resided_from: null,
             resided_until: null,
           },
@@ -1070,30 +822,6 @@ describe("EmployeeDetail", () => {
     });
   });
 
-  it("should display onboarding invitation failure details", async () => {
-    vi.mocked(employeeApi.fetchEmployee).mockResolvedValue({
-      ...mockEmployee,
-      onboarding_invitation: {
-        status: "created_not_sent",
-        requested_at: "2025-01-01T09:00:00Z",
-        token_created_at: "2025-01-01T09:00:00Z",
-        mail_sent_at: null,
-        mail_failed_at: "2025-01-01T09:02:00Z",
-        failure_reason: "Frontend URL or employee email not configured",
-      },
-    });
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(screen.getByText("Created, but not sent")).toBeInTheDocument();
-    });
-
-    expect(
-      screen.getByText("Frontend URL or employee email not configured")
-    ).toBeInTheDocument();
-  });
-
   it("should display active status badge", async () => {
     renderWithProviders("emp-1");
 
@@ -1132,9 +860,6 @@ describe("EmployeeDetail", () => {
     vi.mocked(employeeApi.fetchEmployee).mockResolvedValue({
       ...mockEmployee,
       date_of_birth: null,
-      contract_start_date: null,
-      legal_entity_id: "legal-entity-1",
-      establishment_id: "establishment-1",
     });
 
     renderWithProviders("emp-1");
@@ -1145,135 +870,7 @@ describe("EmployeeDetail", () => {
       ).toBeInTheDocument();
     });
 
-    expect(screen.getAllByText("-").length).toBeGreaterThanOrEqual(3);
-  });
-
-  it("records the report date before making the pending status available", async () => {
-    const reported = {
-      ...mockEmployee,
-      bwr_submission_date: "2025-01-02",
-    };
-    const pending: Employee = { ...reported, bwr_status: "pending" };
-    vi.mocked(employeeApi.fetchEmployee)
-      .mockResolvedValueOnce(mockEmployee)
-      .mockResolvedValueOnce(reported)
-      .mockResolvedValueOnce(pending);
-    vi.mocked(employeeApi.updateEmployee).mockResolvedValue(reported);
-    vi.mocked(employeeApi.updateEmployeeBwrStatus).mockResolvedValue(pending);
-
-    renderWithProviders("emp-1", "#bwr");
-    const saveStatus = await screen.findByRole("button", {
-      name: /save bwr status/i,
-    });
-    expect(saveStatus).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/^BWR Submission Date$/i), {
-      target: { value: "2025-01-02" },
-    });
-    fireEvent.click(
-      screen.getByRole("button", { name: /save bwr submission date/i })
-    );
-
-    await waitFor(() => expect(saveStatus).toBeEnabled());
-    expect(employeeApi.updateEmployee).toHaveBeenCalledWith("emp-1", {
-      bwr_submission_date: "2025-01-02",
-    });
-    expect(employeeApi.updateEmployeeBwrStatus).not.toHaveBeenCalled();
-    fireEvent.click(saveStatus);
-
-    expect(await screen.findByText("BWR status updated.")).toBeInTheDocument();
-    expect(employeeApi.updateEmployeeBwrStatus).toHaveBeenCalledWith("emp-1", {
-      status: "pending",
-      notes: null,
-    });
-    expect(employeeApi.fetchEmployee).toHaveBeenCalledTimes(3);
-  });
-
-  it("shows reporting readiness errors after requesting pending status", async () => {
-    vi.mocked(employeeApi.fetchEmployee).mockResolvedValue({
-      ...mockEmployee,
-      bwr_submission_date: "2025-01-02",
-    });
-    vi.mocked(employeeApi.updateEmployeeBwrStatus).mockRejectedValue(
-      new ApiError("The employee is missing reporting data.", 422, {
-        gender: ["Enter the employee's gender."],
-        birth_city: ["Enter the employee's city of birth."],
-      })
-    );
-
-    renderWithProviders("emp-1", "#bwr");
-    fireEvent.click(
-      await screen.findByRole("button", { name: /save bwr status/i })
-    );
-
-    expect(
-      await screen.findByText("The employee is missing reporting data.")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Enter the employee's gender.")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Enter the employee's city of birth.")
-    ).toBeInTheDocument();
-  });
-
-  it("should update the BWR status and refresh the employee", async () => {
-    vi.mocked(employeeApi.fetchEmployee)
-      .mockResolvedValueOnce({
-        ...mockEmployee,
-        bwr_status: "pending",
-      })
-      .mockResolvedValueOnce({
-        ...mockEmployee,
-        bwr_status: "active",
-        bwr_id: "1234567",
-        bwr_registered_at: "2025-01-03T10:30:00Z",
-        bwr_notes: "Registration confirmed by authority",
-      });
-
-    vi.mocked(employeeApi.updateEmployeeBwrStatus).mockResolvedValue({
-      ...mockEmployee,
-      bwr_status: "active",
-      bwr_id: "1234567",
-      bwr_registered_at: "2025-01-03T10:30:00Z",
-      bwr_notes: "Registration confirmed by authority",
-    });
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: /bewacherregister/i })
-      ).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByRole("button", { name: /bewacherregister/i }));
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/^BWR Status$/i)).toBeInTheDocument();
-    });
-
-    await selectOption(/^BWR Status$/i, /^Active$/i);
-    fireEvent.change(screen.getByLabelText(/^BWR ID$/i), {
-      target: { value: "1234567" },
-    });
-    fireEvent.change(screen.getByLabelText(/^BWR Notes$/i), {
-      target: { value: "Registration confirmed by authority" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /save bwr status/i }));
-
-    await waitFor(() => {
-      expect(employeeApi.updateEmployeeBwrStatus).toHaveBeenCalledWith(
-        "emp-1",
-        {
-          status: "active",
-          bwr_id: "1234567",
-          notes: "Registration confirmed by authority",
-        }
-      );
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText(/bwr status updated/i)).toBeInTheDocument();
-    });
+    expect(screen.getByText("-")).toBeVisible();
   });
 
   it("should display error on fetch failure", async () => {
@@ -1353,60 +950,6 @@ describe("EmployeeDetail", () => {
     expect(
       screen.getByRole("status", { name: /loading employee details/i })
     ).toBeInTheDocument();
-  });
-
-  it("should handle terminate employee action with confirm", async () => {
-    // Mock window.confirm
-    const mockConfirm = vi.spyOn(window, "confirm");
-    mockConfirm.mockReturnValue(true);
-
-    vi.mocked(employeeApi.terminateEmployee).mockResolvedValue({
-      ...mockEmployee,
-      status: "terminated",
-    });
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("heading", { name: "John Doe" })
-      ).toBeInTheDocument();
-    });
-
-    const terminateButton = screen.getByRole("button", { name: /terminate/i });
-    fireEvent.click(terminateButton);
-
-    await waitFor(() => {
-      expect(mockConfirm).toHaveBeenCalledWith("Terminate this employee?");
-      expect(employeeApi.terminateEmployee).toHaveBeenCalledWith("emp-1");
-    });
-
-    mockConfirm.mockRestore();
-  });
-
-  it("should show activate button for pre-contract employee", async () => {
-    const preContractEmployee = {
-      ...mockEmployee,
-      status: "pre_contract" as const,
-      onboarding_completed: true,
-      onboarding_workflow: {
-        status: "ready_for_activation" as const,
-      },
-    };
-    vi.mocked(employeeApi.fetchEmployee).mockResolvedValue(preContractEmployee);
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(screen.getByText("Pre-Contract")).toBeInTheDocument();
-    });
-
-    expect(
-      screen.getByRole("button", { name: /activate/i })
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /terminate/i })
-    ).not.toBeInTheDocument();
   });
 
   it("should show confirm onboarding button for submitted onboarding dossiers", async () => {
@@ -1579,87 +1122,6 @@ describe("EmployeeDetail", () => {
     vi.restoreAllMocks();
   });
 
-  it("should show terminate button for on-leave employees", async () => {
-    vi.mocked(employeeApi.fetchEmployee).mockResolvedValue({
-      ...mockEmployee,
-      status: "on_leave",
-    });
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(screen.getByText("On Leave")).toBeInTheDocument();
-    });
-
-    expect(
-      screen.getByRole("button", { name: /terminate/i })
-    ).toBeInTheDocument();
-  });
-
-  it("should explain when onboarding invitations are unavailable for the current status", async () => {
-    vi.mocked(employeeApi.fetchEmployee).mockResolvedValue({
-      ...mockEmployee,
-      status: "active",
-      onboarding_invitation: {
-        status: "not_requested",
-        requested_at: null,
-        token_created_at: null,
-        mail_sent_at: null,
-        mail_failed_at: null,
-        failure_reason: null,
-        available: false,
-        eligible_statuses: ["pre_contract"],
-        rule_message:
-          "Onboarding invitations are only available while the employee is in pre_contract status.",
-      },
-    });
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(screen.getByText("Not requested")).toBeInTheDocument();
-    });
-
-    expect(
-      screen.getByText(
-        /onboarding invitations are only available while the employee is in pre_contract status\./i
-      )
-    ).toBeInTheDocument();
-  });
-
-  it("should switch between tabs", async () => {
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("heading", { name: "John Doe" })
-      ).toBeInTheDocument();
-    });
-
-    // Initially on Profile tab
-    expect(screen.getByRole("button", { name: /^profile$/i })).toHaveClass(
-      "border-primary",
-      "text-foreground"
-    );
-
-    // Click Qualifications tab
-    const qualificationsTab = screen.getByRole("button", {
-      name: /qualifications/i,
-    });
-    fireEvent.click(qualificationsTab);
-
-    await waitFor(() => {
-      expect(qualificationApi.fetchEmployeeQualifications).toHaveBeenCalledWith(
-        "emp-1"
-      );
-    });
-
-    expect(qualificationsTab).toHaveClass("border-primary", "text-foreground");
-    expect(screen.getByRole("button", { name: /^profile$/i })).toHaveClass(
-      "text-muted-foreground"
-    );
-  });
-
   it("should display no qualifications message on canonical muted tokens", async () => {
     renderWithProviders("emp-1");
 
@@ -1682,28 +1144,6 @@ describe("EmployeeDetail", () => {
     });
 
     expect(screen.getByText(/no qualifications assigned/i)).toHaveClass(
-      "text-muted-foreground"
-    );
-  });
-
-  it("should display no documents message on Documents tab with canonical muted tokens", async () => {
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("heading", { name: "John Doe" })
-      ).toBeInTheDocument();
-    });
-
-    // Click Documents tab
-    const documentsTab = screen.getByRole("button", { name: /documents/i });
-    fireEvent.click(documentsTab);
-
-    await waitFor(() => {
-      expect(screen.getByText(/no documents uploaded/i)).toBeInTheDocument();
-    });
-
-    expect(screen.getByText(/no documents uploaded/i)).toHaveClass(
       "text-muted-foreground"
     );
   });
@@ -1737,100 +1177,6 @@ describe("EmployeeDetail", () => {
     );
   });
 
-  it("should handle non-Error object errors on activate", async () => {
-    const preContractEmployee = {
-      ...mockEmployee,
-      status: "pre_contract" as const,
-      onboarding_completed: true,
-      onboarding_workflow: {
-        status: "ready_for_activation" as const,
-      },
-    };
-    vi.mocked(employeeApi.fetchEmployee).mockResolvedValue(preContractEmployee);
-
-    vi.mocked(employeeApi.activateEmployee).mockRejectedValueOnce({
-      message: "Custom activation error",
-    });
-
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-
-    // Spy on console.error to verify error is logged
-    const consoleErrorSpy = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => {});
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: /activate/i })
-      ).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /activate/i }));
-
-    await waitFor(() => {
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        "Failed to activate employee:",
-        expect.objectContaining({ message: "Custom activation error" })
-      );
-    });
-
-    consoleErrorSpy.mockRestore();
-    vi.restoreAllMocks();
-  });
-
-  it("should handle non-Error object errors on terminate", async () => {
-    vi.mocked(employeeApi.terminateEmployee).mockRejectedValueOnce({
-      message: "Custom termination error",
-    });
-
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-
-    // Spy on console.error to verify error is logged
-    const consoleErrorSpy = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => {});
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: /terminate/i })
-      ).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /terminate/i }));
-
-    await waitFor(() => {
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        "Failed to terminate employee:",
-        expect.objectContaining({ message: "Custom termination error" })
-      );
-    });
-
-    consoleErrorSpy.mockRestore();
-    vi.restoreAllMocks();
-  });
-
-  it("should not terminate if user cancels confirm dialog", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("button", { name: /terminate/i })
-      ).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /terminate/i }));
-
-    expect(employeeApi.terminateEmployee).not.toHaveBeenCalled();
-
-    vi.restoreAllMocks();
-  });
-
   it("hides employee management actions without the matching capabilities", async () => {
     mockUseUserCapabilities.mockReturnValue({
       actions: {
@@ -1862,69 +1208,5 @@ describe("EmployeeDetail", () => {
     expect(
       screen.queryByRole("button", { name: /activate/i })
     ).not.toBeInTheDocument();
-  });
-
-  describe("Management Level Display", () => {
-    it("should display management level badge for leadership positions", async () => {
-      const managementEmployee: Employee = {
-        ...mockEmployee,
-        management_level: 3,
-      };
-      vi.mocked(employeeApi.fetchEmployee).mockResolvedValue(
-        managementEmployee
-      );
-
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(
-          screen.getByRole("heading", { name: "John Doe" })
-        ).toBeInTheDocument();
-      });
-
-      // Should display "ML 3" badge
-      expect(screen.getByText(/ML\s+3/)).toBeInTheDocument();
-    });
-
-    it("should not display management level badge for non-management employees", async () => {
-      const nonManagementEmployee: Employee = {
-        ...mockEmployee,
-        management_level: 0,
-      };
-      vi.mocked(employeeApi.fetchEmployee).mockResolvedValue(
-        nonManagementEmployee
-      );
-
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(
-          screen.getByRole("heading", { name: "John Doe" })
-        ).toBeInTheDocument();
-      });
-
-      // Should NOT display the management badge markup
-      expect(screen.queryByText(/^ML\s+\d+$/)).not.toBeInTheDocument();
-    });
-
-    it("should display high management level (CEO level)", async () => {
-      const ceoEmployee: Employee = {
-        ...mockEmployee,
-        management_level: 1,
-        position: "Chief Executive Officer",
-      };
-      vi.mocked(employeeApi.fetchEmployee).mockResolvedValue(ceoEmployee);
-
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(
-          screen.getByRole("heading", { name: "John Doe" })
-        ).toBeInTheDocument();
-      });
-
-      // Should display "ML 1" badge
-      expect(screen.getByText(/ML\s+1/)).toBeInTheDocument();
-    });
   });
 });

@@ -12,11 +12,11 @@ const repoRoot = path.resolve(
 );
 
 const issue874Files = [
-  "src/components/MoveOrganizationalUnitDialog.tsx",
   "src/components/NotificationPreferences.tsx",
-  "src/components/OrganizationalUnitFormDialog.tsx",
-  "src/components/OrganizationalUnitTree.tsx",
-  "src/components/ScopeAssignmentForm.tsx",
+  "src/components/SiteAssignmentFields.tsx",
+  "src/hooks/useResourceRead.ts",
+  "src/pages/Employees/EmploymentPanel.tsx",
+  "src/pages/Employees/PersonnelEvidencePanel.tsx",
   "src/hooks/useNotifications.ts",
   "src/hooks/useServiceWorkerUpdate.ts",
   "src/pages/ActivityLog/ActivityDetailDialog.tsx",

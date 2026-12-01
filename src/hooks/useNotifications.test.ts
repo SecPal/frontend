@@ -80,7 +80,6 @@ const authenticatedAuthContextValue: AuthContextType = {
   logout: vi.fn(),
   retryBootstrap: vi.fn(),
   hasPermission: vi.fn().mockReturnValue(true),
-  hasOrganizationalAccess: vi.fn().mockReturnValue(true),
 };
 
 function AuthenticatedWrapper({ children }: { children: ReactNode }) {

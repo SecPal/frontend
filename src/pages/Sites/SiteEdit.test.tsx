@@ -14,12 +14,11 @@ import { I18nProvider } from "@lingui/react";
 import { i18n } from "@lingui/core";
 import SiteEdit from "./SiteEdit";
 import * as customersApi from "../../services/customersApi";
-import * as legalEntityApi from "../../services/customerLegalEntitiesApi";
-import * as domainApi from "../../services/customerDomainApi";
 
 vi.mock("../../services/customersApi");
-vi.mock("../../services/customerLegalEntitiesApi");
-vi.mock("../../services/customerDomainApi");
+vi.mock("@/hooks/useUserCapabilities", () => ({
+  useUserCapabilities: () => ({ organization: false }),
+}));
 
 const SLOW_TEST_TIMEOUT = 20000;
 
@@ -70,7 +69,6 @@ describe("SiteEdit", () => {
     name: "Test Site",
     type: "permanent" as const,
     customer_id: "customer-1",
-    legal_entity_id: "org-1",
     establishment_id: "establishment-1",
     address: {
       street: "Old Street",
@@ -91,41 +89,6 @@ describe("SiteEdit", () => {
     updated_at: "2025-01-15T00:00:00Z",
   };
 
-  const mockCustomers = [
-    {
-      id: "customer-1",
-      name: "Customer One",
-      customer_number: "C001",
-      legal_entity_id: "550e8400-e29b-41d4-a716-446655440001",
-      billing_address: {
-        street: "Street",
-        city: "City",
-        postal_code: "12345",
-        country: "DE",
-      },
-      is_active: true,
-      sites_count: 1,
-      created_at: "2025-01-01T00:00:00Z",
-      updated_at: "2025-01-01T00:00:00Z",
-    },
-    {
-      id: "customer-2",
-      name: "Customer Two",
-      customer_number: "C002",
-      legal_entity_id: "550e8400-e29b-41d4-a716-446655440001",
-      billing_address: {
-        street: "Street 2",
-        city: "City 2",
-        postal_code: "67890",
-        country: "DE",
-      },
-      is_active: true,
-      sites_count: 0,
-      created_at: "2025-01-01T00:00:00Z",
-      updated_at: "2025-01-01T00:00:00Z",
-    },
-  ];
-
   const mockUpdatedSite = {
     ...mockSite,
     name: "Updated site name",
@@ -142,28 +105,6 @@ describe("SiteEdit", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(customersApi.getSite).mockResolvedValue(mockSite);
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockResolvedValue([
-      { id: "org-1", name: "SecPal GmbH" },
-      { id: "org-2", name: "SecPal Operations GmbH" },
-    ]);
-    vi.mocked(domainApi.listEstablishmentLookups).mockResolvedValue([
-      { id: "establishment-1", name: "Berlin" },
-    ]);
-    vi.mocked(domainApi.listCustomerLookups).mockResolvedValue(
-      mockCustomers.map(({ id, name }) => ({ id, name }))
-    );
-  });
-
-  it("loads site data and its authorized domain cascade", async () => {
-    renderWithRouter();
-
-    await waitFor(() => {
-      expect(customersApi.getSite).toHaveBeenCalledWith("site-123");
-      expect(domainApi.listEstablishmentLookups).toHaveBeenCalledWith("org-1");
-      expect(domainApi.listCustomerLookups).toHaveBeenCalledWith(
-        "establishment-1"
-      );
-    });
   });
 
   it("pre-populates form with existing site data", async () => {
@@ -190,20 +131,6 @@ describe("SiteEdit", () => {
       /^name$/i
     ) as HTMLInputElement;
     expect(contactNameInput.value).toBe("John Doe");
-  });
-
-  it("pre-selects correct customer", async () => {
-    renderWithRouter();
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("combobox", { name: /customer/i })
-      ).toHaveTextContent("Customer One");
-    });
-
-    expect(screen.getByLabelText(/legal entity/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/establishment/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/type/i)).not.toBeInTheDocument();
   });
 
   it("keeps optional contact labels on canonical muted tokens", async () => {
@@ -240,9 +167,6 @@ describe("SiteEdit", () => {
 
       await waitFor(() => {
         expect(customersApi.updateSite).toHaveBeenCalledWith("site-123", {
-          customer_id: "customer-1",
-          legal_entity_id: "org-1",
-          establishment_id: "establishment-1",
           name: "Updated site name",
           address: {
             street: "Old Street",
@@ -436,9 +360,6 @@ describe("SiteEdit", () => {
 
     await waitFor(() => {
       expect(customersApi.updateSite).toHaveBeenCalledWith("site-123", {
-        customer_id: "customer-1",
-        legal_entity_id: "org-1",
-        establishment_id: "establishment-1",
         name: "Updated site name",
         address: {
           street: "Old Street",
@@ -778,48 +699,5 @@ describe("SiteEdit", () => {
         })
       );
     });
-  });
-
-  it("blocks submission after authorization invalidates the loaded assignment", async () => {
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockResolvedValue([
-      { id: "org-2", name: "SecPal Operations GmbH" },
-    ]);
-
-    renderWithRouter();
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/legal entity/i)).toHaveTextContent(
-        "SecPal Operations GmbH"
-      );
-      expect(screen.getByLabelText(/establishment/i)).toHaveTextContent(
-        /select establishment/i
-      );
-    });
-
-    await waitForDomainAssignmentReady();
-    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-    await waitFor(() => {
-      expect(customersApi.updateSite).not.toHaveBeenCalled();
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        /select.*establishment/i
-      );
-    });
-  });
-
-  it("blocks submission when assignment authorization cannot be verified", async () => {
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockRejectedValue(
-      new Error("Legal entities unavailable")
-    );
-
-    renderWithRouter();
-    await screen.findByText("Legal entities unavailable");
-    await waitForDomainAssignmentReady();
-    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-    expect(customersApi.updateSite).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /domain assignment options could not be loaded/i
-    );
   });
 });

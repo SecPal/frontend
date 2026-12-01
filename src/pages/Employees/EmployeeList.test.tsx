@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { employeeFixture } from "@/testUtils/employeeFixture";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -10,8 +11,8 @@ import { messages as enMessages } from "../../locales/en/messages.mjs";
 import type { Employee, EmployeeListResponse } from "@/types/api";
 import { EmployeeList } from "./EmployeeList";
 import * as employeeApi from "../../services/employeeApi";
-import * as legalEntityApi from "../../services/customerLegalEntitiesApi";
-import * as domainApi from "../../services/customerDomainApi";
+import { listEstablishments } from "@/services/establishmentApi";
+import { establishmentFixture } from "@/testUtils/establishmentFixture";
 
 const { mockUseUserCapabilities } = vi.hoisted(() => ({
   mockUseUserCapabilities: vi.fn(),
@@ -19,8 +20,7 @@ const { mockUseUserCapabilities } = vi.hoisted(() => ({
 
 // Mock the employee API
 vi.mock("../../services/employeeApi");
-vi.mock("../../services/customerLegalEntitiesApi");
-vi.mock("../../services/customerDomainApi");
+vi.mock("@/services/establishmentApi", () => ({ listEstablishments: vi.fn() }));
 vi.mock("../../hooks/useUserCapabilities", () => ({
   useUserCapabilities: mockUseUserCapabilities,
 }));
@@ -79,7 +79,7 @@ async function openSelect(triggerName: RegExp) {
 }
 
 const mockEmployees: Employee[] = [
-  {
+  employeeFixture({
     id: "emp-1",
     employee_number: "E001",
     first_name: "John",
@@ -88,17 +88,11 @@ const mockEmployees: Employee[] = [
     email: "john.doe@secpal.dev",
     phone: "+1234567890",
     date_of_birth: "1990-01-01",
-    position: "Developer",
-    contract_start_date: "2025-01-01",
     status: "active",
-    contract_type: "full_time",
-    management_level: 0,
-    legal_entity_id: "legal-entity-1",
-    establishment_id: "establishment-1",
     created_at: "2025-01-01T00:00:00Z",
     updated_at: "2025-01-01T00:00:00Z",
-  },
-  {
+  }),
+  employeeFixture({
     id: "emp-2",
     employee_number: "E002",
     first_name: "Jane",
@@ -107,16 +101,10 @@ const mockEmployees: Employee[] = [
     email: "jane.smith@secpal.dev",
     phone: "+0987654321",
     date_of_birth: "1992-05-15",
-    position: "Designer",
-    management_level: 0,
-    contract_start_date: "2024-06-01",
     status: "active",
-    contract_type: "full_time",
-    legal_entity_id: "legal-entity-1",
-    establishment_id: "establishment-1",
     created_at: "2024-06-01T00:00:00Z",
     updated_at: "2024-06-01T00:00:00Z",
-  },
+  }),
 ];
 
 const mockResponse: EmployeeListResponse = {
@@ -134,6 +122,7 @@ describe("EmployeeList", () => {
     vi.clearAllMocks();
     setViewportMatchesDesktop(true);
     mockUseUserCapabilities.mockReturnValue({
+      organization: true,
       actions: {
         employees: {
           create: true,
@@ -145,15 +134,13 @@ describe("EmployeeList", () => {
         },
       },
     });
-    vi.mocked(employeeApi.fetchEmployees).mockResolvedValue(mockResponse);
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockResolvedValue([
-      { id: "legal-entity-1", name: "SecPal GmbH" },
+    vi.mocked(employeeApi.fetchEmployees)
+      .mockReset()
+      .mockResolvedValue(mockResponse);
+    vi.mocked(listEstablishments).mockResolvedValue([
+      establishmentFixture({ id: "establishment-1", name: "Engineering" }),
+      establishmentFixture({ id: "establishment-2", name: "Design" }),
     ]);
-    vi.mocked(domainApi.listEstablishmentLookups).mockResolvedValue([
-      { id: "establishment-1", name: "Engineering" },
-      { id: "establishment-2", name: "Design" },
-    ]);
-    vi.mocked(domainApi.listCustomerLookups).mockResolvedValue([]);
   });
 
   it("should render employee list with table", async () => {
@@ -168,38 +155,12 @@ describe("EmployeeList", () => {
     expect(screen.getByText("John Doe")).toBeInTheDocument();
     expect(screen.getByText("john.doe@secpal.dev")).toBeInTheDocument();
     expect(screen.getByText("E001")).toBeInTheDocument();
-    expect(screen.getByText("Developer")).toBeInTheDocument();
-    expect((await screen.findAllByText("SecPal GmbH")).length).toBeGreaterThan(
-      0
-    );
-    expect((await screen.findAllByText("Engineering")).length).toBeGreaterThan(
-      0
-    );
     expect(screen.queryByText("legal-entity-1")).not.toBeInTheDocument();
     expect(screen.queryByText("establishment-1")).not.toBeInTheDocument();
 
     expect(screen.getByText("Jane Smith")).toBeInTheDocument();
     expect(screen.getByText("jane.smith@secpal.dev")).toBeInTheDocument();
     expect(screen.getByText("E002")).toBeInTheDocument();
-    expect(screen.getByText("Designer")).toBeInTheDocument();
-  });
-
-  it("keeps employee rows visible without exposing IDs when names fail", async () => {
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockRejectedValue(
-      new Error("Names unavailable")
-    );
-
-    renderWithProviders();
-
-    expect(await screen.findByText("John Doe")).toBeInTheDocument();
-    expect((await screen.findAllByText("Unavailable")).length).toBeGreaterThan(
-      0
-    );
-    expect(
-      await screen.findByText(/assignment names could not be loaded/i)
-    ).toBeInTheDocument();
-    expect(screen.queryByText("legal-entity-1")).not.toBeInTheDocument();
-    expect(screen.queryByText("establishment-1")).not.toBeInTheDocument();
   });
 
   it("renders employees as mobile cards on narrow viewports", async () => {
@@ -209,12 +170,6 @@ describe("EmployeeList", () => {
 
     expect(await screen.findByText("John Doe")).toBeInTheDocument();
     expect(screen.getByText("john.doe@secpal.dev")).toBeInTheDocument();
-    expect((await screen.findAllByText("SecPal GmbH")).length).toBeGreaterThan(
-      0
-    );
-    expect((await screen.findAllByText("Engineering")).length).toBeGreaterThan(
-      0
-    );
     expect(
       screen.getByRole("link", { name: /view john doe/i })
     ).toHaveAttribute("href", "/employees/emp-1");
@@ -275,28 +230,6 @@ describe("EmployeeList", () => {
     ).toBeInTheDocument();
   });
 
-  it("should render placeholders when domain assignments are missing", async () => {
-    vi.mocked(employeeApi.fetchEmployees).mockResolvedValue({
-      data: [
-        { ...mockEmployees[0]!, legal_entity_id: "", establishment_id: "" },
-      ],
-      meta: {
-        current_page: 1,
-        last_page: 1,
-        per_page: 15,
-        total: 1,
-      },
-    });
-
-    renderWithProviders();
-
-    await waitFor(() => {
-      expect(screen.getByText("John Doe")).toBeInTheDocument();
-    });
-
-    expect(screen.getAllByText("-").length).toBeGreaterThanOrEqual(2);
-  });
-
   it("should have Add Employee button", async () => {
     renderWithProviders();
 
@@ -343,7 +276,8 @@ describe("EmployeeList", () => {
 
     renderWithProviders();
 
-    const alert = await screen.findByText("API Error");
+    const alert = await screen.findByText("Failed to load employees");
+    expect(screen.queryByText("API Error")).not.toBeInTheDocument();
     const alertTitle = screen.getByText(/error loading employees/i);
     expect(alert.closest('[data-slot="alert"]')).toHaveClass(
       "border-destructive/30",
@@ -355,9 +289,6 @@ describe("EmployeeList", () => {
 
   it("renders filters and table skeleton rows while initially loading", () => {
     vi.mocked(employeeApi.fetchEmployees).mockImplementation(
-      () => new Promise(() => {})
-    );
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockImplementation(
       () => new Promise(() => {})
     );
 
@@ -394,7 +325,7 @@ describe("EmployeeList", () => {
       ).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/network error/i)).toBeInTheDocument();
+    expect(screen.getByText(/failed to load employees/i)).toBeInTheDocument();
   });
 
   it("should filter by status", async () => {
@@ -420,37 +351,15 @@ describe("EmployeeList", () => {
       expect(screen.getByText("John Doe")).toBeInTheDocument();
     });
 
-    await selectOption(/^legal entity$/i, /SecPal GmbH/i);
-    await selectOption(/^establishment$/i, /design/i);
+    fireEvent.change(await screen.findByLabelText(/^establishment$/i), {
+      target: { value: "establishment-2" },
+    });
 
     await waitFor(() => {
       expect(employeeApi.fetchEmployees).toHaveBeenCalledWith(
         expect.objectContaining({
-          legal_entity_id: "legal-entity-1",
           establishment_id: "establishment-2",
           page: 1,
-        })
-      );
-    });
-  });
-
-  it("clears optional domain filters without reloading the page", async () => {
-    renderWithProviders();
-
-    await waitFor(() =>
-      expect(screen.getByText("John Doe")).toBeInTheDocument()
-    );
-    await selectOption(/^legal entity$/i, /SecPal GmbH/i);
-    await selectOption(/^establishment$/i, /Design/i);
-    fireEvent.click(
-      screen.getByRole("button", { name: /clear domain filters/i })
-    );
-
-    await waitFor(() => {
-      expect(employeeApi.fetchEmployees).toHaveBeenLastCalledWith(
-        expect.not.objectContaining({
-          legal_entity_id: expect.anything(),
-          establishment_id: expect.anything(),
         })
       );
     });
@@ -463,12 +372,18 @@ describe("EmployeeList", () => {
       expect(screen.getByText("John Doe")).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByPlaceholderText(/search by name or email/i);
-    fireEvent.change(searchInput, { target: { value: "john" } });
+    const searchInput = screen.getByRole("textbox", { name: /^search$/i });
+    fireEvent.change(searchInput, {
+      target: { value: " john.doe@secpal.dev " },
+    });
+    expect(employeeApi.fetchEmployees).not.toHaveBeenCalledWith(
+      expect.objectContaining({ search: expect.anything() })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
 
     await waitFor(() => {
       expect(employeeApi.fetchEmployees).toHaveBeenCalledWith(
-        expect.objectContaining({ search: "john", page: 1 })
+        expect.objectContaining({ search: "john.doe@secpal.dev", page: 1 })
       );
     });
   });
@@ -489,8 +404,9 @@ describe("EmployeeList", () => {
       expect(screen.getByText("John Doe")).toBeInTheDocument();
     });
 
-    const searchInput = screen.getByPlaceholderText(/search by name or email/i);
-    fireEvent.change(searchInput, { target: { value: "jane" } });
+    const searchInput = screen.getByRole("textbox", { name: /^search$/i });
+    fireEvent.change(searchInput, { target: { value: "E002" } });
+    fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
 
     expect(screen.getByText("John Doe")).toBeInTheDocument();
     expect(
@@ -552,12 +468,11 @@ describe("EmployeeList", () => {
     expect(showingElements.length).toBeGreaterThan(0);
   });
 
-  it("should handle next page click", async () => {
+  it("uses the result total to paginate when the last page is omitted", async () => {
     const paginatedResponse: EmployeeListResponse = {
       data: mockEmployees,
       meta: {
         current_page: 1,
-        last_page: 3,
         per_page: 15,
         total: 45,
       },
@@ -627,7 +542,10 @@ describe("EmployeeList", () => {
     renderWithProviders();
 
     await waitFor(() => {
-      expect(screen.getByText(/custom error object/i)).toBeInTheDocument();
+      expect(screen.getByText("Failed to load employees")).toBeInTheDocument();
+      expect(
+        screen.queryByText(/custom error object/i)
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -650,128 +568,6 @@ describe("EmployeeList", () => {
       expect(screen.getByText(/16/i)).toBeInTheDocument(); // Start: (2-1)*15+1 = 16
       expect(screen.getByText(/30/i)).toBeInTheDocument(); // End: min(2*15, 62) = 30
       expect(screen.getByText(/62/i)).toBeInTheDocument(); // Total
-    });
-  });
-
-  describe("Management Level Display", () => {
-    it("should display management level badges in list for leadership positions", async () => {
-      const employeesWithManagement: Employee[] = [
-        {
-          ...mockEmployees[0],
-          management_level: 1,
-          position: "CEO",
-        } as Employee,
-        {
-          ...mockEmployees[1],
-          management_level: 5,
-          position: "Area Manager",
-        } as Employee,
-      ];
-
-      const responseWithManagement: EmployeeListResponse = {
-        data: employeesWithManagement,
-        meta: {
-          current_page: 1,
-          last_page: 1,
-          per_page: 15,
-          total: 2,
-        },
-      };
-
-      vi.mocked(employeeApi.fetchEmployees).mockResolvedValue(
-        responseWithManagement
-      );
-
-      renderWithProviders();
-
-      await waitFor(() => {
-        expect(screen.getByText("John Doe")).toBeInTheDocument();
-      });
-
-      // Should display ML badges
-      const mlBadges = screen.getAllByText(/ML/);
-      expect(mlBadges.length).toBeGreaterThanOrEqual(2);
-
-      // Check for specific management levels
-      expect(screen.getByText(/ML\s+1/)).toBeInTheDocument();
-      expect(screen.getByText(/ML\s+5/)).toBeInTheDocument();
-    });
-
-    it("should not display management level badge for non-management employees", async () => {
-      const nonManagementEmployees: Employee[] = [
-        {
-          ...mockEmployees[0],
-          management_level: 0,
-        } as Employee,
-        {
-          ...mockEmployees[1],
-          management_level: 0,
-        } as Employee,
-      ];
-
-      const responseWithoutManagement: EmployeeListResponse = {
-        data: nonManagementEmployees,
-        meta: {
-          current_page: 1,
-          last_page: 1,
-          per_page: 15,
-          total: 2,
-        },
-      };
-
-      vi.mocked(employeeApi.fetchEmployees).mockResolvedValue(
-        responseWithoutManagement
-      );
-
-      renderWithProviders();
-
-      await waitFor(() => {
-        expect(screen.getByText("John Doe")).toBeInTheDocument();
-      });
-
-      // Should NOT display ML badges
-      expect(screen.queryByText(/ML/)).not.toBeInTheDocument();
-    });
-
-    it("should display mixed management levels correctly", async () => {
-      const mixedEmployees: Employee[] = [
-        {
-          ...mockEmployees[0],
-          management_level: 3,
-          position: "Branch Director",
-        } as Employee,
-        {
-          ...mockEmployees[1],
-          management_level: 0,
-          position: "Guard",
-        } as Employee,
-      ];
-
-      const mixedResponse: EmployeeListResponse = {
-        data: mixedEmployees,
-        meta: {
-          current_page: 1,
-          last_page: 1,
-          per_page: 15,
-          total: 2,
-        },
-      };
-
-      vi.mocked(employeeApi.fetchEmployees).mockResolvedValue(mixedResponse);
-
-      renderWithProviders();
-
-      await waitFor(() => {
-        expect(screen.getByText("John Doe")).toBeInTheDocument();
-      });
-
-      // Should display ML badge for management employee
-      expect(screen.getByText(/ML/)).toBeInTheDocument();
-      expect(screen.getByText(/3/)).toBeInTheDocument();
-
-      // Guard (non-management) should not have ML badge - only one ML badge total
-      const mlBadges = screen.queryAllByText(/ML/);
-      expect(mlBadges).toHaveLength(1);
     });
   });
 });

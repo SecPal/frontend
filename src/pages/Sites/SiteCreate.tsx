@@ -32,10 +32,7 @@ import type {
   Contact,
   SiteType,
 } from "../../types/customers";
-import {
-  DomainAssignmentFields,
-  type DomainAssignmentStatus,
-} from "../../components/DomainAssignmentFields";
+import { SiteAssignmentFields } from "@/components/SiteAssignmentFields";
 import {
   Alert,
   AlertDescription,
@@ -54,12 +51,10 @@ export default function SiteCreate() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const [domainStatus, setDomainStatus] =
-    useState<DomainAssignmentStatus>("loading");
+  const [assignmentReady, setAssignmentReady] = useState(false);
 
   const [formData, setFormData] = useState<CreateSiteRequest>({
     customer_id: customerId || "",
-    legal_entity_id: "",
     establishment_id: "",
     name: "",
     type: "permanent",
@@ -96,24 +91,8 @@ export default function SiteCreate() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const domainErrors: Record<string, string[]> = {};
-    if (!formData.legal_entity_id)
-      domainErrors.legal_entity_id = [_(msg`Legal entity is required`)];
-    if (!formData.establishment_id)
-      domainErrors.establishment_id = [_(msg`Establishment is required`)];
-    if (!formData.customer_id)
-      domainErrors.customer_id = [_(msg`Customer is required`)];
-    if (domainStatus !== "ready") {
-      setFieldErrors(domainErrors);
-      setError(
-        domainStatus === "loading"
-          ? _(msg`The domain assignment is still loading.`)
-          : domainStatus === "error"
-            ? _(msg`The domain assignment options could not be loaded.`)
-            : _(
-                msg`Select an authorized legal entity, establishment, and customer.`
-              )
-      );
+    if (!assignmentReady) {
+      setError(_(msg`Select an authorized establishment and customer.`));
       return;
     }
     setLoading(true);
@@ -124,10 +103,10 @@ export default function SiteCreate() {
       // Clean up the data before sending
       const dataToSend: CreateSiteRequest = {
         customer_id: formData.customer_id,
-        legal_entity_id: formData.legal_entity_id,
         establishment_id: formData.establishment_id,
         name: formData.name,
         type: formData.type,
+        is_active: formData.is_active,
         address: formData.address,
       };
 
@@ -179,23 +158,20 @@ export default function SiteCreate() {
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Basic Information */}
         <FieldGroup>
-          <DomainAssignmentFields
-            idPrefix="site"
-            includeCustomer
+          <SiteAssignmentFields
             fixedCustomerId={customerId}
-            onStatusChange={setDomainStatus}
             value={formData}
-            onChange={(assignment) =>
-              setFormData((current) => ({ ...current, ...assignment }))
-            }
+            onReadyChange={setAssignmentReady}
+            onChange={(assignment) => {
+              setFormData((current) => ({ ...current, ...assignment }));
+              setFieldErrors((current) => ({
+                ...current,
+                establishment_id: [],
+                customer_id: [],
+              }));
+              setError(null);
+            }}
             errors={fieldErrors}
-            onClearErrors={(fields) =>
-              setFieldErrors((current) => {
-                const next = { ...current };
-                for (const field of fields) delete next[field];
-                return next;
-              })
-            }
           />
 
           <Field>
@@ -360,10 +336,7 @@ export default function SiteCreate() {
 
         {/* Actions */}
         <div className="flex gap-4 pt-4 border-t">
-          <Button
-            type="submit"
-            disabled={loading || domainStatus === "loading"}
-          >
+          <Button type="submit" disabled={loading || !assignmentReady}>
             {loading ? <Trans>Creating...</Trans> : <Trans>Create Site</Trans>}
           </Button>
           <LinkButton to="/sites" variant="outline">

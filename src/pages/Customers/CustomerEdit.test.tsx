@@ -10,8 +10,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import CustomerEdit from "./CustomerEdit";
 import * as customersApi from "../../services/customersApi";
 import * as domainApi from "../../services/customerDomainApi";
-import * as legalEntityApi from "../../services/customerLegalEntitiesApi";
-import type { Customer } from "@/types/api/customers";
+import { useUserCapabilities } from "@/hooks/useUserCapabilities";
+import * as authTransport from "@/services/authTransport";
+import { listEstablishments } from "@/services/establishmentApi";
+import { establishmentFixture } from "@/testUtils/establishmentFixture";
+import type { CustomerTransactionalEditResult as Customer } from "@/types/api/customers";
 
 vi.mock("../../services/customersApi", async (importOriginal) => {
   const actual = await importOriginal<typeof customersApi>();
@@ -23,7 +26,10 @@ vi.mock("../../services/customersApi", async (importOriginal) => {
   };
 });
 vi.mock("../../services/customerDomainApi");
-vi.mock("../../services/customerLegalEntitiesApi");
+vi.mock("@/services/establishmentApi", () => ({ listEstablishments: vi.fn() }));
+vi.mock("@/hooks/useUserCapabilities", () => ({
+  useUserCapabilities: vi.fn(),
+}));
 const navigate = vi.fn();
 vi.mock("react-router", async () => ({
   ...(await vi.importActual("react-router")),
@@ -33,7 +39,6 @@ vi.mock("react-router", async () => ({
 const customer: Customer = {
   id: "customer-1",
   customer_number: "KD-1",
-  legal_entity_id: "legal-1",
   name: "ACME GmbH",
   billing_address: {
     street: "Street",
@@ -105,21 +110,21 @@ function expectNoLegacyWrites() {
 describe("CustomerEdit", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(useUserCapabilities).mockReturnValue({
+      organization: true,
+    } as ReturnType<typeof useUserCapabilities>);
+    vi.mocked(listEstablishments).mockResolvedValue([
+      establishmentFixture(),
+      establishmentFixture({ id: "est-2", name: "Hamburg" }),
+      establishmentFixture({ id: "est-3", name: "Munich" }),
+      establishmentFixture({ id: "est-4", name: "Frankfurt" }),
+    ]);
     vi.mocked(customersApi.getCustomerEditSnapshot).mockResolvedValue(
       snapshot()
     );
     vi.mocked(customersApi.transactionallyEditCustomer).mockResolvedValue(
       customer
     );
-    vi.mocked(domainApi.listEstablishmentLookups).mockResolvedValue([
-      { id: "est-1", name: "Berlin" },
-      { id: "est-2", name: "Hamburg" },
-      { id: "est-3", name: "Munich" },
-      { id: "est-4", name: "Cologne" },
-    ]);
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockResolvedValue([
-      { id: "legal-1", name: "SecPal GmbH" },
-    ]);
   });
 
   it("loads the complete customer snapshot into the edit form", async () => {
@@ -146,7 +151,35 @@ describe("CustomerEdit", () => {
       "customer-1"
     );
     expect(domainApi.listAllCustomerEstablishments).not.toHaveBeenCalled();
-    expect(await screen.findByText(/SecPal GmbH/)).toBeInTheDocument();
+    expect(screen.queryByText(/legal entity/i)).toBeNull();
+  });
+
+  it("loads the independently authorized establishment catalog for a native customer editor", async () => {
+    vi.mocked(useUserCapabilities).mockReturnValue({
+      organization: false,
+    } as ReturnType<typeof useUserCapabilities>);
+    const browser = authTransport.getAuthTransport();
+    const bridge = vi.spyOn(authTransport, "getAuthTransport").mockReturnValue({
+      ...browser,
+      kind: "native-bridge",
+    });
+
+    try {
+      renderPage();
+      const add = await screen.findByRole("button", {
+        name: /add establishment/i,
+      });
+      await waitFor(() => expect(add).toBeEnabled());
+      expect(listEstablishments).toHaveBeenCalledExactlyOnceWith(
+        expect.any(AbortSignal)
+      );
+      await userEvent.click(add);
+      expect(
+        screen.getByRole("combobox", { name: "Establishment 2" })
+      ).toBeVisible();
+    } finally {
+      bridge.mockRestore();
+    }
   });
 
   it("submits master data and the complete desired assignments atomically", async () => {
@@ -189,9 +222,7 @@ describe("CustomerEdit", () => {
     );
     expect(customersApi.transactionallyEditCustomer).toHaveBeenCalledTimes(1);
     expectNoLegacyWrites();
-    expect(navigate).toHaveBeenCalledWith("/customers/customer-1", {
-      state: { committedCustomer: customer },
-    });
+    expect(navigate).toHaveBeenCalledWith("/customers/customer-1");
   });
 
   it("keeps the edited snapshot intact when the atomic request fails", async () => {
@@ -327,7 +358,6 @@ describe("CustomerEdit", () => {
     };
     const currentCustomer: Customer = {
       ...originalCustomer,
-      legal_entity_id: "legal-2",
       billing_address: {
         ...originalCustomer.billing_address,
         street: "Renamed Street",
@@ -349,18 +379,6 @@ describe("CustomerEdit", () => {
     vi.mocked(customersApi.getCustomerEditSnapshot)
       .mockResolvedValueOnce(snapshot(originalCustomer))
       .mockImplementationOnce(() => refreshedSnapshot.promise);
-    vi.mocked(domainApi.listEstablishmentLookups)
-      .mockResolvedValueOnce([
-        { id: "est-1", name: "Berlin" },
-        { id: "est-2", name: "Hamburg" },
-        { id: "est-4", name: "Cologne" },
-      ])
-      .mockRejectedValueOnce(new Error("New entity lookups failed"))
-      .mockResolvedValueOnce([
-        { id: "est-2", name: "New Hamburg" },
-        { id: "est-3", name: "New Munich" },
-        { id: "est-4", name: "New Cologne" },
-      ]);
     vi.mocked(customersApi.transactionallyEditCustomer)
       .mockRejectedValueOnce(
         new customersApi.CustomerTransactionalEditError(
@@ -419,35 +437,12 @@ describe("CustomerEdit", () => {
       await refreshedSnapshot.promise;
     });
 
-    const lookupAlert = (
-      await screen.findByText("Some establishment details could not be loaded.")
-    ).closest('[role="alert"]');
-    expect(lookupAlert).not.toBeNull();
-    expect(lookupAlert).toHaveTextContent(
-      "Some establishment details could not be loaded."
-    );
-    expect(
-      screen.getByRole("button", { name: /save changes/i })
-    ).toBeDisabled();
-    expect(domainApi.listEstablishmentLookups).toHaveBeenLastCalledWith(
-      "legal-2"
-    );
-    await user.click(screen.getByRole("button", { name: /retry/i }));
-    await waitFor(() =>
-      expect(
-        screen.queryByText("Some establishment details could not be loaded.")
-      ).not.toBeInTheDocument()
-    );
-
     const restore = screen.getByRole("button", {
       name: /restore my changes/i,
     });
     expect(
       restore.closest('[data-slot="alert-description"]')
     ).not.toBeInTheDocument();
-    expect(domainApi.listEstablishmentLookups).toHaveBeenLastCalledWith(
-      "legal-2"
-    );
     expect(name).toHaveValue("ACME GmbH");
     expect(screen.getByLabelText(/city/i)).toHaveValue("Munich");
     expect(
@@ -536,46 +531,6 @@ describe("CustomerEdit", () => {
       screen.queryByRole("button", { name: /restore my changes/i })
     ).not.toBeInTheDocument();
     expect(customersApi.transactionallyEditCustomer).toHaveBeenCalledTimes(2);
-  });
-
-  it("keeps partial lookup failures separate from later save errors", async () => {
-    const user = userEvent.setup();
-    vi.mocked(domainApi.listEstablishmentLookups)
-      .mockRejectedValueOnce(new Error("Lookup failed"))
-      .mockResolvedValueOnce([
-        { id: "est-1", name: "Berlin" },
-        { id: "est-2", name: "Hamburg" },
-      ]);
-    vi.mocked(customersApi.transactionallyEditCustomer).mockRejectedValue(
-      new Error("Save failed")
-    );
-    renderPage();
-
-    expect(await screen.findByLabelText(/customer name/i)).toBeVisible();
-    const partialLoadAlert = await screen.findByRole("alert");
-    expect(partialLoadAlert).toHaveTextContent(
-      "Some establishment details could not be loaded."
-    );
-    expect(
-      screen.getByRole("button", { name: /save changes/i })
-    ).toBeDisabled();
-    const retry = screen.getByRole("button", { name: /retry/i });
-    expect(
-      partialLoadAlert.querySelector('[data-slot="alert-description"] button')
-    ).toBeNull();
-
-    await user.click(retry);
-    await waitFor(() =>
-      expect(
-        screen.queryByText("Some establishment details could not be loaded.")
-      ).not.toBeInTheDocument()
-    );
-    await user.click(screen.getByRole("button", { name: /save changes/i }));
-
-    expect(await screen.findByText("Save failed")).toBeVisible();
-    expect(
-      screen.queryByText("Some establishment details could not be loaded.")
-    ).not.toBeInTheDocument();
   });
 
   it("shows the new route error when a customer route transition fails", async () => {

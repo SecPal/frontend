@@ -75,10 +75,7 @@ describe("usePrefetch route strategy", () => {
 
     expect(getRoutePrefetchPlan("/employees")).toEqual({
       routeModules: ["employeeList"],
-      apiPaths: [
-        "/v1/employees?page=1&per_page=15",
-        "/v1/lookups/legal-entities",
-      ],
+      apiPaths: ["/v1/employees?page=1&per_page=15"],
     });
   });
 
@@ -94,39 +91,44 @@ describe("usePrefetch route strategy", () => {
 
     expect(getRoutePrefetchPlan("/sites/site-123/edit")).toEqual({
       routeModules: ["siteEdit"],
-      apiPaths: ["/v1/sites/site-123", "/v1/lookups/legal-entities"],
+      apiPaths: ["/v1/sites/site-123"],
     });
 
     expect(getRoutePrefetchPlan("/sites/site-123")).toEqual({
       routeModules: ["siteDetail"],
-      apiPaths: ["/v1/sites/site-123", "/v1/lookups/legal-entities"],
+      apiPaths: ["/v1/sites/site-123"],
     });
 
     expect(getRoutePrefetchPlan("/employees/employee-123")).toEqual({
       routeModules: ["employeeDetail"],
-      apiPaths: ["/v1/employees/employee-123", "/v1/lookups/legal-entities"],
+      apiPaths: ["/v1/employees/employee-123"],
     });
   });
 
-  it("prefetches authorized legal entities without loading RBAC organizational units", () => {
+  it("loads the context-scoped catalog from its route without prefetching it", () => {
+    expect(getRoutePrefetchPlan("/organization")).toEqual({
+      routeModules: ["organization"],
+      apiPaths: [],
+    });
+
     expect(getRoutePrefetchPlan("/sites/new")).toEqual({
       routeModules: ["siteCreate"],
-      apiPaths: ["/v1/lookups/legal-entities"],
+      apiPaths: [],
     });
 
     expect(getRoutePrefetchPlan("/sites/new/customer/customer-123")).toEqual({
       routeModules: ["siteCreate"],
-      apiPaths: ["/v1/customers/customer-123", "/v1/lookups/legal-entities"],
+      apiPaths: ["/v1/customers/customer-123"],
     });
 
     expect(getRoutePrefetchPlan("/employees/create")).toEqual({
       routeModules: ["employeeCreate"],
-      apiPaths: ["/v1/lookups/legal-entities"],
+      apiPaths: [],
     });
 
     expect(getRoutePrefetchPlan("/employees/employee-123/edit")).toEqual({
       routeModules: ["employeeEdit"],
-      apiPaths: ["/v1/employees/employee-123", "/v1/lookups/legal-entities"],
+      apiPaths: ["/v1/employees/employee-123"],
     });
   });
 

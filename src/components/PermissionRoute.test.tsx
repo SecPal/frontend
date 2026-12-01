@@ -34,7 +34,6 @@ describe("PermissionRoute", () => {
       login: vi.fn(),
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -76,7 +75,6 @@ describe("PermissionRoute", () => {
       login: vi.fn(),
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -123,7 +121,6 @@ describe("PermissionRoute", () => {
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
       hidePrivacyShield: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -159,7 +156,6 @@ describe("PermissionRoute", () => {
       login: vi.fn(),
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -192,7 +188,6 @@ describe("PermissionRoute", () => {
       login: vi.fn(),
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -228,7 +223,6 @@ describe("PermissionRoute", () => {
       login: vi.fn(),
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -263,7 +257,6 @@ describe("PermissionRoute", () => {
       login: vi.fn(),
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -304,7 +297,6 @@ describe("PermissionRoute", () => {
       login: vi.fn(),
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -340,7 +332,6 @@ describe("PermissionRoute", () => {
       login: vi.fn(),
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -373,7 +364,6 @@ describe("PermissionRoute", () => {
       login: vi.fn(),
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -413,7 +403,6 @@ describe("PermissionRoute", () => {
       login: vi.fn(),
       logout: vi.fn(),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(
@@ -453,7 +442,6 @@ describe("PermissionRoute", () => {
       lock: vi.fn(),
       unlock: vi.fn(async () => true),
       retryBootstrap: vi.fn(),
-      hasOrganizationalAccess: vi.fn(),
     });
 
     render(

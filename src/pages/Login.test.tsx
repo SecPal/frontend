@@ -169,7 +169,6 @@ const createAuthUser = (
   emailVerified: true,
   roles: [],
   permissions: [],
-  hasOrganizationalScopes: false,
   hasCustomerAccess: false,
   hasSiteAccess: false,
   ...overrides,

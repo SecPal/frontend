@@ -108,15 +108,25 @@ describe("auth E2E helpers", () => {
       });
     });
 
-    it("uses the standard seeded onboarding user for workspace preview targets when live onboarding is enabled", () => {
-      expect(
+    it("requires a provisioned test account for live onboarding in a private preview", () => {
+      expect(() =>
         buildTestUser(
           { PLAYWRIGHT_LIVE_ONBOARDING: "1" },
           "https://grumpy-lynx.preview.secpal.dev"
         )
+      ).toThrow("TEST_USER_EMAIL and TEST_USER_PASSWORD must be set");
+      expect(
+        buildTestUser(
+          {
+            PLAYWRIGHT_LIVE_ONBOARDING: "1",
+            TEST_USER_EMAIL: "onboarding-fixture@secpal.dev",
+            TEST_USER_PASSWORD: "synthetic-password",
+          },
+          "https://grumpy-lynx.preview.secpal.dev"
+        )
       ).toEqual({
-        email: "onboarding@example.com",
-        password: "password",
+        email: "onboarding-fixture@secpal.dev",
+        password: "synthetic-password",
       });
     });
 
@@ -352,9 +362,8 @@ describe("auth E2E helpers", () => {
 
     it("throws on a non-workspace remote with live onboarding but no TEST_USER_*", () => {
       // Pure live targets such as `app.secpal.dev` are not part of the
-      // workspace E2E surface (issue #1199); the seeded onboarding fallback
-      // user is workspace-preview-only, so silently injecting it against a
-      // production host would be a security risk.
+      // workspace E2E surface (issue #1199); default preview credentials
+      // must not be used against a production host.
       expect(() =>
         getConfiguredTestUserOrThrow(
           {
@@ -366,19 +375,16 @@ describe("auth E2E helpers", () => {
       ).toThrow("TEST_USER_EMAIL and TEST_USER_PASSWORD must be set");
     });
 
-    it("returns the standard onboarding user for workspace preview live onboarding without TEST_USER_*", () => {
-      const result = getConfiguredTestUserOrThrow(
-        {
-          PLAYWRIGHT_BASE_URL: "https://grumpy-lynx.preview.secpal.dev",
-          PLAYWRIGHT_LIVE_ONBOARDING: "1",
-        },
-        "https://grumpy-lynx.preview.secpal.dev"
-      );
-
-      expect(result).toEqual({
-        email: "onboarding@example.com",
-        password: "password",
-      });
+    it("throws before testing live onboarding without explicit private preview credentials", () => {
+      expect(() =>
+        getConfiguredTestUserOrThrow(
+          {
+            PLAYWRIGHT_BASE_URL: "https://grumpy-lynx.preview.secpal.dev",
+            PLAYWRIGHT_LIVE_ONBOARDING: "1",
+          },
+          "https://grumpy-lynx.preview.secpal.dev"
+        )
+      ).toThrow("TEST_USER_EMAIL and TEST_USER_PASSWORD must be set");
     });
   });
 
@@ -405,7 +411,10 @@ describe("auth E2E helpers", () => {
         )
       ).not.toBe(
         getAuthStateCachePath(
-          { email: "onboarding@example.com", password: "password" },
+          {
+            email: "onboarding-fixture@secpal.dev",
+            password: "synthetic-password",
+          },
           "https://app.secpal.dev"
         )
       );

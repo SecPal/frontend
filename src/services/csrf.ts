@@ -127,7 +127,7 @@ function applyAcceptLanguageHeader(headers: Headers): void {
  * const response = await apiFetch(buildApiUrl("/v1/me"));
  *
  * // POST request (CSRF token added automatically)
- * const response = await apiFetch(buildApiUrl("/v1/organizational-units"), {
+ * const response = await apiFetch(buildApiUrl("/v1/customers"), {
  *   method: "POST",
  *   headers: { "Content-Type": "application/json" },
  *   body: JSON.stringify(data),

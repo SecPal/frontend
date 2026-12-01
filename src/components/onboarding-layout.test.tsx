@@ -30,7 +30,6 @@ const authContext = {
   logout: vi.fn(),
   retryBootstrap: vi.fn(),
   hasPermission: vi.fn(),
-  hasOrganizationalAccess: vi.fn(),
 };
 
 vi.mock("../hooks/useAuth");

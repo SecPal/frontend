@@ -15,6 +15,13 @@ import { sanitizePersistedAuthUser } from "./services/authState";
 import { authStorage, type AuthStorage } from "./services/storage";
 import { db } from "./lib/db";
 import { createRecoverableLazyModuleError } from "./lib/lazyModuleErrors";
+import * as uiAuthorizationApi from "./services/uiAuthorizationApi";
+import {
+  authorizationContext,
+  membershipAuthorization,
+} from "./testUtils/membershipUiAuthorizationFixture";
+
+vi.mock("./services/uiAuthorizationApi");
 
 const ROUTE_NAVIGATION_TIMEOUT_MS = 20_000;
 
@@ -421,6 +428,12 @@ describe("App", () => {
   });
 
   beforeEach(async () => {
+    vi.mocked(
+      uiAuthorizationApi.getMembershipUiAuthorization
+    ).mockResolvedValue(null);
+    vi.mocked(uiAuthorizationApi.getResourceUiAuthorization).mockResolvedValue(
+      null
+    );
     if (vi.isMockFunction(authTransport.getAuthTransport)) {
       vi.mocked(authTransport.getAuthTransport).mockRestore();
     }
@@ -1521,7 +1534,6 @@ describe("App", () => {
       emailVerified: true,
       permissions: [],
       roles: [],
-      hasOrganizationalScopes: false,
       hasCustomerAccess: false,
       hasSiteAccess: false,
     });
@@ -1878,7 +1890,6 @@ describe("App", () => {
       emailVerified: true,
       roles: [],
       permissions: [],
-      hasOrganizationalScopes: false,
       hasCustomerAccess: false,
       hasSiteAccess: false,
     });
@@ -1946,7 +1957,6 @@ describe("App", () => {
       emailVerified: true,
       roles: [],
       permissions: [],
-      hasOrganizationalScopes: false,
       hasCustomerAccess: false,
       hasSiteAccess: false,
     });
@@ -2016,7 +2026,6 @@ describe("App", () => {
       emailVerified: true,
       roles: [],
       permissions: [],
-      hasOrganizationalScopes: false,
       hasCustomerAccess: false,
       hasSiteAccess: false,
     };
@@ -2074,7 +2083,6 @@ describe("App", () => {
       emailVerified: true,
       roles: [],
       permissions: [],
-      hasOrganizationalScopes: false,
       hasCustomerAccess: false,
       hasSiteAccess: false,
     };
@@ -2164,7 +2172,6 @@ describe("App", () => {
         emailVerified: true,
         permissions: ["customers.read"],
         roles: [],
-        hasOrganizationalScopes: false,
         hasCustomerAccess: false,
         hasSiteAccess: false,
       });
@@ -2255,7 +2262,6 @@ describe("App", () => {
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
-      hasOrganizationalScopes: false,
     });
 
     await renderWithI18n(<App />);
@@ -2269,7 +2275,7 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the organization route when the user has organizational scopes", async () => {
+  it("shows establishments for a membership with scoped read access", async () => {
     window.history.replaceState({}, "", "/organization");
 
     await seedPersistedAuthUser({
@@ -2277,17 +2283,19 @@ describe("App", () => {
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
-      hasOrganizationalScopes: true,
-      roles: [],
-      permissions: [],
     });
 
+    vi.mocked(
+      uiAuthorizationApi.getMembershipUiAuthorization
+    ).mockResolvedValueOnce(
+      membershipAuthorization({ establishments: "scoped" })
+    );
     await renderWithI18n(<App />);
 
     expect(
       await screen.findByRole(
         "heading",
-        { name: /Organization Structure/i },
+        { name: /^Establishments$/i },
         { timeout: ROUTE_NAVIGATION_TIMEOUT_MS }
       )
     ).toBeInTheDocument();
@@ -2460,10 +2468,11 @@ describe("App", () => {
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
-      hasOrganizationalScopes: true,
-      permissions: ["employees.read"],
     });
 
+    vi.mocked(
+      uiAuthorizationApi.getMembershipUiAuthorization
+    ).mockResolvedValueOnce(membershipAuthorization({ employees: "scoped" }));
     await renderWithI18n(<App />);
 
     expect(
@@ -2484,10 +2493,14 @@ describe("App", () => {
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
-      hasOrganizationalScopes: true,
-      permissions: ["employees.read"],
     });
 
+    vi.mocked(
+      uiAuthorizationApi.getMembershipUiAuthorization
+    ).mockResolvedValueOnce(membershipAuthorization({ employees: "scoped" }));
+    vi.mocked(
+      uiAuthorizationApi.getResourceUiAuthorization
+    ).mockResolvedValueOnce({ context: authorizationContext(), actions: [] });
     await renderWithI18n(<App />);
 
     expect(
@@ -2508,10 +2521,17 @@ describe("App", () => {
       name: "User",
       email: "user@secpal.dev",
       emailVerified: true,
-      hasOrganizationalScopes: true,
-      permissions: ["employees.read", "employees.update"],
     });
 
+    vi.mocked(
+      uiAuthorizationApi.getMembershipUiAuthorization
+    ).mockResolvedValueOnce(membershipAuthorization({ employees: "scoped" }));
+    vi.mocked(
+      uiAuthorizationApi.getResourceUiAuthorization
+    ).mockResolvedValueOnce({
+      context: authorizationContext(),
+      actions: ["employees.update"],
+    });
     await renderWithI18n(<App />);
 
     expect(
@@ -2522,25 +2542,6 @@ describe("App", () => {
       )
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe("/employees/123/edit/contacts");
-  });
-
-  it("redirects the legacy organizational-units route to the canonical organization route for authorized users", async () => {
-    window.history.replaceState({}, "", "/organizational-units");
-
-    await seedPersistedAuthUser({
-      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
-      name: "User",
-      email: "user@secpal.dev",
-      emailVerified: true,
-      hasOrganizationalScopes: true,
-      permissions: [],
-    });
-
-    await renderWithI18n(<App />);
-
-    await waitForPathname("/organization");
-
-    expect(screen.queryByText(/Page Not Found/i)).not.toBeInTheDocument();
   });
 
   it("redirects pre-contract authenticated users from the app home route to onboarding and shows a clear notice", async () => {
@@ -2590,7 +2591,6 @@ describe("App", () => {
         email: "new.hire@secpal.dev",
         emailVerified: false,
         hasCustomerAccess: true,
-        hasOrganizationalScopes: true,
         hasSiteAccess: true,
         permissions: [
           "customers.view",

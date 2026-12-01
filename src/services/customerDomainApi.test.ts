@@ -12,29 +12,12 @@ import {
   listAllCustomerEstablishments,
   listCustomerEstablishments,
   listCustomerLookups,
-  listEstablishmentLookups,
 } from "./customerDomainApi";
 
 vi.mock("./csrf");
 
 describe("customerDomainApi", () => {
   beforeEach(() => vi.resetAllMocks());
-
-  it("loads minimal establishment lookups for the selected legal entity", async () => {
-    vi.mocked(csrf.apiFetch).mockResolvedValue({
-      ok: true,
-      json: vi.fn().mockResolvedValue({
-        data: [{ id: "establishment-1", name: "Berlin" }],
-      }),
-    } as any);
-
-    await expect(listEstablishmentLookups("legal-entity-1")).resolves.toEqual([
-      { id: "establishment-1", name: "Berlin" },
-    ]);
-    expect(csrf.apiFetch).toHaveBeenCalledWith(
-      `${apiConfig.baseUrl}/v1/lookups/legal-entities/legal-entity-1/establishments`
-    );
-  });
 
   it("rejects unexpected lookup fields", async () => {
     vi.mocked(csrf.apiFetch).mockResolvedValue({
@@ -50,7 +33,7 @@ describe("customerDomainApi", () => {
       }),
     } as any);
 
-    await expect(listEstablishmentLookups("legal-entity-1")).rejects.toThrow(
+    await expect(listCustomerLookups("establishment-1")).rejects.toThrow(
       /lookup response/i
     );
   });
@@ -67,7 +50,8 @@ describe("customerDomainApi", () => {
       { id: "customer-1", name: "ACME GmbH" },
     ]);
     expect(csrf.apiFetch).toHaveBeenCalledWith(
-      `${apiConfig.baseUrl}/v1/lookups/establishments/establishment-1/customers`
+      `${apiConfig.baseUrl}/v1/lookups/establishments/establishment-1/customers`,
+      expect.objectContaining({ cache: "no-store" })
     );
   });
 

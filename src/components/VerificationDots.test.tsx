@@ -17,7 +17,6 @@ function renderWithI18n(component: React.ReactElement) {
 const baseActivity: Activity = {
   id: "activity-1",
   tenant_id: "tenant-1",
-  organizational_unit_id: null,
   log_name: "default",
   description: "Created employee",
   subject_type: null,
@@ -41,7 +40,6 @@ const baseActivity: Activity = {
   orphaned_at: null,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
-  organizational_unit: null,
   verification: {
     chain_valid: true,
     chain_link_valid: true,

@@ -6,18 +6,15 @@ import { AUTH_LOGOUT_BARRIER_KEY } from "./offlineVaultKeys";
 import { getActiveOfflineVaultSession } from "./offlineVaultRuntime";
 import Dexie from "dexie";
 import type { PersistedAuthUser } from "../services/authState";
-import { db, type OrganizationalUnitCacheEntry } from "./db";
+import { db } from "./db";
 import {
   AUTH_VAULT_LOCK_KEY,
   AUTH_VAULT_STORAGE_KEY,
   clearOfflineVaultSession,
   initializeOfflineVault,
   listVaultAnalyticsEvents,
-  listVaultOrganizationalUnits,
-  getVaultOrganizationalUnit,
   readPersistedAuthUserFromVault,
   clearOfflineVaultTables,
-  saveVaultOrganizationalUnit,
   storeVaultAnalyticsEvent,
 } from "./offlineVault";
 
@@ -122,47 +119,6 @@ describe("offlineVault", () => {
     await expect(readPersistedAuthUserFromVault()).resolves.toBeNull();
     expect(getActiveOfflineVaultSession()).toBeNull();
     expect(await db.vaultProfile.count()).toBe(1);
-  });
-
-  it("does not let a stale tenant-cache reader erase a new vault record", async () => {
-    await initializeOfflineVault(persistedUser);
-    const record = {
-      id: "shared-synthetic-id",
-      name: "New owner unit",
-      type: "company",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      cachedAt: new Date(),
-      lastSynced: new Date(),
-      parent_id: null,
-    } satisfies OrganizationalUnitCacheEntry;
-    const readStarted = createDeferredPromise<void>();
-    const readRelease = createDeferredPromise<void>();
-    const get = db.vaultOrganizationalUnitCache.get.bind(
-      db.vaultOrganizationalUnitCache
-    );
-    vi.spyOn(db.vaultOrganizationalUnitCache, "get").mockImplementationOnce(
-      () => {
-        readStarted.resolve();
-        return Dexie.Promise.resolve(readRelease.promise).then(() =>
-          get(record.id)
-        );
-      }
-    );
-
-    const stale = getVaultOrganizationalUnit(record.id);
-    await readStarted.promise;
-    try {
-      await initializeOfflineVault({ ...persistedUser, id: "new-owner" });
-      await saveVaultOrganizationalUnit(record);
-    } finally {
-      readRelease.resolve();
-    }
-
-    await expect(stale).resolves.toBeUndefined();
-    await expect(getVaultOrganizationalUnit(record.id)).resolves.toEqual(
-      expect.objectContaining({ id: record.id, name: record.name })
-    );
   });
 
   it("stores the persisted profile in the encrypted vault and keeps auth_user out of localStorage", async () => {
@@ -552,31 +508,6 @@ describe("offlineVault", () => {
     expect(rotatedVaultState).not.toBe(initialVaultState);
   });
 
-  it("keeps parallel organizational unit writes working after browser-session CSRF rotation", async () => {
-    await initializeOfflineVault(persistedUser);
-    setCsrfTokenCookie("rotated-csrf-token");
-
-    const now = new Date();
-    const units = ["unit-1", "unit-2"].map(
-      (id): OrganizationalUnitCacheEntry => ({
-        id,
-        name: id,
-        type: "branch",
-        created_at: now.toISOString(),
-        updated_at: now.toISOString(),
-        cachedAt: now,
-        lastSynced: now,
-      })
-    );
-    await Promise.all(units.map(saveVaultOrganizationalUnit));
-
-    clearOfflineVaultSession();
-    await expect(readPersistedAuthUserFromVault()).resolves.toEqual(
-      persistedUser
-    );
-    await expect(listVaultOrganizationalUnits()).resolves.toEqual(units);
-  });
-
   it("reuses the same vault when another tab persists a CSRF rewrap first", async () => {
     await initializeOfflineVault(persistedUser);
     const oldEnvelope = localStorage.getItem(AUTH_VAULT_STORAGE_KEY)!;
@@ -765,36 +696,15 @@ describe("offlineVault", () => {
       userId: persistedUser.id,
     });
 
-    const organizationalUnit: OrganizationalUnitCacheEntry = {
-      id: "org-1",
-      type: "company",
-      name: "SecPal GmbH",
-      created_at: "2026-01-01T00:00:00Z",
-      updated_at: "2026-01-02T00:00:00Z",
-      cachedAt: new Date("2026-01-03T00:00:00Z"),
-      lastSynced: new Date("2026-01-03T00:00:00Z"),
-      parent_id: null,
-      parent: null,
-    };
-
-    await db.organizationalUnitCache.put(organizationalUnit);
-
     await initializeOfflineVault(persistedUser);
 
     expect(await db.analytics.count()).toBe(0);
-    expect(await db.organizationalUnitCache.count()).toBe(0);
 
     await expect(listVaultAnalyticsEvents()).resolves.toEqual([
       expect.objectContaining({
         type: "page_view",
         userId: persistedUser.id,
         sessionId: "session-1",
-      }),
-    ]);
-    await expect(listVaultOrganizationalUnits()).resolves.toEqual([
-      expect.objectContaining({
-        id: "org-1",
-        name: "SecPal GmbH",
       }),
     ]);
   });
@@ -833,74 +743,11 @@ describe("offlineVault", () => {
     await expect(initialization).rejects.toMatchObject({ name: "AbortError" });
     expect(await db.analytics.count()).toBe(1);
     expect(await db.vaultAnalytics.count()).toBe(0);
-  });
-
-  it("rolls back all legacy migrations when a sibling migration is superseded", async () => {
-    await db.analytics.add({
-      type: "page_view",
-      category: "navigation",
-      action: "view_dashboard",
-      timestamp: Date.now(),
-      synced: false,
-      sessionId: "session-1",
-      userId: persistedUser.id,
-    });
-    await db.organizationalUnitCache.put({
-      id: "org-1",
-      type: "company",
-      name: "SecPal GmbH",
-      created_at: "2026-01-01T00:00:00Z",
-      updated_at: "2026-01-02T00:00:00Z",
-      cachedAt: new Date("2026-01-03T00:00:00Z"),
-      lastSynced: new Date("2026-01-03T00:00:00Z"),
-      parent_id: null,
-      parent: null,
-    });
-
-    const organizationalUnitWriteStarted = createDeferredPromise<void>();
-    const releaseOrganizationalUnitWrite = createDeferredPromise<void>();
-    vi.spyOn(db.vaultOrganizationalUnitCache, "bulkPut").mockImplementationOnce(
-      () => {
-        // Interrupt the transaction from an independent browser task.
-        setTimeout(() => organizationalUnitWriteStarted.resolve(), 0);
-        return Dexie.waitFor(releaseOrganizationalUnitWrite.promise).then(
-          () => "org-1"
-        ) as unknown as ReturnType<
-          typeof db.vaultOrganizationalUnitCache.bulkPut
-        >;
-      }
-    );
-
-    const controller = new AbortController();
-    const initialization = initializeOfflineVault(persistedUser, {
-      signal: controller.signal,
-    });
-
-    await organizationalUnitWriteStarted.promise;
-
-    controller.abort();
-    releaseOrganizationalUnitWrite.resolve();
-
-    await expect(initialization).rejects.toMatchObject({ name: "AbortError" });
-    expect(await db.analytics.count()).toBe(1);
-    expect(await db.vaultAnalytics.count()).toBe(0);
-    expect(await db.organizationalUnitCache.count()).toBe(1);
-    expect(await db.vaultOrganizationalUnitCache.count()).toBe(0);
-    expect(readStoredVaultState()).toHaveProperty("initialization", "pending");
-
+    expect(await db.vaultProfile.count()).toBe(0);
     clearOfflineVaultSession();
     await initializeOfflineVault(persistedUser);
-
-    expect(await db.analytics.count()).toBe(0);
+    expect(await db.vaultProfile.count()).toBe(1);
     expect(await db.vaultAnalytics.count()).toBe(1);
-    expect(await db.organizationalUnitCache.count()).toBe(0);
-    expect(await db.vaultOrganizationalUnitCache.count()).toBe(1);
-    await expect(listVaultAnalyticsEvents()).resolves.toEqual([
-      expect.objectContaining({ sessionId: "session-1" }),
-    ]);
-    await expect(listVaultOrganizationalUnits()).resolves.toEqual([
-      expect.objectContaining({ id: "org-1" }),
-    ]);
   });
 
   it("resumes committed initial records when cancellation lands at transaction completion", async () => {
@@ -912,17 +759,6 @@ describe("offlineVault", () => {
       synced: false,
       sessionId: "committed-session",
       userId: persistedUser.id,
-    });
-    await db.organizationalUnitCache.put({
-      id: "committed-org",
-      type: "company",
-      name: "Committed Organization",
-      created_at: "2026-01-01T00:00:00Z",
-      updated_at: "2026-01-02T00:00:00Z",
-      cachedAt: new Date("2026-01-03T00:00:00Z"),
-      lastSynced: new Date("2026-01-03T00:00:00Z"),
-      parent_id: null,
-      parent: null,
     });
     const controller = new AbortController();
     const originalProfilePut = db.vaultProfile.put.bind(db.vaultProfile);
@@ -945,9 +781,7 @@ describe("offlineVault", () => {
     ).rejects.toMatchObject({ name: "AbortError" });
 
     expect(await db.analytics.count()).toBe(0);
-    expect(await db.organizationalUnitCache.count()).toBe(0);
     expect(await db.vaultAnalytics.count()).toBe(1);
-    expect(await db.vaultOrganizationalUnitCache.count()).toBe(1);
     expect(localStorage.getItem(AUTH_VAULT_STORAGE_KEY)).not.toBeNull();
 
     clearOfflineVaultSession();
@@ -957,9 +791,6 @@ describe("offlineVault", () => {
 
     await expect(listVaultAnalyticsEvents()).resolves.toEqual([
       expect.objectContaining({ sessionId: "committed-session" }),
-    ]);
-    await expect(listVaultOrganizationalUnits()).resolves.toEqual([
-      expect.objectContaining({ id: "committed-org" }),
     ]);
   });
 

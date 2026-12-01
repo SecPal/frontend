@@ -7,19 +7,15 @@
  *
  * ## Test user
  *
- * With `PLAYWRIGHT_LIVE_ONBOARDING=1`, Playwright defaults to the **seeded** pre-contract
- * user `onboarding@example.com` / `password` when `TEST_USER_EMAIL` / `TEST_USER_PASSWORD`
- * are unset. Seed the API with `contrib/secpal-api/OnboardingE2eUserSeeder.php` (see
- * `contrib/secpal-api/README.md`).
- *
- * Override `TEST_USER_*` if you use a different onboarding-capable account.
+ * Use `TEST_USER_EMAIL` and `TEST_USER_PASSWORD` for a disposable invited
+ * employee with onboarding access. See `contrib/secpal-api/README.md`.
  *
  * Tests in this file run **serially** so the smoke test and the full wizard do not
  * race on the same login session and onboarding drafts.
  *
  * If the live API returns **422** for `onboarding_workflow_status`, the full-flow test
  * is **skipped** by default (clear message). Set `PLAYWRIGHT_ONBOARDING_WORKFLOW_STRICT=1`
- * to fail hard instead while you align the API seeder.
+ * to report the rejected workflow setup as a failing test.
  *
  * Run from the assigned Herdr tab:
  *
@@ -39,8 +35,8 @@ import { completeLiveOnboardingWizard } from "./onboarding-wizard-live-helpers";
 const LIVE_ONBOARDING = process.env.PLAYWRIGHT_LIVE_ONBOARDING === "1";
 
 const ONBOARDING_USER_HINT =
-  "Der eingeloggte Nutzer hat vermutlich kein aktives Mitarbeiter-Onboarding (z. B. falscher Account). " +
-  "API mit OnboardingE2eUserSeeder seeden (onboarding@example.com) oder TEST_USER_EMAIL / TEST_USER_PASSWORD auf einen pre-contract-Nutzer mit aktivem Workflow setzen.";
+  "Check the selected workspace and the linked employee's onboarding permissions. " +
+  "Use the provisioned test credentials documented in contrib/secpal-api/README.md.";
 
 function assertOnboardingListOk(
   response: import("@playwright/test").Response,
@@ -196,7 +192,7 @@ test.describe("Live onboarding wizard (workspace API)", () => {
       if (/\/onboarding\/submitted/i.test(page.url())) {
         test.skip(
           true,
-          "Onboarding user is already on the submitted screen; reset the E2E employee (e.g. migrate:fresh --seed) to run the full wizard again."
+          "The onboarding dossier is already submitted. Run the full wizard with a new disposable employee and invitation."
         );
       }
 
@@ -215,7 +211,7 @@ test.describe("Live onboarding wizard (workspace API)", () => {
           }
           test.skip(
             true,
-            "Live API returned 422 for onboarding workflow state. Update and re-run the API seeder for onboarding@example.com so onboarding_workflow.status matches what your backend expects for draft/create submission (see contrib/secpal-api/README.md and EmployeeOnboardingWorkflowStatus in the frontend)."
+            "The live API rejected the onboarding workflow state. Use an editable pre-contract dossier as documented in contrib/secpal-api/README.md."
           );
         }
         throw error;

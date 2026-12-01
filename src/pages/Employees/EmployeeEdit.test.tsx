@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { employeeFixture } from "@/testUtils/employeeFixture";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   act,
@@ -17,13 +18,9 @@ import { messages as enMessages } from "../../locales/en/messages.mjs";
 import type { Employee } from "@/types/api";
 import { EmployeeEdit } from "./EmployeeEdit";
 import * as employeeApi from "../../services/employeeApi";
-import * as legalEntityApi from "../../services/customerLegalEntitiesApi";
-import * as domainApi from "../../services/customerDomainApi";
 
 // Mock the API modules
 vi.mock("../../services/employeeApi");
-vi.mock("../../services/customerLegalEntitiesApi");
-vi.mock("../../services/customerDomainApi");
 
 // Mock useNavigate
 const mockNavigate = vi.fn();
@@ -58,26 +55,7 @@ async function waitForDomainAssignmentReady() {
   );
 }
 
-async function selectOption(triggerName: RegExp, optionName: RegExp | string) {
-  const trigger = screen.getByRole("combobox", { name: triggerName });
-  await waitFor(() => expect(trigger).not.toBeDisabled());
-  fireEvent.click(trigger, { button: 0 });
-
-  const option = await screen.findByRole("option", { name: optionName });
-  fireEvent.pointerDown(option, {
-    button: 0,
-    pointerId: 1,
-    pointerType: "mouse",
-  });
-  fireEvent.pointerUp(option, {
-    button: 0,
-    pointerId: 1,
-    pointerType: "mouse",
-  });
-  fireEvent.click(option, { button: 0 });
-}
-
-const mockEmployee: Employee = {
+const mockEmployee: Employee = employeeFixture({
   id: "emp-1",
   employee_number: "E001",
   first_name: "John",
@@ -86,26 +64,10 @@ const mockEmployee: Employee = {
   email: "john.doe@secpal.dev",
   phone: "+1234567890",
   date_of_birth: "1990-01-01",
-  position: "Developer",
-  contract_start_date: "2025-01-01",
   status: "active",
-  contract_type: "full_time",
-  management_level: 0,
-  legal_entity_id: "legal-entity-1",
-  establishment_id: "establishment-1",
   created_at: "2025-01-01T00:00:00Z",
   updated_at: "2025-01-01T00:00:00Z",
-};
-
-const mockLegalEntities = [
-  { id: "legal-entity-1", name: "SecPal GmbH" },
-  { id: "legal-entity-2", name: "SecPal Operations GmbH" },
-];
-
-const mockEstablishments = [
-  { id: "establishment-1", name: "Engineering" },
-  { id: "establishment-2", name: "Marketing" },
-];
+});
 
 describe("EmployeeEdit", () => {
   beforeEach(() => {
@@ -114,13 +76,6 @@ describe("EmployeeEdit", () => {
     i18n.load("de", deMessages);
     i18n.activate("en");
     vi.mocked(employeeApi.fetchEmployee).mockResolvedValue(mockEmployee);
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockResolvedValue(
-      mockLegalEntities
-    );
-    vi.mocked(domainApi.listEstablishmentLookups).mockResolvedValue(
-      mockEstablishments
-    );
-    vi.mocked(domainApi.listCustomerLookups).mockResolvedValue([]);
   });
 
   it("should load and pre-populate form with employee data", async () => {
@@ -133,28 +88,10 @@ describe("EmployeeEdit", () => {
     expect(screen.getByLabelText(/last name/i)).toHaveValue("Doe");
     expect(screen.getByLabelText(/email/i)).toHaveValue("john.doe@secpal.dev");
     expect(screen.getByLabelText(/phone/i)).toHaveValue("+1234567890");
-    expect(screen.getByLabelText("Position *")).toHaveValue("Developer");
     expect(screen.getByLabelText(/date of birth/i)).toHaveValue("01/01/1990");
-    expect(screen.getByLabelText(/contract start date/i)).toHaveValue(
-      "01/01/2025"
-    );
-  });
-
-  it("loads authorized establishments for the employee legal entity", async () => {
-    vi.mocked(domainApi.listEstablishmentLookups).mockResolvedValueOnce([
-      mockEstablishments[0]!,
-    ]);
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() =>
-      expect(domainApi.listEstablishmentLookups).toHaveBeenCalledWith(
-        "legal-entity-1"
-      )
-    );
-    expect(await screen.findByLabelText(/establishment/i)).toHaveTextContent(
-      "Engineering"
-    );
+    expect(
+      screen.queryByLabelText(/contract start date/i)
+    ).not.toBeInTheDocument();
   });
 
   it("keeps edit load errors on canonical theme tokens", async () => {
@@ -222,7 +159,6 @@ describe("EmployeeEdit", () => {
           city: "Berlin",
           supplement: null,
           country: "DE",
-          state: null,
           resided_from: "2020-01-01",
           resided_until: "2024-12-31",
         },
@@ -234,7 +170,6 @@ describe("EmployeeEdit", () => {
           city: "Berlin",
           supplement: null,
           country: "DE",
-          state: null,
           resided_from: "2025-01-01",
           resided_until: null,
         },
@@ -295,7 +230,6 @@ describe("EmployeeEdit", () => {
           city: "Berlin",
           supplement: null,
           country: "DE",
-          state: null,
           resided_from: "2020-01-01",
           resided_until: "2024-12-31",
         },
@@ -358,7 +292,6 @@ describe("EmployeeEdit", () => {
           city: "Berlin",
           supplement: null,
           country: null,
-          state: null,
           resided_from: "2025-01-01",
           resided_until: null,
         },
@@ -409,9 +342,9 @@ describe("EmployeeEdit", () => {
       expect(screen.getByLabelText(/geburtsdatum/i)).toHaveValue("01.01.1990");
     });
 
-    expect(screen.getByLabelText(/datum des vertragsbeginns/i)).toHaveValue(
-      "01.01.2025"
-    );
+    expect(
+      screen.queryByLabelText(/datum des vertragsbeginns/i)
+    ).not.toBeInTheDocument();
 
     await act(async () => {
       i18n.activate("en");
@@ -422,9 +355,6 @@ describe("EmployeeEdit", () => {
     vi.mocked(employeeApi.fetchEmployee).mockResolvedValue({
       ...mockEmployee,
       date_of_birth: null,
-      contract_start_date: null,
-      legal_entity_id: "legal-entity-1",
-      establishment_id: "establishment-1",
     });
 
     renderWithProviders("emp-1");
@@ -434,35 +364,9 @@ describe("EmployeeEdit", () => {
     });
 
     expect(screen.getByLabelText(/date of birth/i)).toHaveValue("");
-    expect(screen.getByLabelText(/contract start date/i)).toHaveValue("");
-    await waitFor(() =>
-      expect(
-        screen.getByRole("combobox", { name: /establishment/i })
-      ).toHaveTextContent("Engineering")
-    );
-  });
-
-  it("should load establishments into dropdown", async () => {
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole("combobox", { name: /establishment/i })
-      ).not.toBeDisabled();
-    });
-
-    const trigger = screen.getByRole("combobox", {
-      name: /establishment/i,
-    });
-    fireEvent.click(trigger, { button: 0 });
-
     expect(
-      await screen.findByRole("option", { name: "Engineering" })
-    ).toHaveAttribute("data-value", "establishment-1");
-    expect(screen.getByRole("option", { name: "Marketing" })).toHaveAttribute(
-      "data-value",
-      "establishment-2"
-    );
+      screen.queryByLabelText(/contract start date/i)
+    ).not.toBeInTheDocument();
   });
 
   it("should display error on fetch failure", async () => {
@@ -509,12 +413,6 @@ describe("EmployeeEdit", () => {
         email: "john.doe@secpal.dev",
         phone: "+1234567890",
         date_of_birth: "1990-01-01",
-        position: "Developer",
-        contract_start_date: "2025-01-01",
-        legal_entity_id: "legal-entity-1",
-        establishment_id: "establishment-1",
-        management_level: 0,
-        contract_type: "full_time",
       });
     });
 
@@ -594,49 +492,6 @@ describe("EmployeeEdit", () => {
     }
   );
 
-  it("blocks submission after authorization invalidates the loaded assignment", async () => {
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockResolvedValue([
-      { id: "legal-entity-2", name: "SecPal Operations GmbH" },
-    ]);
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/legal entity/i)).toHaveTextContent(
-        "SecPal Operations GmbH"
-      );
-      expect(screen.getByLabelText(/establishment/i)).toHaveTextContent(
-        /select establishment/i
-      );
-    });
-
-    await waitForDomainAssignmentReady();
-    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-    await waitFor(() => {
-      expect(employeeApi.updateEmployee).not.toHaveBeenCalled();
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        /select.*establishment/i
-      );
-    });
-  });
-
-  it("blocks submission when assignment authorization cannot be verified", async () => {
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockRejectedValue(
-      new Error("Legal entities unavailable")
-    );
-
-    renderWithProviders("emp-1");
-    await screen.findByText("Legal entities unavailable");
-    await waitForDomainAssignmentReady();
-    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-    expect(employeeApi.updateEmployee).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      /domain assignment options could not be loaded/i
-    );
-  });
-
   it("should display error on update failure", async () => {
     const mockUpdateEmployee = vi.mocked(employeeApi.updateEmployee);
     mockUpdateEmployee.mockRejectedValue(new Error("Update failed"));
@@ -674,64 +529,6 @@ describe("EmployeeEdit", () => {
     expect(mockNavigate).toHaveBeenCalledWith("/employees/emp-1");
   });
 
-  it("should handle establishment change", async () => {
-    const mockUpdateEmployee = vi.mocked(employeeApi.updateEmployee);
-    mockUpdateEmployee.mockResolvedValue({
-      ...mockEmployee,
-      legal_entity_id: "legal-entity-1",
-      establishment_id: "establishment-1",
-    });
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-    });
-
-    await selectOption(/establishment/i, "Marketing");
-
-    // Submit
-    await waitForDomainAssignmentReady();
-    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-    await waitFor(() => {
-      expect(mockUpdateEmployee).toHaveBeenCalledWith(
-        "emp-1",
-        expect.objectContaining({
-          legal_entity_id: "legal-entity-1",
-          establishment_id: "establishment-2",
-        })
-      );
-    });
-  });
-
-  it("should keep status read-only in the generic edit form", async () => {
-    const mockUpdateEmployee = vi.mocked(employeeApi.updateEmployee);
-    mockUpdateEmployee.mockResolvedValue(mockEmployee);
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-    });
-
-    const statusSelect = screen.getByRole("combobox", { name: /status/i });
-    expect(statusSelect).toBeDisabled();
-    expect(statusSelect).toHaveTextContent("Active");
-
-    await waitForDomainAssignmentReady();
-    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-    await waitFor(() => {
-      expect(mockUpdateEmployee).toHaveBeenCalledWith(
-        "emp-1",
-        expect.not.objectContaining({
-          status: expect.anything(),
-        })
-      );
-    });
-  });
-
   it("should show loading state while fetching employee", async () => {
     vi.mocked(employeeApi.fetchEmployee).mockImplementation(
       () => new Promise(() => {})
@@ -745,20 +542,6 @@ describe("EmployeeEdit", () => {
 
     // Cleanup to avoid memory leaks
     await waitFor(() => {}, { timeout: 100 }).catch(() => {});
-  });
-
-  it("should show loading state for establishments", async () => {
-    vi.mocked(domainApi.listEstablishmentLookups).mockImplementation(
-      () => new Promise(() => {})
-    );
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-    });
-
-    expect(screen.getByLabelText(/establishment/i)).toBeDisabled();
   });
 
   it("should handle non-Error object errors on fetch", async () => {
@@ -796,201 +579,6 @@ describe("EmployeeEdit", () => {
     });
   });
 
-  it("should handle establishments loading error", async () => {
-    vi.mocked(domainApi.listEstablishmentLookups).mockRejectedValue(
-      new Error("Failed to load units")
-    );
-
-    renderWithProviders("emp-1");
-
-    await waitFor(() => {
-      expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-    });
-
-    // Should still be able to edit other fields
-    expect(screen.getByLabelText(/first name/i)).not.toBeDisabled();
-  });
-
-  describe("Management Level Functionality", () => {
-    it("should load and display existing management level", async () => {
-      const employeeWithManagement: Employee = {
-        ...mockEmployee,
-        management_level: 3,
-      };
-      vi.mocked(employeeApi.fetchEmployee).mockResolvedValue(
-        employeeWithManagement
-      );
-
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-      });
-
-      // Verify leadership switch is checked
-      const leadershipSwitch = screen.getByRole("switch");
-      expect(leadershipSwitch).toBeChecked();
-
-      // Verify management level value is displayed
-      const managementLevelInput = screen.getByRole("spinbutton");
-      expect(managementLevelInput).toHaveValue(3);
-      expect(managementLevelInput).not.toBeDisabled();
-    });
-
-    it("should show leadership switch unchecked for non-management employees", async () => {
-      const nonManagementEmployee: Employee = {
-        ...mockEmployee,
-        management_level: 0,
-      };
-      vi.mocked(employeeApi.fetchEmployee).mockResolvedValue(
-        nonManagementEmployee
-      );
-
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-      });
-
-      // Verify leadership switch is NOT checked
-      const leadershipSwitch = screen.getByRole("switch");
-      expect(leadershipSwitch).not.toBeChecked();
-
-      // Verify management level input is disabled
-      const managementLevelInput = screen.getByRole("spinbutton");
-      expect(managementLevelInput).toBeDisabled();
-    });
-
-    it("should toggle leadership position and update management level", async () => {
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-      });
-
-      const leadershipSwitch = screen.getByRole("switch");
-
-      // Enable leadership
-      fireEvent.click(leadershipSwitch);
-      expect(leadershipSwitch).toBeChecked();
-
-      const managementLevelInput = screen.getByRole("spinbutton");
-      expect(managementLevelInput).not.toBeDisabled();
-
-      // Set management level
-      fireEvent.change(managementLevelInput, { target: { value: "5" } });
-      expect(managementLevelInput).toHaveValue(5);
-
-      // Disable leadership
-      fireEvent.click(leadershipSwitch);
-      expect(leadershipSwitch).not.toBeChecked();
-      expect(managementLevelInput).toBeDisabled();
-      expect(managementLevelInput).toHaveValue(null);
-    });
-
-    it("should update employee with management level", async () => {
-      const mockUpdateEmployee = vi.mocked(employeeApi.updateEmployee);
-      mockUpdateEmployee.mockResolvedValue({
-        ...mockEmployee,
-        management_level: 2,
-      });
-
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-      });
-
-      // Enable leadership and set management level
-      const leadershipSwitch = screen.getByRole("switch");
-      fireEvent.click(leadershipSwitch);
-
-      const managementLevelInput = screen.getByRole("spinbutton");
-      fireEvent.change(managementLevelInput, { target: { value: "2" } });
-
-      // Submit
-      await waitForDomainAssignmentReady();
-      fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-      await waitFor(() => {
-        expect(mockUpdateEmployee).toHaveBeenCalledWith(
-          "emp-1",
-          expect.objectContaining({
-            management_level: 2,
-          })
-        );
-      });
-    });
-
-    it("renders the leadership management level control with canonical shared input tokens", async () => {
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-      });
-
-      fireEvent.click(screen.getByRole("switch"));
-
-      const managementLevelInput = screen.getByRole("spinbutton");
-      const control = managementLevelInput.parentElement;
-      const prefix = screen.getByText(/^ML$/);
-      const currentAddressHeading = screen.getByText("Current Address");
-
-      expect(managementLevelInput).toHaveClass(
-        "bg-background",
-        "text-foreground",
-        "placeholder:text-muted-foreground"
-      );
-      expect(control).toHaveClass("relative");
-      expect(prefix).toHaveClass("text-muted-foreground");
-      expect(currentAddressHeading).toHaveClass("text-foreground");
-      expect(control).not.toHaveClass("border-zinc-950/10", "dark:bg-white/5");
-      expect(currentAddressHeading.className).not.toContain("text-zinc-800");
-    });
-
-    it("should update employee to remove management level", async () => {
-      const employeeWithManagement: Employee = {
-        ...mockEmployee,
-        management_level: 5,
-      };
-      vi.mocked(employeeApi.fetchEmployee).mockResolvedValue(
-        employeeWithManagement
-      );
-
-      const mockUpdateEmployee = vi.mocked(employeeApi.updateEmployee);
-      mockUpdateEmployee.mockResolvedValue({
-        ...mockEmployee,
-        management_level: 0,
-      });
-
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-      });
-
-      // Verify leadership is initially enabled
-      const leadershipSwitch = screen.getByRole("switch");
-      expect(leadershipSwitch).toBeChecked();
-
-      // Disable leadership
-      fireEvent.click(leadershipSwitch);
-
-      // Submit
-      await waitForDomainAssignmentReady();
-      fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
-
-      await waitFor(() => {
-        expect(mockUpdateEmployee).toHaveBeenCalledWith(
-          "emp-1",
-          expect.objectContaining({
-            management_level: 0,
-          })
-        );
-      });
-    });
-  });
-
   describe("Date Formatting and Validation", () => {
     it("should format dates for display on load (US format)", async () => {
       renderWithProviders("emp-1");
@@ -1001,9 +589,9 @@ describe("EmployeeEdit", () => {
         );
       });
 
-      expect(screen.getByLabelText(/contract start date/i)).toHaveValue(
-        "01/01/2025"
-      );
+      expect(
+        screen.queryByLabelText(/contract start date/i)
+      ).not.toBeInTheDocument();
     });
 
     it("should validate date format on blur", async () => {
@@ -1121,159 +709,6 @@ describe("EmployeeEdit", () => {
       });
     });
 
-    it("should normalize short German contract start date without year to current year", async () => {
-      const mockUpdateEmployee = vi.mocked(employeeApi.updateEmployee);
-      mockUpdateEmployee.mockResolvedValue(mockEmployee);
-
-      await act(async () => {
-        i18n.activate("de");
-      });
-
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/datum des vertragsbeginns/i)).toHaveValue(
-          "01.01.2025"
-        );
-      });
-
-      const currentYear = new Date().getFullYear();
-      const contractStartDateInput = screen.getByLabelText(
-        /datum des vertragsbeginns/i
-      );
-
-      fireEvent.change(contractStartDateInput, { target: { value: "1.6." } });
-      fireEvent.blur(contractStartDateInput);
-
-      await waitFor(() => {
-        expect(contractStartDateInput).toHaveValue(`01.06.${currentYear}`);
-        expect(screen.queryByText(/ungültiges datum/i)).not.toBeInTheDocument();
-      });
-
-      await waitForDomainAssignmentReady();
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: /save changes|änderungen speichern/i,
-        })
-      );
-
-      await waitFor(() => {
-        expect(mockUpdateEmployee).toHaveBeenCalledWith(
-          "emp-1",
-          expect.objectContaining({
-            contract_start_date: `${currentYear}-06-01`,
-          })
-        );
-      });
-
-      await act(async () => {
-        i18n.activate("en");
-      });
-    });
-
-    it("should submit short German contract start date without blur", async () => {
-      const mockUpdateEmployee = vi.mocked(employeeApi.updateEmployee);
-      mockUpdateEmployee.mockResolvedValue(mockEmployee);
-
-      await act(async () => {
-        i18n.activate("de");
-      });
-
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/datum des vertragsbeginns/i)).toHaveValue(
-          "01.01.2025"
-        );
-      });
-
-      const currentYear = new Date().getFullYear();
-      const contractStartDateInput = screen.getByLabelText(
-        /datum des vertragsbeginns/i
-      );
-
-      fireEvent.change(contractStartDateInput, { target: { value: "1.6." } });
-      await waitForDomainAssignmentReady();
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: /save changes|änderungen speichern/i,
-        })
-      );
-
-      await waitFor(() => {
-        expect(mockUpdateEmployee).toHaveBeenCalledWith(
-          "emp-1",
-          expect.objectContaining({
-            contract_start_date: `${currentYear}-06-01`,
-          })
-        );
-      });
-
-      await act(async () => {
-        i18n.activate("en");
-      });
-    });
-
-    it("should block submit when changed german contract start date is invalid without blur", async () => {
-      const mockUpdateEmployee = vi.mocked(employeeApi.updateEmployee);
-      mockUpdateEmployee.mockResolvedValue(mockEmployee);
-
-      await act(async () => {
-        i18n.activate("de");
-      });
-
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/datum des vertragsbeginns/i)).toHaveValue(
-          "01.01.2025"
-        );
-      });
-
-      fireEvent.change(screen.getByLabelText(/datum des vertragsbeginns/i), {
-        target: { value: "invalid" },
-      });
-      await waitForDomainAssignmentReady();
-      fireEvent.click(
-        screen.getByRole("button", {
-          name: /save changes|änderungen speichern/i,
-        })
-      );
-
-      await waitFor(() => {
-        expect(
-          screen.getByText(
-            /ungültiges datum\. bitte verwenden sie das format tt\.mm\.jjjj/i
-          )
-        ).toBeInTheDocument();
-      });
-      expect(mockUpdateEmployee).not.toHaveBeenCalled();
-
-      await act(async () => {
-        i18n.activate("en");
-      });
-    });
-
-    it("should validate contract start date", async () => {
-      renderWithProviders("emp-1");
-
-      await waitFor(() => {
-        expect(screen.getByLabelText(/first name/i)).toHaveValue("John");
-      });
-
-      const contractDateInput = screen.getByLabelText(/contract start date/i);
-
-      // Enter invalid date
-      fireEvent.change(contractDateInput, { target: { value: "13/40/2025" } });
-      fireEvent.blur(contractDateInput);
-
-      await waitFor(() => {
-        expect(
-          screen.getByText(/invalid date.*mm\/dd\/yyyy/i)
-        ).toBeInTheDocument();
-      });
-    });
-
     it("should clear date validation error on change", async () => {
       renderWithProviders("emp-1");
 
@@ -1366,7 +801,6 @@ describe("EmployeeEdit", () => {
       vi.mocked(employeeApi.fetchEmployee).mockResolvedValue({
         ...mockEmployee,
         date_of_birth: null,
-        contract_start_date: null,
       });
 
       renderWithProviders("emp-1");
@@ -1374,7 +808,9 @@ describe("EmployeeEdit", () => {
       await waitFor(() => {
         expect(screen.getByLabelText(/date of birth/i)).toHaveValue("");
       });
-      expect(screen.getByLabelText(/contract start date/i)).toHaveValue("");
+      expect(
+        screen.queryByLabelText(/contract start date/i)
+      ).not.toBeInTheDocument();
     });
 
     it("should reformat dates reactively when locale switches from en to de", async () => {
@@ -1395,9 +831,9 @@ describe("EmployeeEdit", () => {
           "01.01.1990"
         );
       });
-      expect(screen.getByLabelText(/datum des vertragsbeginns/i)).toHaveValue(
-        "01.01.2025"
-      );
+      expect(
+        screen.queryByLabelText(/datum des vertragsbeginns/i)
+      ).not.toBeInTheDocument();
 
       await act(async () => {
         i18n.activate("en");

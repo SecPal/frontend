@@ -962,30 +962,18 @@ describe("authStorage", () => {
         synced: false,
         timestamp: Date.now(),
       }),
-      db.vaultOrganizationalUnitCache.put({
-        id: "orphaned-unit",
-        recordId: "organizational-unit:orphaned-unit",
-        version: 1,
-        ciphertext: "orphaned-unit",
-        iv: "orphaned-iv",
-        authTag: "orphaned-tag",
-        cachedAt: new Date(),
-        lastSynced: new Date(),
-      }),
     ]);
     localStorage.setItem("auth_user", unsupportedStoredUser);
 
     expect(localStorage.getItem("auth_user")).toBe(unsupportedStoredUser);
     expect(await db.vaultProfile.count()).toBe(1);
     expect(await db.vaultAnalytics.count()).toBe(1);
-    expect(await db.vaultOrganizationalUnitCache.count()).toBe(1);
 
     await expect(authStorage.getUser()).resolves.toBeNull();
 
     expect(localStorage.getItem("auth_user")).toBeNull();
     expect(await db.vaultProfile.count()).toBe(0);
     expect(await db.vaultAnalytics.count()).toBe(0);
-    expect(await db.vaultOrganizationalUnitCache.count()).toBe(0);
   });
 
   it("does not clear a replacement vault when queued cleanup loses ownership", async () => {

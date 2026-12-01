@@ -24,7 +24,6 @@ export interface User {
   emailVerified?: boolean;
   roles?: string[];
   permissions?: string[];
-  hasOrganizationalScopes?: boolean;
   hasCustomerAccess?: boolean;
   hasSiteAccess?: boolean;
   employeeStatus?: EmployeeStatus;
@@ -62,10 +61,6 @@ export interface AuthContextType {
    * Supports wildcard matching (e.g., "employees.*" matches "employees.read").
    */
   hasPermission: (permission: string) => boolean;
-  /**
-   * Check if user has any organizational scopes (for org/customer management)
-   */
-  hasOrganizationalAccess: () => boolean;
 }
 
 export function getSelectedActiveMembership(

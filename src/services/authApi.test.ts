@@ -38,7 +38,6 @@ const createAuthenticatedUser = (overrides?: Record<string, unknown>) => ({
   emailVerified: true,
   roles: [],
   permissions: [],
-  hasOrganizationalScopes: false,
   hasCustomerAccess: false,
   hasSiteAccess: false,
   ...overrides,

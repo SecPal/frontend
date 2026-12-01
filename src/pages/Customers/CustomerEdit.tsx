@@ -1,8 +1,14 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useNavigate, useParams } from "react-router";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLingui } from "@lingui/react";
@@ -24,18 +30,15 @@ import { AddressCountryField } from "@/components/AddressCountryField";
 import { CustomerEstablishmentFields } from "@/components/CustomerEstablishmentFields";
 import type { CustomerEstablishmentFormValue } from "@/components/CustomerEstablishmentFields";
 import { emptyBusinessAddress } from "@/lib/businessAddress";
-import type {
-  Customer,
-  EstablishmentLookup,
-  StrongEntityTag,
-} from "@/types/api/customers";
+import type { Customer, StrongEntityTag } from "@/types/api/customers";
 import {
   CustomerTransactionalEditError,
   getCustomerEditSnapshot,
   transactionallyEditCustomer,
 } from "../../services/customersApi";
-import { listEstablishmentLookups } from "../../services/customerDomainApi";
-import { useDomainAssignmentNames } from "../../hooks/useDomainAssignmentNames";
+import { listEstablishments } from "@/services/establishmentApi";
+import { useResourceRead } from "@/hooks/useResourceRead";
+import { useMayRequestEstablishmentData } from "@/hooks/useMayRequestEstablishmentData";
 import {
   customerEditIntentFromCustomer,
   emptyCustomerAssignment,
@@ -49,12 +52,7 @@ const optional = (value: string | null | undefined) =>
 export default function CustomerEdit() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
   const { _ } = useLingui();
-  const recoveryError = (location.state as { recoveryError?: unknown } | null)
-    ?.recoveryError;
-  const recoveryErrorMessage =
-    typeof recoveryError === "string" ? recoveryError : null;
   const activeRouteOwner = useRef<object | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [etag, setEtag] = useState<StrongEntityTag | null>(null);
@@ -64,28 +62,31 @@ export default function CustomerEdit() {
   const [assignments, setAssignments] = useState<
     CustomerEstablishmentFormValue[]
   >([]);
-  const [establishments, setEstablishments] = useState<EstablishmentLookup[]>(
-    []
-  );
   const [loading, setLoading] = useState(true);
-  const [establishmentsLoading, setEstablishmentsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [assignmentLoadError, setAssignmentLoadError] = useState<string | null>(
-    null
-  );
-  const [submitError, setSubmitError] = useState<string | null>(
-    typeof recoveryError === "string" ? recoveryError : null
-  );
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [staleIntent, setStaleIntent] = useState<CustomerEditIntent | null>(
     null
   );
   const [editBaseline, setEditBaseline] = useState<CustomerEditIntent | null>(
     null
   );
-  const domainNames = useDomainAssignmentNames(
-    customer ? [{ legal_entity_id: customer.legal_entity_id }] : []
+  const canLoadOptions = useMayRequestEstablishmentData();
+  const readEstablishments = useCallback(
+    (signal: AbortSignal) =>
+      canLoadOptions ? listEstablishments(signal) : Promise.resolve([]),
+    [canLoadOptions]
   );
+  const [optionRevision, setOptionRevision] = useState(0);
+  const establishmentOptions = useResourceRead(
+    readEstablishments,
+    optionRevision
+  );
+  const establishments =
+    establishmentOptions.status === "ready"
+      ? establishmentOptions.value.filter((item) => item.closed_at === null)
+      : [];
 
   useLayoutEffect(() => {
     const routeOwner = {};
@@ -104,13 +105,11 @@ export default function CustomerEdit() {
       setCustomer(null);
       setEtag(null);
       setAssignments([]);
-      setEstablishments([]);
       setLoadError(null);
-      setAssignmentLoadError(null);
       setStaleIntent(null);
       setEditBaseline(null);
       setSaving(false);
-      setSubmitError(recoveryErrorMessage);
+      setSubmitError(null);
       if (!id) {
         setLoading(false);
         return;
@@ -126,22 +125,6 @@ export default function CustomerEdit() {
         setForm(loadedIntent.form);
         setAssignments(loadedIntent.assignments);
         setEditBaseline(loadedIntent);
-        setEstablishmentsLoading(true);
-        try {
-          const options = await listEstablishmentLookups(
-            loadedCustomer.legal_entity_id
-          );
-          if (cancelled) return;
-          setEstablishments(options);
-        } catch {
-          if (!cancelled) {
-            setAssignmentLoadError(
-              _(msg`Some establishment details could not be loaded.`)
-            );
-          }
-        } finally {
-          if (!cancelled) setEstablishmentsLoading(false);
-        }
       } catch (reason: unknown) {
         if (!cancelled)
           setLoadError(
@@ -157,48 +140,14 @@ export default function CustomerEdit() {
     return () => {
       cancelled = true;
     };
-  }, [_, id, recoveryErrorMessage]);
-
-  async function retryEstablishmentLookups() {
-    const activeCustomer = customer?.id === id ? customer : null;
-    if (!activeCustomer) return;
-    const routeOwner = activeRouteOwner.current;
-    if (!routeOwner) return;
-    setEstablishmentsLoading(true);
-    setAssignmentLoadError(null);
-    try {
-      const options = await listEstablishmentLookups(
-        activeCustomer.legal_entity_id
-      );
-      if (activeRouteOwner.current !== routeOwner) return;
-      setEstablishments(options);
-    } catch {
-      if (activeRouteOwner.current !== routeOwner) return;
-      setAssignmentLoadError(
-        _(msg`Some establishment details could not be loaded.`)
-      );
-    } finally {
-      if (activeRouteOwner.current === routeOwner) {
-        setEstablishmentsLoading(false);
-      }
-    }
-  }
+  }, [_, id]);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (
-      !id ||
-      !customer ||
-      customer.id !== id ||
-      !etag ||
-      establishmentsLoading ||
-      assignmentLoadError
-    )
-      return;
+    if (!id || customer?.id !== id || !etag || saving) return;
     const customerId = id;
     const routeOwner = activeRouteOwner.current;
     if (!routeOwner) return;
-    const originalCustomer = customer;
     const originalBaseline = editBaseline;
     const intended = { form, assignments };
     const selected = assignments.map((item) => item.establishment_id);
@@ -212,26 +161,22 @@ export default function CustomerEdit() {
     setSaving(true);
     setSubmitError(null);
     try {
-      const committedCustomer = await transactionallyEditCustomer(
-        customerId,
-        etag,
-        {
-          customer: {
-            ...form,
-            vat_id: optional(form.vat_id),
-          },
-          customer_establishments: assignments.map((assignment) => ({
-            customer_id: customerId,
-            establishment_id: assignment.establishment_id,
-            contact_name: optional(assignment.contact_name),
-            email: optional(assignment.email),
-            phone: optional(assignment.phone),
-            comments: optional(assignment.comments),
-          })),
-        }
-      );
+      await transactionallyEditCustomer(customerId, etag, {
+        customer: {
+          ...form,
+          vat_id: optional(form.vat_id),
+        },
+        customer_establishments: assignments.map((assignment) => ({
+          customer_id: customerId,
+          establishment_id: assignment.establishment_id,
+          contact_name: optional(assignment.contact_name),
+          email: optional(assignment.email),
+          phone: optional(assignment.phone),
+          comments: optional(assignment.comments),
+        })),
+      });
       if (activeRouteOwner.current !== routeOwner) return;
-      navigate(`/customers/${customerId}`, { state: { committedCustomer } });
+      navigate(`/customers/${customerId}`);
     } catch (reason) {
       if (activeRouteOwner.current !== routeOwner) return;
       if (
@@ -279,31 +224,6 @@ export default function CustomerEdit() {
             msg`This customer changed while you were editing. Your changes were not saved. The latest customer data is shown below; review it before saving again.`
           )
         );
-
-        if (
-          currentSnapshot.customer.legal_entity_id !==
-          originalCustomer.legal_entity_id
-        ) {
-          setEstablishments([]);
-          setEstablishmentsLoading(true);
-          setAssignmentLoadError(null);
-          try {
-            const options = await listEstablishmentLookups(
-              currentSnapshot.customer.legal_entity_id
-            );
-            if (activeRouteOwner.current !== routeOwner) return;
-            setEstablishments(options);
-          } catch {
-            if (activeRouteOwner.current !== routeOwner) return;
-            setAssignmentLoadError(
-              _(msg`Some establishment details could not be loaded.`)
-            );
-          } finally {
-            if (activeRouteOwner.current === routeOwner) {
-              setEstablishmentsLoading(false);
-            }
-          }
-        }
       } else {
         setSubmitError(
           reason instanceof Error
@@ -359,13 +279,8 @@ export default function CustomerEdit() {
           )}
           <section aria-labelledby="master-data-heading">
             <PageTitle id="master-data-heading" level={2} className="mb-4">
-              <Trans>Legal-entity master data</Trans>
+              <Trans>Customer details</Trans>
             </PageTitle>
-            <p className="mb-4 text-sm text-muted-foreground">
-              <Trans>Legal Entity:</Trans>{" "}
-              {domainNames.legalEntities[activeCustomer.legal_entity_id] ??
-                activeCustomer.legal_entity_id}
-            </p>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="customer-name">
@@ -439,15 +354,17 @@ export default function CustomerEdit() {
                 establishment.
               </Trans>
             </p>
-            {assignmentLoadError ? (
+            {establishmentOptions.status === "unavailable" ? (
               <Alert role="alert" className="mb-4">
-                <AlertDescription>{assignmentLoadError}</AlertDescription>
+                <AlertDescription>
+                  <Trans>Establishment options are unavailable.</Trans>
+                </AlertDescription>
                 <Button
                   type="button"
                   variant="outline"
                   className="col-start-2 mt-2"
-                  disabled={saving || establishmentsLoading}
-                  onClick={() => void retryEstablishmentLookups()}
+                  disabled={saving}
+                  onClick={() => setOptionRevision((value) => value + 1)}
                 >
                   <Trans>Retry</Trans>
                 </Button>
@@ -456,9 +373,7 @@ export default function CustomerEdit() {
             <CustomerEstablishmentFields
               assignments={assignments}
               establishments={establishments}
-              disabled={
-                saving || establishmentsLoading || Boolean(assignmentLoadError)
-              }
+              disabled={saving}
               onChange={(key, value) =>
                 setAssignments((current) =>
                   current.map((item) => (item.key === key ? value : item))
@@ -494,15 +409,7 @@ export default function CustomerEdit() {
             </FieldLabel>
           </FormCheckboxField>
           <div className="flex gap-4">
-            <Button
-              type="submit"
-              disabled={
-                saving ||
-                establishmentsLoading ||
-                Boolean(assignmentLoadError) ||
-                !etag
-              }
-            >
+            <Button type="submit" disabled={saving || !etag}>
               {saving ? <Trans>Saving...</Trans> : <Trans>Save Changes</Trans>}
             </Button>
             <Button

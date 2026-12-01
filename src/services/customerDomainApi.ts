@@ -6,7 +6,6 @@ import type {
   CreateCustomerEstablishmentRequest,
   CustomerEstablishment,
   CustomerLookup,
-  EstablishmentLookup,
   UpdateCustomerEstablishmentRequest,
 } from "@/types/api/customers";
 import type { PaginatedResponse } from "@/types/customers";
@@ -22,11 +21,8 @@ export class DuplicateResourceError extends Error {
   }
 }
 
-function parseLookup(
-  value: unknown,
-  resource: "establishment" | "customer"
-): EstablishmentLookup {
-  const errorMessage = `Invalid ${resource} lookup response`;
+function parseLookup(value: unknown): CustomerLookup {
+  const errorMessage = "Invalid customer lookup response";
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(errorMessage);
   }
@@ -64,31 +60,13 @@ async function parseError(
   );
 }
 
-export async function listEstablishmentLookups(
-  legalEntityId: string
-): Promise<EstablishmentLookup[]> {
-  const response = await apiFetch(
-    `${apiConfig.baseUrl}/v1/lookups/legal-entities/${encodeURIComponent(legalEntityId)}/establishments`
-  );
-  if (!response.ok)
-    throw await parseError(response, "Failed to list establishments");
-  const payload = (await response.json()) as unknown;
-  if (
-    typeof payload !== "object" ||
-    payload === null ||
-    !("data" in payload) ||
-    !Array.isArray(payload.data)
-  ) {
-    throw new Error("Invalid establishment lookup response");
-  }
-  return payload.data.map((value) => parseLookup(value, "establishment"));
-}
-
 export async function listCustomerLookups(
-  establishmentId: string
+  establishmentId: string,
+  signal?: AbortSignal
 ): Promise<CustomerLookup[]> {
   const response = await apiFetch(
-    `${apiConfig.baseUrl}/v1/lookups/establishments/${encodeURIComponent(establishmentId)}/customers`
+    `${apiConfig.baseUrl}/v1/lookups/establishments/${encodeURIComponent(establishmentId)}/customers`,
+    { cache: "no-store", signal }
   );
   if (!response.ok)
     throw await parseError(response, "Failed to list customers");
@@ -101,7 +79,7 @@ export async function listCustomerLookups(
   ) {
     throw new Error("Invalid customer lookup response");
   }
-  return payload.data.map((value) => parseLookup(value, "customer"));
+  return payload.data.map((value) => parseLookup(value));
 }
 
 export interface CustomerEstablishmentFilters {

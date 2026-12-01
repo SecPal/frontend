@@ -117,7 +117,6 @@ async function seedPersistedAuthUser() {
     emailVerified: true,
     roles: [],
     permissions: [],
-    hasOrganizationalScopes: false,
     hasCustomerAccess: false,
     hasSiteAccess: false,
   });
@@ -155,10 +154,9 @@ describe("authenticated app shell loading behavior", () => {
     }
     await Promise.all([
       db.analytics.clear(),
-      db.organizationalUnitCache.clear(),
+
       db.vaultProfile.clear(),
       db.vaultAnalytics.clear(),
-      db.vaultOrganizationalUnitCache.clear(),
     ]);
     localStorage.clear();
     clearOfflineVaultSession();

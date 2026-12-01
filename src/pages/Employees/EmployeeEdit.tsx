@@ -6,16 +6,16 @@ import { useNavigate, useParams } from "react-router";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLingui } from "@lingui/react";
-import type { Employee, EmployeeAddress, EmployeeFormData } from "@/types/api";
+import type {
+  Employee,
+  EmployeeAddress,
+  EmployeeFormData,
+  EmployeeUpdateRequest,
+} from "@/types/api";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
-import { Select, SelectContent, SelectTrigger, SelectValue } from "@/ui/select";
 import { FormSkeleton } from "@/ui/loading";
 import { fetchEmployee, updateEmployee } from "../../services/employeeApi";
-import {
-  DomainAssignmentFields,
-  type DomainAssignmentStatus,
-} from "../../components/DomainAssignmentFields";
 import {
   Alert,
   AlertDescription,
@@ -24,7 +24,6 @@ import {
   CardContent,
   FieldGroup,
   Field,
-  FieldDescription,
   FieldError,
   FieldLabel,
   EmployeeFieldset as Fieldset,
@@ -33,8 +32,6 @@ import {
   EmployeePageText as PageText,
   EmployeePageTitle as PageTitle,
 } from "@/ui";
-import { EmployeeStatusSelectItems } from "./EmployeeStatusOptions";
-import { useEmployeeStatusSelectItems } from "./useEmployeeStatusSelectItems";
 import { EmployeeAddressFields } from "./EmployeeAddressFields";
 import {
   employeeAddressToDraft,
@@ -49,62 +46,40 @@ import {
 } from "../../lib/employeeAddresses";
 import {
   formatEmployeeDateForDisplay,
-  GERMAN_CONTRACT_START_DATE_FORMAT,
-  GERMAN_CONTRACT_START_DATE_HINT,
   parseEmployeeDateToISO,
 } from "./employeeDateUtils";
-import { EmployeeManagementLevelField } from "./EmployeeManagementLevelField";
 
 /**
  * Employee Edit Form
  */
 export function EmployeeEdit() {
   const { i18n } = useLingui();
-  const employeeStatusItems = useEmployeeStatusSelectItems();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const activeRouteOwner = useRef<object | null>(null);
   const [loading, setLoading] = useState(false);
   // Display values for date inputs
   const [birthDateDisplay, setBirthDateDisplay] = useState("");
-  const [contractDateDisplay, setContractDateDisplay] = useState("");
   const [birthDateDirty, setBirthDateDirty] = useState(false);
-  const [contractDateDirty, setContractDateDirty] = useState(false);
   // Date validation errors
   const [birthDateError, setBirthDateError] = useState<string | null>(null);
-  const [contractDateError, setContractDateError] = useState<string | null>(
-    null
-  );
   const [fetchLoading, setFetchLoading] = useState(id !== undefined);
   const [loadError, setLoadError] = useState<string | null>(
     id === undefined ? i18n._(msg`Employee ID is missing.`) : null
   );
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [domainErrors, setDomainErrors] = useState<
-    Partial<Record<"legal_entity_id" | "establishment_id", string>>
-  >({});
-  const [domainStatus, setDomainStatus] =
-    useState<DomainAssignmentStatus>("loading");
-  const [isLeadership, setIsLeadership] = useState(false);
   const [addressDraft, setAddressDraft] = useState<PostalAddressDraft>(
     emptyPostalAddressDraft
   );
   const [addressRowsSnapshot, setAddressRowsSnapshot] = useState<
     EmployeeAddress[]
   >([]);
-  const [formData, setFormData] = useState<EmployeeFormData>({
+  const [formData, setFormData] = useState<Omit<EmployeeFormData, "status">>({
     first_name: "",
     last_name: "",
     email: "",
     phone: "",
     date_of_birth: "",
-    position: "",
-    contract_start_date: "",
-    legal_entity_id: "",
-    establishment_id: "",
-    management_level: 0,
-    status: "pre_contract",
-    contract_type: "full_time",
   });
 
   useLayoutEffect(() => {
@@ -128,9 +103,7 @@ export function EmployeeEdit() {
       setLoading(false);
       setLoadError(null);
       setSubmitError(null);
-      setDomainErrors({});
       setBirthDateError(null);
-      setContractDateError(null);
       try {
         const employee: Employee = await fetchEmployee(id!);
         if (!active) {
@@ -144,13 +117,6 @@ export function EmployeeEdit() {
           email: employee.email,
           phone: employee.phone || "",
           date_of_birth: employee.date_of_birth || "",
-          position: employee.position || "",
-          contract_start_date: employee.contract_start_date || "",
-          legal_entity_id: employee.legal_entity_id,
-          establishment_id: employee.establishment_id,
-          management_level: employee.management_level,
-          status: employee.status,
-          contract_type: employee.contract_type || "full_time",
         });
         const addressRows = mergeAddressBaseList(
           employee.addresses,
@@ -162,10 +128,8 @@ export function EmployeeEdit() {
             employee.current_address ?? getCurrentAddressFromList(addressRows)
           )
         );
-        setIsLeadership(employee.management_level > 0);
 
         setBirthDateDirty(false);
-        setContractDateDirty(false);
       } catch (err) {
         if (!active) {
           return;
@@ -202,13 +166,6 @@ export function EmployeeEdit() {
   const birthDateInputValue = birthDateDirty
     ? birthDateDisplay
     : formatEmployeeDateForDisplay(formData.date_of_birth, dateDisplayLocale);
-  const contractDateInputValue = contractDateDirty
-    ? contractDateDisplay
-    : formatEmployeeDateForDisplay(
-        formData.contract_start_date,
-        dateDisplayLocale
-      );
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!id) {
@@ -241,57 +198,6 @@ export function EmployeeEdit() {
       );
     }
 
-    let normalizedContractDateIso = formData.contract_start_date;
-    let normalizedContractDateDisplay: string;
-    if (contractDateDirty) {
-      const contractDateResult = parseEmployeeDateToISO(
-        contractDateDisplay,
-        i18n.locale,
-        {
-          defaultCurrentYearForMissingYear: i18n.locale === "de",
-        }
-      );
-      if (!contractDateResult.valid) {
-        const format =
-          i18n.locale === "de"
-            ? GERMAN_CONTRACT_START_DATE_FORMAT
-            : "MM/DD/YYYY";
-        setContractDateError(
-          i18n._(msg`Invalid date. Please use format ${format}`)
-        );
-        return;
-      }
-
-      normalizedContractDateIso = contractDateResult.iso;
-      normalizedContractDateDisplay = contractDateResult.formatted;
-    } else {
-      normalizedContractDateDisplay = formatEmployeeDateForDisplay(
-        formData.contract_start_date,
-        dateDisplayLocale
-      );
-    }
-
-    if (domainStatus !== "ready") {
-      const nextDomainErrors: typeof domainErrors = {};
-      if (!formData.legal_entity_id)
-        nextDomainErrors.legal_entity_id = i18n._(
-          msg`Legal entity is required`
-        );
-      if (!formData.establishment_id)
-        nextDomainErrors.establishment_id = i18n._(
-          msg`Establishment is required`
-        );
-      setDomainErrors(nextDomainErrors);
-      setSubmitError(
-        domainStatus === "loading"
-          ? i18n._(msg`The domain assignment is still loading.`)
-          : domainStatus === "error"
-            ? i18n._(msg`The domain assignment options could not be loaded.`)
-            : i18n._(msg`Select an authorized legal entity and establishment.`)
-      );
-      return;
-    }
-
     const employeeId = id;
     const routeOwner = activeRouteOwner.current;
     if (!routeOwner) {
@@ -301,18 +207,13 @@ export function EmployeeEdit() {
     try {
       setLoading(true);
       setSubmitError(null);
-      setDomainErrors({});
       setBirthDateDisplay(normalizedBirthDateDisplay);
-      setContractDateDisplay(normalizedContractDateDisplay);
       setBirthDateError(null);
-      setContractDateError(null);
       setBirthDateDirty(false);
-      setContractDateDirty(false);
 
-      const updatePayload: Partial<EmployeeFormData> = {
+      const updatePayload: EmployeeUpdateRequest = {
         ...formData,
         date_of_birth: normalizedBirthDateIso,
-        contract_start_date: normalizedContractDateIso,
       };
       if (
         addressRowsSnapshot.length > 0 ||
@@ -324,7 +225,6 @@ export function EmployeeEdit() {
           { emptyCountryCodes: ["DE"] }
         );
       }
-      delete updatePayload.status;
       await updateEmployee(employeeId, updatePayload);
       if (activeRouteOwner.current !== routeOwner) {
         return;
@@ -352,10 +252,10 @@ export function EmployeeEdit() {
   }
 
   function handleChange(
-    field: keyof EmployeeFormData,
-    value: string | number | null
+    field: keyof Omit<EmployeeFormData, "status">,
+    value: string
   ) {
-    setFormData((prev: EmployeeFormData) => ({ ...prev, [field]: value }));
+    setFormData((prev) => ({ ...prev, [field]: value }));
   }
 
   function handleAddressChange(field: keyof PostalAddressDraft, value: string) {
@@ -529,7 +429,7 @@ export function EmployeeEdit() {
                         id="phone"
                         type="tel"
                         name="phone"
-                        value={formData.phone}
+                        value={formData.phone ?? ""}
                         onChange={(e) => handleChange("phone", e.target.value)}
                       />
                     </Field>
@@ -548,169 +448,6 @@ export function EmployeeEdit() {
                 </FieldGroup>
               </Fieldset>
 
-              {/* Employment Details */}
-              <Fieldset>
-                <Legend>
-                  <Trans>Employment Details</Trans>
-                </Legend>
-                <FieldGroup>
-                  <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
-                    <Field>
-                      <FieldLabel htmlFor="position">
-                        <Trans>Position</Trans> *
-                      </FieldLabel>
-                      <Input
-                        id="position"
-                        type="text"
-                        name="position"
-                        required
-                        value={formData.position}
-                        onChange={(e) =>
-                          handleChange("position", e.target.value)
-                        }
-                      />
-                    </Field>
-
-                    <Field>
-                      <FieldLabel htmlFor="contract_start_date">
-                        <Trans>Contract Start Date</Trans> *
-                      </FieldLabel>
-                      <Input
-                        id="contract_start_date"
-                        type="text"
-                        name="contract_start_date"
-                        required
-                        aria-invalid={contractDateError ? true : undefined}
-                        aria-describedby={
-                          contractDateError
-                            ? "contract_start_date-error"
-                            : undefined
-                        }
-                        placeholder={
-                          i18n.locale === "de" ? "TT.MM.JJJJ" : "MM/DD/YYYY"
-                        }
-                        value={contractDateInputValue}
-                        onChange={(e) => {
-                          setContractDateDisplay(e.target.value);
-                          setContractDateDirty(true);
-                          setContractDateError(null); // Clear error on change
-                        }}
-                        onBlur={(e) => {
-                          const result = parseEmployeeDateToISO(
-                            e.target.value,
-                            i18n.locale,
-                            {
-                              defaultCurrentYearForMissingYear:
-                                i18n.locale === "de",
-                            }
-                          );
-                          if (result.valid) {
-                            setContractDateDisplay(result.formatted);
-                            handleChange("contract_start_date", result.iso);
-                            setContractDateDirty(false);
-                            setContractDateError(null);
-                          } else if (e.target.value) {
-                            const format =
-                              i18n.locale === "de"
-                                ? GERMAN_CONTRACT_START_DATE_FORMAT
-                                : "MM/DD/YYYY";
-                            setContractDateError(
-                              i18n._(
-                                msg`Invalid date. Please use format ${format}`
-                              )
-                            );
-                          }
-                        }}
-                      />
-                      {i18n.locale === "de" && (
-                        <FieldDescription>
-                          {GERMAN_CONTRACT_START_DATE_HINT}
-                        </FieldDescription>
-                      )}
-                      {contractDateError && (
-                        <FieldError id="contract_start_date-error">
-                          {contractDateError}
-                        </FieldError>
-                      )}
-                    </Field>
-
-                    <DomainAssignmentFields
-                      idPrefix="employee"
-                      value={formData}
-                      onStatusChange={setDomainStatus}
-                      errors={domainErrors}
-                      onClearErrors={(fields) =>
-                        setDomainErrors((current) => {
-                          const next = { ...current };
-                          for (const field of fields) {
-                            if (
-                              field === "legal_entity_id" ||
-                              field === "establishment_id"
-                            )
-                              delete next[field];
-                          }
-                          return next;
-                        })
-                      }
-                      onChange={(assignment) => {
-                        setFormData((current) => ({
-                          ...current,
-                          ...assignment,
-                        }));
-                        setSubmitError(null);
-                      }}
-                    />
-
-                    <EmployeeManagementLevelField
-                      checked={isLeadership}
-                      noManagementPlaceholder={i18n._(
-                        msg`No management position`
-                      )}
-                      onCheckedChange={(checked) => {
-                        setIsLeadership(checked);
-                        if (!checked) {
-                          handleChange("management_level", 0);
-                        }
-                      }}
-                      onValueChange={(value) =>
-                        handleChange("management_level", value)
-                      }
-                      value={formData.management_level}
-                    />
-
-                    <Field>
-                      <FieldLabel htmlFor="status">
-                        <Trans>Status</Trans>
-                      </FieldLabel>
-                      <Select
-                        items={employeeStatusItems}
-                        value={formData.status}
-                        disabled
-                      >
-                        <SelectTrigger id="status">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <EmployeeStatusSelectItems />
-                        </SelectContent>
-                      </Select>
-                      <FieldDescription>
-                        <Trans>
-                          Applicant / Pre-Contract / Active / On Leave /
-                          Terminated
-                        </Trans>
-                      </FieldDescription>
-                      <FieldDescription>
-                        <Trans>
-                          Invitations are only available for employees in
-                          pre-contract status.
-                        </Trans>
-                      </FieldDescription>
-                    </Field>
-                  </div>
-                </FieldGroup>
-              </Fieldset>
-
               <div className="flex justify-end gap-3">
                 <Button
                   type="button"
@@ -719,10 +456,7 @@ export function EmployeeEdit() {
                 >
                   <Trans>Cancel</Trans>
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={loading || domainStatus === "loading"}
-                >
+                <Button type="submit" disabled={loading}>
                   {loading ? (
                     <Trans>Saving...</Trans>
                   ) : (

@@ -26,10 +26,6 @@ msgstr "Full Name"
 msgid "Enabling..."
 msgstr "Enabling..."
 
-#: src/pages/Customers/CustomerEdit.tsx
-msgid "Legal Entity:"
-msgstr "Legal Entity:"
-
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "Next page"
 msgstr "Next page"
@@ -74,6 +70,10 @@ msgstr "Open source licenses"
 msgid "Activity Information"
 msgstr "Activity Information"
 
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Review the entered employment details."
+msgstr "Review the entered employment details."
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "We couldn't save your draft yet. Please review the highlighted fields."
 msgstr "We couldn't save your draft yet. Please review the highlighted fields."
@@ -83,34 +83,9 @@ msgstr "We couldn't save your draft yet. Please review the highlighted fields."
 msgid "Emergency Contact Email"
 msgstr "Emergency Contact Email"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Controls whether this unit is administratively active."
-msgstr "Controls whether this unit is administratively active."
-
-#: src/components/DomainAssignmentFields.tsx
-msgid "Clear domain filters"
-msgstr "Clear domain filters"
-
-#: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Employees/EmployeeEdit.tsx
-#: src/pages/Sites/SiteCreate.tsx
-#: src/pages/Sites/SiteEdit.tsx
-msgid "Establishment is required"
-msgstr "Establishment is required"
-
-#: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Employees/EmployeeDetail.tsx
-#: src/pages/Employees/EmployeeEdit.tsx
-msgid "Contract Start Date"
-msgstr "Contract Start Date"
-
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "Edit Customer"
 msgstr "Edit Customer"
-
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-msgid "Delete \"{unitName}\"?"
-msgstr "Delete \"{unitName}\"?"
 
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Open this account link in your browser."
@@ -137,8 +112,6 @@ msgstr "Unlock your secure offline data"
 msgid "Adding passkey..."
 msgstr "Adding passkey..."
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-#: src/pages/Organization/OrganizationPage.tsx
 #: src/pages/Sites/SiteCreate.tsx
 #: src/pages/Sites/SitesPage.tsx
 msgid "Type"
@@ -173,10 +146,6 @@ msgstr "Further links"
 msgid "Employment permitted"
 msgstr "Employment permitted"
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "To remove rank from employee, user must have permission to assign that rank. This prevents privilege escalation."
-msgstr "To remove rank from employee, user must have permission to assign that rank. This prevents privilege escalation."
-
 #: src/components/RouteGuardState.tsx
 msgid "Still loading your secure session"
 msgstr "Still loading your secure session"
@@ -194,10 +163,6 @@ msgstr "Loading application"
 msgid "Emergency Contacts"
 msgstr "Emergency Contacts"
 
-#: src/components/OrganizationalUnitTree.tsx
-msgid "Loading organizational structure"
-msgstr "Loading organizational structure"
-
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "The bootstrap response is incomplete."
 msgstr "The bootstrap response is incomplete."
@@ -206,13 +171,13 @@ msgstr "The bootstrap response is incomplete."
 msgid "Local phone {number}"
 msgstr "Local phone {number}"
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Invitation Failure Reason"
-msgstr "Invitation Failure Reason"
-
 #: src/components/AddressCountryField.tsx
 msgid "Search or select country"
 msgstr "Search or select country"
+
+#: src/pages/Sites/SiteDetail.tsx
+msgid "Loading establishment…"
+msgstr "Loading establishment…"
 
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "This instance is not compatible with Android discovery."
@@ -221,14 +186,6 @@ msgstr "This instance is not compatible with Android discovery."
 #: src/pages/Employees/EmployeeCreate.tsx
 msgid "Create Employee"
 msgstr "Create Employee"
-
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "Manage your internal organizational units including departments, branches, and teams."
-msgstr "Manage your internal organizational units including departments, branches, and teams."
-
-#: src/components/OrganizationalUnitTree.tsx
-msgid "Expand"
-msgstr "Expand"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "The residence title must remain valid after your contract start date."
@@ -248,16 +205,6 @@ msgstr "Notes"
 msgid "Upload front and back as separate files if available."
 msgstr "Upload front and back as separate files if available."
 
-#: src/pages/Employees/EmployeeEdit.tsx
-#: src/pages/Sites/SiteCreate.tsx
-#: src/pages/Sites/SiteEdit.tsx
-msgid "The domain assignment options could not be loaded."
-msgstr "The domain assignment options could not be loaded."
-
-#: src/components/OrganizationalUnitTree.tsx
-msgid "Organizational structure"
-msgstr "Organizational structure"
-
 #: src/pages/SourcePage.tsx
 msgid "SecPal is licensed under AGPL-3.0-or-later with additional SecPal attribution terms under AGPLv3 section 7(b) and section 7(c). Appropriate legal notices for unmodified SecPal deployments must preserve the attribution notice \"Powered by SecPal\". Modified versions should use \"Based on SecPal\" and must not imply endorsement by the SecPal project maintainers."
 msgstr "SecPal is licensed under AGPL-3.0-or-later with additional SecPal attribution terms under AGPLv3 section 7(b) and section 7(c). Appropriate legal notices for unmodified SecPal deployments must preserve the attribution notice \"Powered by SecPal\". Modified versions should use \"Based on SecPal\" and must not imply endorsement by the SecPal project maintainers."
@@ -276,10 +223,12 @@ msgstr "A valid residence title without employment authorization cannot be accep
 
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
 #: src/pages/Onboarding/OnboardingWizard.tsx
-#: src/pages/Organization/OrganizationPage.test.tsx
-#: src/pages/Organization/OrganizationPage.tsx
 msgid "No"
 msgstr "No"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "No employment periods are visible."
+msgstr "No employment periods are visible."
 
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Last name"
@@ -302,17 +251,9 @@ msgstr "Find a recipient"
 msgid "Verification method"
 msgstr "Verification method"
 
-#: src/pages/ActivityLog/ActivityLogList.tsx
-msgid "Global"
-msgstr "Global"
-
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Confirm with your authenticator app or one recovery code to disable MFA for this account."
 msgstr "Confirm with your authenticator app or one recovery code to disable MFA for this account."
-
-#: src/pages/Customers/CustomerCreate.tsx
-msgid "Each establishment can only be assigned once."
-msgstr "Each establishment can only be assigned once."
 
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
 msgid "Previous Residences"
@@ -341,18 +282,13 @@ msgstr "Ask me each time"
 msgid "Passport"
 msgstr "Passport"
 
-#: src/components/OrganizationalUnitTree.tsx
-msgid "No Organizational Units"
-msgstr "No Organizational Units"
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "This onboarding step uses a schema we cannot render yet."
 msgstr "This onboarding step uses a schema we cannot render yet."
 
-#: src/components/OrganizationalUnitFormDialog.test.tsx
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "A legally independent person or organization that can enter into contracts in its own name, employ staff, and incur liabilities, such as a GmbH or GmbH & Co. KG."
-msgstr "A legally independent person or organization that can enter into contracts in its own name, employ staff, and incur liabilities, such as a GmbH or GmbH & Co. KG."
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Banking"
+msgstr "Banking"
 
 #: src/components/AddressAutocompleteFields.tsx
 msgid "No address suggestions found."
@@ -374,6 +310,10 @@ msgstr "The contractual employment start is unavailable. Please contact HR."
 msgid "Failed to delete file"
 msgstr "Failed to delete file"
 
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Future period"
+msgstr "Future period"
+
 #: src/components/AddressAutocompleteFields.tsx
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Onboarding/onboardingResidentialAddressHistory.ts
@@ -385,21 +325,17 @@ msgstr "City"
 msgid "Laravel backend used by SecPal deployments for API and business logic."
 msgstr "Laravel backend used by SecPal deployments for API and business logic."
 
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "Failed to update BWR status"
-msgstr "Failed to update BWR status"
-
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Edit email"
 msgstr "Edit email"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Creating organizational units is not possible while offline. Please reconnect to make changes."
-msgstr "Creating organizational units is not possible while offline. Please reconnect to make changes."
-
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Site Number:"
 msgstr "Site Number:"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Applicable contract terms"
+msgstr "Applicable contract terms"
 
 #. placeholder {0}: customer.name
 #. placeholder {0}: employee.full_name
@@ -414,14 +350,6 @@ msgstr "View {0}"
 #: src/pages/Customers/CustomersPage.tsx
 msgid "Showing <0>{0}</0> to <1>{1}</1> of <2>{2}</2> customers"
 msgstr "Showing <0>{0}</0> to <1>{1}</1> of <2>{2}</2> customers"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Configure which rank range this user can view. Leave empty or set to 0 to see only non-leadership employees (Guards)."
-msgstr "Configure which rank range this user can view. Leave empty or set to 0 to see only non-leadership employees (Guards)."
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Editing organizational units is not possible while offline. Please reconnect to make changes."
-msgstr "Editing organizational units is not possible while offline. Please reconnect to make changes."
 
 #: src/pages/Employees/EmployeeDetail.tsx
 #: src/pages/Employees/EmployeeEdit.tsx
@@ -439,10 +367,6 @@ msgstr "Failed to upload file"
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Your residence history does not cover the required period yet. Add previous addresses or move your “Living there since” date further back."
 msgstr "Your residence history does not cover the required period yet. Add previous addresses or move your “Living there since” date further back."
-
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "BWR status updated."
-msgstr "BWR status updated."
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "HR will still require these documents for the Bewacherregister registration."
@@ -476,17 +400,17 @@ msgstr "Emergency Contact Phone"
 msgid "Customer Name"
 msgstr "Customer Name"
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Dispute"
+msgstr "Dispute"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Employment periods are unavailable."
+msgstr "Employment periods are unavailable."
+
 #: src/pages/Login.tsx
 msgid "Your verification session expired. Please log in again."
 msgstr "Your verification session expired. Please log in again."
-
-#: src/components/OrganizationalUnitPicker.tsx
-msgid "All Units"
-msgstr "All Units"
-
-#: src/components/OrganizationalUnitTree.tsx
-msgid "Add child"
-msgstr "Add child"
 
 #: src/pages/Employees/EmployeeEdit.tsx
 msgid "Loading employee form"
@@ -505,17 +429,9 @@ msgstr "Site not found"
 msgid "Additional validation messages from the server"
 msgstr "Additional validation messages from the server"
 
-#: src/lib/organizationalUnitUtils.ts
-msgid "Department"
-msgstr "Department"
-
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Employee Number"
 msgstr "Employee Number"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "By default (unchecked), users cannot see or edit their own employee record. This prevents self-manipulation of salary, rank, etc. Check this box only if you want this user to access their own HR data."
-msgstr "By default (unchecked), users cannot see or edit their own employee record. This prevents self-manipulation of salary, rank, etc. Check this box only if you want this user to access their own HR data."
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Failed to complete MFA action."
@@ -530,10 +446,6 @@ msgstr "Imprint"
 #: src/pages/AccessAdministration/AccessGrantForm.tsx
 msgid "Recipient membership"
 msgstr "Recipient membership"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "The new unit will be created under this parent."
-msgstr "The new unit will be created under this parent."
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "You can continue now and upload your documents later."
@@ -555,10 +467,6 @@ msgstr "SecPal – A guard’s best friend"
 msgid "Use an existing account"
 msgstr "Use an existing account"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Type is required"
-msgstr "Type is required"
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Onboarding step navigation"
 msgstr "Onboarding step navigation"
@@ -567,6 +475,10 @@ msgstr "Onboarding step navigation"
 #: src/pages/Identity/OperationFeedback.tsx
 msgid "This operation is unavailable."
 msgstr "This operation is unavailable."
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Agreed expiry (UTC)"
+msgstr "Agreed expiry (UTC)"
 
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "Enter your instance URL"
@@ -585,10 +497,10 @@ msgstr "Local contact name {number}"
 msgid "Access updated."
 msgstr "Access updated."
 
-#: src/components/OrganizationalUnitTree.tsx
 #: src/components/RouteGuardState.tsx
 #: src/pages/Customers/CustomerEdit.tsx
 #: src/pages/Login.tsx
+#: src/pages/Organization/OrganizationPage.tsx
 msgid "Retry"
 msgstr "Retry"
 
@@ -600,10 +512,6 @@ msgstr "Failed to update site"
 #: src/pages/Employees/EmployeeEdit.tsx
 msgid "Personal Information"
 msgstr "Personal Information"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Parent Unit"
-msgstr "Parent Unit"
 
 #: src/ui/sidebar.tsx
 msgid "Toggle Sidebar"
@@ -617,9 +525,9 @@ msgstr "Search customers..."
 msgid "Loading customers table"
 msgstr "Loading customers table"
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Invalid combination: No employees will be visible with this range."
-msgstr "Invalid combination: No employees will be visible with this range."
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "A confirmed employment end requires a separate evidenced decision."
+msgstr "A confirmed employment end requires a separate evidenced decision."
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Search and select one nationality."
@@ -633,7 +541,6 @@ msgstr "Qualifications"
 msgid "Edit Emergency Contacts"
 msgstr "Edit Emergency Contacts"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
 #: src/pages/Customers/CustomersPage.tsx
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
@@ -650,17 +557,9 @@ msgstr "Name"
 msgid "Notifications Enabled"
 msgstr "Notifications Enabled"
 
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Select new parent"
-msgstr "Select new parent"
-
 #: src/pages/Identity/InvitationIssuePage.tsx
 msgid "Prepare another invitation"
 msgstr "Prepare another invitation"
-
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Failed"
-msgstr "Failed"
 
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Failed to confirm onboarding"
@@ -683,23 +582,19 @@ msgstr "SecPal could not switch instances. Please try again."
 msgid "This deployment does not currently publish browser Web Push. Keep HTTPS, the selected deployment domain, and same-origin service-worker hosting aligned before rollout."
 msgstr "This deployment does not currently publish browser Web Push. Keep HTTPS, the selected deployment domain, and same-origin service-worker hosting aligned before rollout."
 
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Inspect period"
+msgstr "Inspect period"
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Identity Document Upload"
 msgstr "Identity Document Upload"
-
-#: src/lib/organizationalUnitUtils.ts
-msgid "Company"
-msgstr "Company"
 
 #: src/pages/Customers/CustomersPage.tsx
 #: src/pages/Employees/EmployeeList.tsx
 #: src/pages/Sites/SitesPage.tsx
 msgid "Actions"
 msgstr "Actions"
-
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Terminate this employee?"
-msgstr "Terminate this employee?"
 
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 msgid "OpenTimestamp Confirmed"
@@ -715,23 +610,11 @@ msgstr "A new version of SecPal is available."
 msgid "Date of Birth"
 msgstr "Date of Birth"
 
-#: src/pages/Employees/EmployeeCreate.tsx
-msgid "Send Onboarding Invitation"
-msgstr "Send Onboarding Invitation"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Name is required"
-msgstr "Name is required"
-
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Enter a label for this passkey."
 msgstr "Enter a label for this passkey."
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Maximum Assignable Rank"
-msgstr "Maximum Assignable Rank"
-
-#: src/components/DomainAssignmentFields.tsx
+#: src/components/SiteAssignmentFields.tsx
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/AccessAdministration/AccessGrantForm.tsx
 #: src/pages/Customers/CustomerDetail.tsx
@@ -740,13 +623,10 @@ msgstr "Maximum Assignable Rank"
 msgid "Customer"
 msgstr "Customer"
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "User cannot assign OR remove ANY rank (prevents privilege escalation)."
-msgstr "User cannot assign OR remove ANY rank (prevents privilege escalation)."
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Update the organizational unit details."
-msgstr "Update the organizational unit details."
+#: src/components/CustomerEstablishmentFields.tsx
+#: src/components/SiteAssignmentFields.tsx
+msgid "Current establishment"
+msgstr "Current establishment"
 
 #: src/pages/Employees/EmployeeEdit.tsx
 msgid "Error Updating Employee"
@@ -780,25 +660,34 @@ msgstr "Refresh data"
 msgid "A server error occurred. Please try again later or contact support if the problem persists."
 msgstr "A server error occurred. Please try again later or contact support if the problem persists."
 
-#: src/lib/organizationalUnitUtils.ts
-msgid "Custom"
-msgstr "Custom"
-
 #: src/pages/Identity/InvitationIssuePage.tsx
 msgid "Employee identifier (optional)"
 msgstr "Employee identifier (optional)"
 
-#: src/pages/ActivityLog/ActivityLogList.tsx
-msgid "Filter by organizational unit"
-msgstr "Filter by organizational unit"
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Schedule establishment transfer"
+msgstr "Schedule establishment transfer"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Add employment period"
+msgstr "Add employment period"
 
 #: src/pages/Identity/InvitationIssuePage.tsx
 msgid "Check the Employee identifier and planned grants against your current access."
 msgstr "Check the Employee identifier and planned grants against your current access."
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "No documents are visible."
+msgstr "No documents are visible."
+
 #: src/pages/SourcePage.tsx
 msgid "SecPal/frontend issues"
 msgstr "SecPal/frontend issues"
+
+#: src/components/SiteAssignmentFields.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "No active establishments are visible."
+msgstr "No active establishments are visible."
 
 #: src/pages/SourcePage.tsx
 msgid "Android Capacitor wrapper that reuses the shared frontend build and adds native Android-specific code."
@@ -808,7 +697,6 @@ msgstr "Android Capacitor wrapper that reuses the shared frontend build and adds
 msgid "The selected instance could not be checked."
 msgstr "The selected instance could not be checked."
 
-#: src/pages/Customers/CustomerCreate.tsx
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "Establishments and local contacts"
@@ -834,7 +722,6 @@ msgstr "Set up MFA"
 msgid "Employee #"
 msgstr "Employee #"
 
-#: src/pages/Employees/EmployeeBwrPanel.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Bewacherregister"
 msgstr "Bewacherregister"
@@ -842,10 +729,6 @@ msgstr "Bewacherregister"
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "If the address is eligible, you will receive a password reset link."
 msgstr "If the address is eligible, you will receive a password reset link."
-
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "BWR submission date saved."
-msgstr "BWR submission date saved."
 
 #: src/components/NotificationPermissionPrompt.tsx
 msgid "Failed to enable notifications"
@@ -880,11 +763,7 @@ msgstr "This is a test notification from SecPal"
 msgid "Issue tracker"
 msgstr "Issue tracker"
 
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Select a new parent for this organizational unit."
-msgstr "Select a new parent for this organizational unit."
-
-#: src/pages/Employees/EmployeeCreate.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
 msgid "Contract Type"
 msgstr "Contract Type"
 
@@ -903,10 +782,6 @@ msgstr "Residence title type"
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Before you begin"
 msgstr "Before you begin"
-
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Make root unit (no parent)"
-msgstr "Make root unit (no parent)"
 
 #: src/components/application-layout.tsx
 msgid "SecPal"
@@ -945,16 +820,6 @@ msgstr "Select each establishment once."
 msgid "Email address"
 msgstr "Email address"
 
-#: src/components/OrganizationalUnitFormDialog.test.tsx
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "An operating unit of a legal entity, such as a branch, that can be managed independently in organizational, administrative, and economic terms without being legally independent itself."
-msgstr "An operating unit of a legal entity, such as a branch, that can be managed independently in organizational, administrative, and economic terms without being legally independent itself."
-
-#: src/components/OrganizationalUnitTree.tsx
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "Not assignable"
-msgstr "Not assignable"
-
 #: src/pages/Customers/CustomersPage.tsx
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Customer Number"
@@ -973,6 +838,10 @@ msgstr "Android runtime information is unavailable."
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "No results found"
 msgstr "No results found"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Monthly hours"
+msgstr "Monthly hours"
 
 #: src/pages/Onboarding/onboardingResidentialAddressHistory.ts
 msgid "Enter your Bewacher ID or indicate that you do not know it."
@@ -994,11 +863,6 @@ msgstr "Failed to load employee"
 msgid "Failed to load MFA status."
 msgstr "Failed to load MFA status."
 
-#: src/components/OrganizationalUnitFormDialog.test.tsx
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Help for {label}"
-msgstr "Help for {label}"
-
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "First page"
 msgstr "First page"
@@ -1019,10 +883,6 @@ msgstr "Your current answers will be saved as a draft before the first file uplo
 msgid "This field"
 msgstr "This field"
 
-#: src/pages/Customers/CustomerCreate.tsx
-msgid "Select a legal entity and at least one establishment."
-msgstr "Select a legal entity and at least one establishment."
-
 #: src/pages/Sites/SiteDetail.tsx
 #: src/pages/Sites/SiteEdit.tsx
 msgid "Failed to load site"
@@ -1032,21 +892,17 @@ msgstr "Failed to load site"
 msgid "Login form"
 msgstr "Login form"
 
-#: src/pages/Employees/EmployeeCreate.tsx
-msgid "Pre-Contract is the only status that allows onboarding invitations."
-msgstr "Pre-Contract is the only status that allows onboarding invitations."
-
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Valid From"
 msgstr "Valid From"
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Untitled document"
+msgstr "Untitled document"
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Document uploads are only shown where a specific document is required for the current onboarding step."
 msgstr "Document uploads are only shown where a specific document is required for the current onboarding step."
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Minimum Assignable Rank"
-msgstr "Minimum Assignable Rank"
 
 #: src/pages/SourcePage.tsx
 msgid "React/TypeScript frontend for the running SecPal web application."
@@ -1072,6 +928,10 @@ msgstr "Page Not Found"
 msgid "Address autocomplete request failed."
 msgstr "Address autocomplete request failed."
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Documents are unavailable."
+msgstr "Documents are unavailable."
+
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Emergency Contact Name"
@@ -1086,7 +946,7 @@ msgstr "Enter the instance URL you received from your supervisor."
 msgid "House Number"
 msgstr "House Number"
 
-#: src/pages/Employees/EmployeeCreate.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
 msgid "Full Time"
 msgstr "Full Time"
 
@@ -1096,16 +956,18 @@ msgstr "Full Time"
 msgid "My profile"
 msgstr "My profile"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "e.g., Berlin Branch"
-msgstr "e.g., Berlin Branch"
+#: src/components/SiteAssignmentFields.tsx
+msgid "Select customer"
+msgstr "Select customer"
 
-#: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Employees/EmployeeEdit.tsx
-#: src/pages/Sites/SiteCreate.tsx
-#: src/pages/Sites/SiteEdit.tsx
-msgid "Legal entity is required"
-msgstr "Legal entity is required"
+#: src/components/SiteAssignmentFields.tsx
+#: src/pages/Customers/CustomerEdit.tsx
+msgid "Establishment options are unavailable."
+msgstr "Establishment options are unavailable."
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Loading establishment assignment…"
+msgstr "Loading establishment assignment…"
 
 #: src/pages/Employees/EmployeeList.tsx
 msgid "Loading employees table"
@@ -1128,12 +990,6 @@ msgstr "Failed to change language. Please try again."
 msgid "Would you like to upload your identity document now?"
 msgstr "Would you like to upload your identity document now?"
 
-#: src/pages/Employees/EmployeeDetail.tsx
-#: src/pages/Employees/EmployeeList.tsx
-#: src/pages/Employees/EmployeeManagementLevelField.tsx
-msgid "ML"
-msgstr "ML"
-
 #: src/components/PublicRouteLoader.tsx
 msgid "Loading page"
 msgstr "Loading page"
@@ -1146,22 +1002,9 @@ msgstr "Regenerate codes"
 msgid "Please upload your passport (PDF, JPG, JPEG, PNG; max. 10 MB)."
 msgstr "Please upload your passport (PDF, JPG, JPEG, PNG; max. 10 MB)."
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "No documents uploaded"
-msgstr "No documents uploaded"
-
 #: src/pages/Onboarding/OnboardingSubmitted.tsx
 msgid "You do not need to take further action right now. If we need anything else, we will contact you directly."
 msgstr "You do not need to take further action right now. If we need anything else, we will contact you directly."
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Lowest rank number the user can view (1 = CEO, higher numbers = lower positions). Range: 1-255"
-msgstr "Lowest rank number the user can view (1 = CEO, higher numbers = lower positions). Range: 1-255"
-
-#: src/pages/Customers/CustomerDetail.tsx
-#: src/pages/Customers/CustomerEdit.tsx
-msgid "Some establishment details could not be loaded."
-msgstr "Some establishment details could not be loaded."
 
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "Revoke access"
@@ -1189,10 +1032,9 @@ msgstr "Use a two-letter country code in uppercase, for example DE."
 msgid "New Customer"
 msgstr "New Customer"
 
-#: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Employees/EmployeeEdit.tsx
-msgid "Employment Details"
-msgstr "Employment Details"
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "This document is unavailable for download."
+msgstr "This document is unavailable for download."
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Failed to confirm MFA enrollment."
@@ -1202,16 +1044,10 @@ msgstr "Failed to confirm MFA enrollment."
 msgid "Instance URL"
 msgstr "Instance URL"
 
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-#: src/components/OrganizationalUnitTree.tsx
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Delete"
 msgstr "Delete"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Allow user to view/edit their own HR data"
-msgstr "Allow user to view/edit their own HR data"
 
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "Checking recipient access…"
@@ -1220,10 +1056,6 @@ msgstr "Checking recipient access…"
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Create your account"
 msgstr "Create your account"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Minimum Viewable Rank"
-msgstr "Minimum Viewable Rank"
 
 #: src/pages/Onboarding/onboardingResidentialAddressHistory.ts
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
@@ -1242,7 +1074,6 @@ msgstr "Loading sites table"
 msgid "Required documents for this step"
 msgstr "Required documents for this step"
 
-#: src/pages/Employees/EmployeeBwrPanel.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Not registered"
 msgstr "Not registered"
@@ -1251,11 +1082,10 @@ msgstr "Not registered"
 msgid "View activity log information and verification status"
 msgstr "View activity log information and verification status"
 
-#: src/pages/Employees/EmployeeCreate.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
 msgid "Part Time"
 msgstr "Part Time"
 
-#: src/pages/Organization/OrganizationPage.tsx
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Created"
 msgstr "Created"
@@ -1272,31 +1102,23 @@ msgstr "System"
 msgid "Previous Hash"
 msgstr "Previous Hash"
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Step 3: Self-access control"
-msgstr "Step 3: Self-access control"
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Request download"
+msgstr "Request download"
+
+#: src/pages/Organization/OrganizationPage.tsx
+msgid "Closed"
+msgstr "Closed"
 
 #: src/components/application-layout.tsx
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "Access administration"
 msgstr "Access administration"
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Step 1: Configure viewing permissions"
-msgstr "Step 1: Configure viewing permissions"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Maximum Viewable Rank"
-msgstr "Maximum Viewable Rank"
-
 #: src/pages/Onboarding/OnboardingSubmitted.tsx
 msgid "Thank you for submitting your onboarding information. Our HR team will review your details."
 msgstr "Thank you for submitting your onboarding information. Our HR team will review your details."
 
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-#: src/components/MoveOrganizationalUnitDialog.tsx
-#: src/components/OrganizationalUnitFormDialog.tsx
-#: src/components/ScopeAssignmentForm.tsx
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/Customers/CustomerCreate.tsx
 #: src/pages/Customers/CustomerDetail.tsx
@@ -1305,6 +1127,7 @@ msgstr "Thank you for submitting your onboarding information. Our HR team will r
 #: src/pages/Employees/EmployeeCreate.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
 #: src/pages/Employees/EmployeeEdit.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
 #: src/pages/Login.tsx
 #: src/pages/Settings/SettingsPage.tsx
 #: src/pages/Sites/SiteCreate.tsx
@@ -1312,11 +1135,6 @@ msgstr "Thank you for submitting your onboarding information. Our HR team will r
 #: src/pages/Sites/SiteEdit.tsx
 msgid "Cancel"
 msgstr "Cancel"
-
-#: src/components/DomainAssignmentFields.tsx
-#: src/pages/Customers/CustomerCreate.tsx
-msgid "Failed to load establishments"
-msgstr "Failed to load establishments"
 
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "Assignments are unavailable."
@@ -1354,6 +1172,10 @@ msgstr "SecPal locked the local encrypted vault on this device. Unlock to restor
 msgid "Enable Notifications"
 msgstr "Enable Notifications"
 
+#: src/components/SiteAssignmentFields.tsx
+msgid "No eligible customers are visible for this establishment."
+msgstr "No eligible customers are visible for this establishment."
+
 #: src/components/RouteGuardState.tsx
 msgid "Send verification email again"
 msgstr "Send verification email again"
@@ -1367,9 +1189,9 @@ msgstr "Back to Employees"
 msgid "The provided credentials are incorrect."
 msgstr "The provided credentials are incorrect."
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Edit Organizational Scope"
-msgstr "Edit Organizational Scope"
+#: src/pages/Organization/OrganizationPage.tsx
+msgid "Establishments are unavailable."
+msgstr "Establishments are unavailable."
 
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
@@ -1399,6 +1221,14 @@ msgstr "Failed to load sites"
 #: src/pages/Login.tsx
 msgid "Signing in with passkey..."
 msgstr "Signing in with passkey..."
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Enter a valid UTC date and time."
+msgstr "Enter a valid UTC date and time."
+
+#: src/pages/Customers/CustomerEdit.tsx
+msgid "Customer details"
+msgstr "Customer details"
 
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Edit Email"
@@ -1447,15 +1277,10 @@ msgstr "Site"
 msgid "Are you sure you want to delete \"{0}\"? This action cannot be undone."
 msgstr "Are you sure you want to delete \"{0}\"? This action cannot be undone."
 
-#: src/components/DeleteOrganizationalUnitDialog.tsx
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Deleting..."
 msgstr "Deleting..."
-
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-msgid "This unit has {childCount} child unit(s). Please delete or move the child units before deleting this unit."
-msgstr "This unit has {childCount} child unit(s). Please delete or move the child units before deleting this unit."
 
 #: src/components/OfflineIndicator.tsx
 msgid "Some features may be limited. Your changes will sync when you're back online."
@@ -1485,17 +1310,11 @@ msgstr "Several employment periods could apply. Please contact HR."
 msgid "Coordinates"
 msgstr "Coordinates"
 
-#: src/components/OrganizationalUnitTree.tsx
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
-#: src/pages/Organization/OrganizationPage.tsx
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Edit"
 msgstr "Edit"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Name must be at most 255 characters"
-msgstr "Name must be at most 255 characters"
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Review the passkeys currently enrolled for this account."
@@ -1513,7 +1332,6 @@ msgstr "Loading login"
 msgid "Enter the expiry date if the residence title is limited."
 msgstr "Enter the expiry date if the residence title is limited."
 
-#: src/components/OrganizationalUnitTree.tsx
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/Customers/CustomerCreate.tsx
 #: src/pages/Customers/CustomerDetail.tsx
@@ -1523,7 +1341,6 @@ msgstr "Enter the expiry date if the residence title is limited."
 #: src/pages/Employees/EmployeeDetail.tsx
 #: src/pages/Employees/EmployeeList.tsx
 #: src/pages/Employees/useEmployeeStatusSelectItems.ts
-#: src/pages/Organization/OrganizationPage.tsx
 #: src/pages/Sites/SiteDetail.tsx
 #: src/pages/Sites/SitesPage.tsx
 msgid "Active"
@@ -1570,6 +1387,10 @@ msgstr "This recipient is no longer available."
 msgid "Delete Customer"
 msgstr "Delete Customer"
 
+#: src/pages/Organization/OrganizationPage.tsx
+msgid "No establishments are visible."
+msgstr "No establishments are visible."
+
 #: src/pages/Employees/EmployeeDetail.tsx
 #: src/pages/Employees/EmployeeList.tsx
 msgid "Employee"
@@ -1597,10 +1418,6 @@ msgstr "Page {0} of {1}"
 msgid "Select residence title"
 msgstr "Select residence title"
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Activate"
-msgstr "Activate"
-
 #: src/pages/SourcePage.tsx
 msgid "Address reference data"
 msgstr "Address reference data"
@@ -1609,17 +1426,9 @@ msgstr "Address reference data"
 msgid "The deployed API source includes the address data source and complete method of alterations in docs/ADDRESS_DATA.md."
 msgstr "The deployed API source includes the address data source and complete method of alterations in docs/ADDRESS_DATA.md."
 
-#: src/pages/Customers/CustomerDetail.tsx
-msgid "This customer requires a Legal Entity assignment."
-msgstr "This customer requires a Legal Entity assignment."
-
-#: src/components/DomainAssignmentFields.tsx
-msgid "Select customer..."
-msgstr "Select customer..."
-
-#: src/components/OrganizationalUnitTree.tsx
-msgid "My Organization"
-msgstr "My Organization"
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Identity document"
+msgstr "Identity document"
 
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/Employees/EmployeeBwrPanel.tsx
@@ -1634,14 +1443,6 @@ msgstr "Corresponding source repositories"
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Failed to delete site"
 msgstr "Failed to delete site"
-
-#: src/lib/organizationalUnitUtils.ts
-msgid "Holding"
-msgstr "Holding"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Validation Error"
-msgstr "Validation Error"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Required information"
@@ -1663,10 +1464,6 @@ msgstr "My invitation asks me to verify an Employee record"
 msgid "Invite someone"
 msgstr "Invite someone"
 
-#: src/pages/Customers/CustomerCreate.tsx
-msgid "The customer was created, but its establishment assignments could not be completed. Review and save the assignments again."
-msgstr "The customer was created, but its establishment assignments could not be completed. Review and save the assignments again."
-
 #: src/components/MembershipAccess.tsx
 msgid "Open workspace"
 msgstr "Open workspace"
@@ -1678,10 +1475,6 @@ msgstr "Role"
 #: src/components/MembershipAccess.tsx
 msgid "Choose a workspace"
 msgstr "Choose a workspace"
-
-#: src/pages/Employees/EmployeeList.tsx
-msgid "Assignment names could not be loaded"
-msgstr "Assignment names could not be loaded"
 
 #: src/components/EncryptionProgress.tsx
 msgid "Encrypting files..."
@@ -1700,20 +1493,12 @@ msgid "Confirm Onboarding"
 msgstr "Confirm Onboarding"
 
 #: src/pages/Employees/EmployeeCreate.tsx
-msgid "Contract start date is required"
-msgstr "Contract start date is required"
-
-#: src/pages/Employees/EmployeeCreate.tsx
 msgid "Date of birth must be in the past"
 msgstr "Date of birth must be in the past"
 
 #: src/AuthenticatedApp.tsx
 msgid "SecPal – operations software for German private security services."
 msgstr "SecPal – operations software for German private security services."
-
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "Select an organizational unit to view details"
-msgstr "Select an organizational unit to view details"
 
 #. placeholder {0}: index + 1
 #: src/pages/Onboarding/onboardingResidentialAddressHistory.ts
@@ -1733,6 +1518,10 @@ msgstr "Employees"
 msgid "Passkey sign-in timed out. Please try again."
 msgstr "Passkey sign-in timed out. Please try again."
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Qualification"
+msgstr "Qualification"
+
 #: src/pages/Login.tsx
 msgid "An unexpected MFA verification error occurred. Please try logging in again."
 msgstr "An unexpected MFA verification error occurred. Please try logging in again."
@@ -1741,29 +1530,21 @@ msgstr "An unexpected MFA verification error occurred. Please try logging in aga
 msgid "Invalid date. Please use format {format}"
 msgstr "Invalid date. Please use format {format}"
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Onboarding"
+msgstr "Onboarding"
+
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
 msgid "Bewacher ID"
 msgstr "Bewacher ID"
-
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Invitation Requested"
-msgstr "Invitation Requested"
 
 #: src/pages/Login.tsx
 msgid "MFA verification failed. Please check your code."
 msgstr "MFA verification failed. Please check your code."
 
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "Close detail panel"
-msgstr "Close detail panel"
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Uploading..."
 msgstr "Uploading..."
-
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-msgid "Child units must be deleted or reassigned to a different parent before this organizational unit can be removed."
-msgstr "Child units must be deleted or reassigned to a different parent before this organizational unit can be removed."
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Not enabled"
@@ -1778,30 +1559,30 @@ msgstr "Activity Logs"
 msgid "Link an authorized Employee record or add at least one planned access grant."
 msgstr "Link an authorized Employee record or add at least one planned access grant."
 
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "Save BWR Submission Date"
-msgstr "Save BWR Submission Date"
+#: src/pages/Customers/CustomerDetail.tsx
+msgid "Establishment contacts are unavailable."
+msgstr "Establishment contacts are unavailable."
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Banking Details"
 msgstr "Banking Details"
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Sent"
-msgstr "Sent"
-
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Scan this QR code with your authenticator app, or enter the setup key manually, then confirm the current code to enable MFA."
 msgstr "Scan this QR code with your authenticator app, or enter the setup key manually, then confirm the current code to enable MFA."
+
+#: src/pages/Employees/EmployeeBwrPanel.tsx
+msgid "Bewacher-ID"
+msgstr "Bewacher-ID"
 
 #: src/pages/Identity/EmailChangePage.tsx
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Authenticator app"
 msgstr "Authenticator app"
 
-#: src/components/OrganizationalUnitTree.tsx
-msgid "Collapse"
-msgstr "Collapse"
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Loading available options…"
+msgstr "Loading available options…"
 
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Sites/SiteDetail.tsx
@@ -1816,10 +1597,6 @@ msgstr "Your onboarding state changed on the server while you were editing. The 
 msgid "Local contact"
 msgstr "Local contact"
 
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "New parent"
-msgstr "New parent"
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Please use the required format ({actualPattern})."
 msgstr "Please use the required format ({actualPattern})."
@@ -1827,10 +1604,6 @@ msgstr "Please use the required format ({actualPattern})."
 #: src/pages/Employees/EmployeeAddressFields.tsx
 msgid "Address Supplement"
 msgstr "Address Supplement"
-
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "Failed to save the BWR submission date"
-msgstr "Failed to save the BWR submission date"
 
 #: src/pages/Customers/CustomerCreate.tsx
 #: src/pages/Employees/EmployeeCreate.tsx
@@ -1841,10 +1614,6 @@ msgstr "Creating..."
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Manual setup key"
 msgstr "Manual setup key"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Which rank range can this user ASSIGN or REMOVE?"
-msgstr "Which rank range can this user ASSIGN or REMOVE?"
 
 #: src/pages/Identity/OperationFeedback.tsx
 msgid "Check the information you entered and try again."
@@ -1862,11 +1631,10 @@ msgstr "Failed to prepare MFA enrollment."
 msgid "Select an option"
 msgstr "Select an option"
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Failed to save scope assignment."
-msgstr "Failed to save scope assignment."
+#: src/pages/Employees/EmployeeDetail.tsx
+msgid "Employment"
+msgstr "Employment"
 
-#: src/components/ScopeAssignmentForm.tsx
 #: src/pages/ActivityLog/ActivityLogList.tsx
 #: src/pages/Customers/CustomersPage.tsx
 #: src/pages/Employees/EmployeeList.tsx
@@ -1874,10 +1642,6 @@ msgstr "Failed to save scope assignment."
 #: src/pages/Sites/SitesPage.tsx
 msgid "Next"
 msgstr "Next"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Create"
-msgstr "Create"
 
 #: src/components/RouteGuardState.tsx
 msgid "Show app"
@@ -1899,10 +1663,6 @@ msgstr "Failed to create customer"
 msgid "Home"
 msgstr "Home"
 
-#: src/components/OrganizationalUnitPicker.tsx
-msgid "Select organizational unit"
-msgstr "Select organizational unit"
-
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Back to Sites"
 msgstr "Back to Sites"
@@ -1914,10 +1674,6 @@ msgstr "Anyone with one of these recovery codes can bypass your authenticator ap
 #: src/pages/Employees/EmployeeBwrPanel.tsx
 msgid "BWR Submission Date"
 msgstr "BWR Submission Date"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Lowest rank number the user can assign (1 = CEO, higher numbers = lower positions). Range: 1-255"
-msgstr "Lowest rank number the user can assign (1 = CEO, higher numbers = lower positions). Range: 1-255"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "File uploaded successfully."
@@ -1936,7 +1692,6 @@ msgstr "Failed to load customer"
 msgid "Remove passkey"
 msgstr "Remove passkey"
 
-#: src/components/ScopeAssignmentForm.tsx
 #: src/pages/SourcePage.tsx
 msgid "Back"
 msgstr "Back"
@@ -1949,17 +1704,9 @@ msgstr "Refresh activity logs"
 msgid "Choose your preferred language for the application."
 msgstr "Choose your preferred language for the application."
 
-#: src/pages/ActivityLog/ActivityLogList.tsx
-msgid "All units"
-msgstr "All units"
-
 #: src/pages/Identity/EmailChangePage.tsx
 msgid "Back to profile"
 msgstr "Back to profile"
-
-#: src/pages/Customers/CustomerEdit.tsx
-msgid "Legal-entity master data"
-msgstr "Legal-entity master data"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Upload File"
@@ -1969,24 +1716,24 @@ msgstr "Upload File"
 msgid "Planned"
 msgstr "Planned"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Controls whether this unit can receive new operational assignments."
-msgstr "Controls whether this unit can receive new operational assignments."
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Past period"
+msgstr "Past period"
 
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-msgid "Cannot Delete \"{unitName}\""
-msgstr "Cannot Delete \"{unitName}\""
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Open ended"
+msgstr "Open ended"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
+#. placeholder {0}: formatDateTime(terms.value.effective_from, i18n.locale)
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Effective from {0}"
+msgstr "Effective from {0}"
+
 #: src/pages/Customers/CustomerEdit.tsx
 #: src/pages/Employees/EmployeeEdit.tsx
 #: src/pages/Sites/SiteEdit.tsx
 msgid "Save Changes"
 msgstr "Save Changes"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "The type determines the unit's role in the hierarchy."
-msgstr "The type determines the unit's role in the hierarchy."
 
 #: src/components/NotificationPreferences.tsx
 msgid "Browser Notifications"
@@ -2008,10 +1755,6 @@ msgstr "Are you sure you want to delete this site? This action cannot be undone.
 msgid "Create Site"
 msgstr "Create Site"
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Step 2: Configure assignment permissions"
-msgstr "Step 2: Configure assignment permissions"
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Identity card"
 msgstr "Identity card"
@@ -2032,10 +1775,6 @@ msgstr "Turn on notifications for this signed-in browser on the current SecPal d
 msgid "Showing <0>{0}</0> to <1>{1}</1> of <2>{2}</2> sites"
 msgstr "Showing <0>{0}</0> to <1>{1}</1> of <2>{2}</2> sites"
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Created, but not sent"
-msgstr "Created, but not sent"
-
 #: src/components/VerificationDots.tsx
 msgid "OpenTimestamp"
 msgstr "OpenTimestamp"
@@ -2048,11 +1787,6 @@ msgstr "Loading customer details"
 msgid "Minimum Android version"
 msgstr "Minimum Android version"
 
-#: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Employees/EmployeeEdit.tsx
-msgid "Applicant / Pre-Contract / Active / On Leave / Terminated"
-msgstr "Applicant / Pre-Contract / Active / On Leave / Terminated"
-
 #: src/pages/SourcePage.tsx
 msgid "The source release links shown below point to the immutable corresponding source published for this deployment."
 msgstr "The source release links shown below point to the immutable corresponding source published for this deployment."
@@ -2063,9 +1797,9 @@ msgstr "The source release links shown below point to the immutable correspondin
 msgid "Step {0}: {1}"
 msgstr "Step {0}: {1}"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Assignable for new assignments"
-msgstr "Assignable for new assignments"
+#: src/components/SiteAssignmentFields.tsx
+msgid "Current customer"
+msgstr "Current customer"
 
 #: src/components/RouteGuardState.tsx
 msgid "SecPal signed you in as {email}, but this account cannot access the protected app until the email address is verified."
@@ -2086,7 +1820,6 @@ msgid "Contact"
 msgstr "Contact"
 
 #: src/components/CustomerEstablishmentFields.tsx
-#: src/components/DomainAssignmentFields.tsx
 msgid "Select establishment..."
 msgstr "Select establishment..."
 
@@ -2099,10 +1832,6 @@ msgstr "Applicant"
 #: src/components/MembershipAccess.tsx
 msgid "Workspace at sign-in"
 msgstr "Workspace at sign-in"
-
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "Add Child Unit"
-msgstr "Add Child Unit"
 
 #: src/components/AddressCountryField.tsx
 #: src/pages/Customers/CustomerDetail.tsx
@@ -2133,11 +1862,19 @@ msgstr "View"
 msgid "Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol."
 msgstr "Use at least 12 characters with uppercase and lowercase letters, a number, and a symbol."
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Tax"
+msgstr "Tax"
+
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Validity Period"
 msgstr "Validity Period"
 
-#: src/pages/Employees/EmployeeList.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Select evidence"
+msgstr "Select evidence"
+
+#: src/pages/Sites/SitesPage.tsx
 msgid "Unavailable"
 msgstr "Unavailable"
 
@@ -2149,17 +1886,9 @@ msgstr "Authenticator app QR code"
 msgid "Address data attribution"
 msgstr "Address data attribution"
 
-#: src/components/OrganizationalUnitTree.tsx
-msgid "Get started by creating your first organizational unit."
-msgstr "Get started by creating your first organizational unit."
-
 #: src/pages/SourcePage.tsx
 msgid "The exact deployed API source and alterations offer is currently unavailable."
 msgstr "The exact deployed API source and alterations offer is currently unavailable."
-
-#: src/pages/Customers/CustomerDetail.tsx
-msgid "Loading establishment details"
-msgstr "Loading establishment details"
 
 #: src/components/LoginLegalMenu.tsx
 msgid "Select language"
@@ -2182,10 +1911,6 @@ msgstr "Processing..."
 msgid "AGPL source offer for the SecPal components made available through this service."
 msgstr "AGPL source offer for the SecPal components made available through this service."
 
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "Saving BWR Submission Date..."
-msgstr "Saving BWR Submission Date..."
-
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Accept invitation"
 msgstr "Accept invitation"
@@ -2198,18 +1923,13 @@ msgstr "{sitesCount, plural, zero {This customer has no sites.} one {This custom
 msgid "Last Updated"
 msgstr "Last Updated"
 
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Moving..."
-msgstr "Moving..."
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Options are unavailable for this change."
+msgstr "Options are unavailable for this change."
 
 #: src/components/NotificationPreferences.tsx
 msgid "Category-specific notification preferences are not available yet. SecPal currently manages browser notifications at the browser and deployment level."
 msgstr "Category-specific notification preferences are not available yet. SecPal currently manages browser notifications at the browser and deployment level."
-
-#: src/pages/Sites/SiteCreate.tsx
-#: src/pages/Sites/SiteEdit.tsx
-msgid "Select an authorized legal entity, establishment, and customer."
-msgstr "Select an authorized legal entity, establishment, and customer."
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Try again"
@@ -2225,10 +1945,6 @@ msgstr "Welcome to SecPal"
 msgid "Pre-Contract"
 msgstr "Pre-Contract"
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Terminate"
-msgstr "Terminate"
-
 #: src/components/NotificationPreferences.tsx
 msgid "Browser notifications are enabled for this signed-in browser on this deployment. SecPal will deliver backend-backed notifications when this deployment publishes them."
 msgstr "Browser notifications are enabled for this signed-in browser on this deployment. SecPal will deliver backend-backed notifications when this deployment publishes them."
@@ -2237,10 +1953,19 @@ msgstr "Browser notifications are enabled for this signed-in browser on this dep
 msgid "Failed to update contact field."
 msgstr "Failed to update contact field."
 
+#: src/pages/Employees/EmployeeBwrPanel.tsx
+msgid "BWR Registration Date"
+msgstr "BWR Registration Date"
+
 #. placeholder {0}: passkeyPendingRemoval?.label
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Enter your current password to remove {0}."
 msgstr "Enter your current password to remove {0}."
+
+#: src/pages/Customers/CustomerDetail.tsx
+#: src/pages/Sites/SiteDetail.tsx
+msgid "Establishment details are unavailable."
+msgstr "Establishment details are unavailable."
 
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Loading site details"
@@ -2284,6 +2009,10 @@ msgstr "Contract"
 msgid "Add establishment"
 msgstr "Add establishment"
 
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Loading employment terms…"
+msgstr "Loading employment terms…"
+
 #: src/components/nav-user.tsx
 msgid "Lock app"
 msgstr "Lock app"
@@ -2305,11 +2034,13 @@ msgstr "Changing deployment domains, service-worker scope, site data, or signing
 msgid "Loading passkeys..."
 msgstr "Loading passkeys..."
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Agreement"
+msgstr "Agreement"
+
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
 #: src/pages/Onboarding/OnboardingWizard.tsx
-#: src/pages/Organization/OrganizationPage.test.tsx
-#: src/pages/Organization/OrganizationPage.tsx
 msgid "Yes"
 msgstr "Yes"
 
@@ -2356,6 +2087,14 @@ msgstr "Auto-refresh (30s)"
 msgid "Refresh"
 msgstr "Refresh"
 
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Employment terms are unavailable."
+msgstr "Employment terms are unavailable."
+
+#: src/components/SiteAssignmentFields.tsx
+msgid "Customer options are unavailable."
+msgstr "Customer options are unavailable."
+
 #: src/components/NotificationPreferences.tsx
 msgid "Rollout Expectations"
 msgstr "Rollout Expectations"
@@ -2368,9 +2107,9 @@ msgstr "Complete on your device…"
 msgid "This workspace is unavailable. Choose an available workspace."
 msgstr "This workspace is unavailable. Choose an available workspace."
 
-#: src/pages/Employees/EmployeeCreate.tsx
-msgid "Management level must be between 1 and 255"
-msgstr "Management level must be between 1 and 255"
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Establishment at this time"
+msgstr "Establishment at this time"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Based on the selected nationality, please specify which valid German residence title is available."
@@ -2541,13 +2280,9 @@ msgstr "Logging in..."
 msgid "login.title"
 msgstr "Welcome to SecPal"
 
-#: src/pages/Employees/EmployeeCreate.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
 msgid "Minijob"
 msgstr "Minijob"
-
-#: src/pages/Sites/SiteDetail.tsx
-msgid "Loading site lookup data"
-msgstr "Loading site lookup data"
 
 #: src/components/CustomerEstablishmentFields.tsx
 msgid "Remove establishment {number}"
@@ -2565,10 +2300,6 @@ msgstr "These codes are shown only once. Store them securely before closing this
 msgid "Could not reach that instance. Check the URL with your supervisor."
 msgstr "Could not reach that instance. Check the URL with your supervisor."
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Not requested"
-msgstr "Not requested"
-
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Request reset link"
 msgstr "Request reset link"
@@ -2584,21 +2315,6 @@ msgstr "An unexpected passkey sign-in error occurred. Please try again."
 #: src/components/CustomerEstablishmentFields.tsx
 msgid "Establishment {number}"
 msgstr "Establishment {number}"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-#: src/components/OrganizationalUnitTree.tsx
-msgid "Create Organizational Unit"
-msgstr "Create Organizational Unit"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "An unexpected error occurred"
-msgstr "An unexpected error occurred"
-
-#: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Employees/EmployeeDetail.tsx
-#: src/pages/Employees/EmployeeEdit.tsx
-msgid "No management position"
-msgstr "No management position"
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "MFA status could not be loaded."
@@ -2625,6 +2341,10 @@ msgstr "Add Contact"
 #: src/components/CustomerEstablishmentFields.tsx
 msgid "Local comments {number}"
 msgstr "Local comments {number}"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Select contract type"
+msgstr "Select contract type"
 
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Expired"
@@ -2660,17 +2380,13 @@ msgstr "An unexpected error occurred. Please try again or contact support."
 msgid "Email address is required"
 msgstr "Email address is required"
 
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "Administrative status"
-msgstr "Administrative status"
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "This employment change is unavailable."
+msgstr "This employment change is unavailable."
 
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "Confirm revocation"
 msgstr "Confirm revocation"
-
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Moving organizational units is not possible while offline. Please reconnect to make changes."
-msgstr "Moving organizational units is not possible while offline. Please reconnect to make changes."
 
 #: src/pages/Customers/CustomerDetail.tsx
 msgid "Local comments"
@@ -2696,14 +2412,6 @@ msgstr "Please upload at least one identity document file before continuing."
 msgid "Right type"
 msgstr "Right type"
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Download"
-msgstr "Download"
-
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "BWR Registered At"
-msgstr "BWR Registered At"
-
 #: src/pages/Employees/EmployeeList.tsx
 msgid "All"
 msgstr "All"
@@ -2711,10 +2419,6 @@ msgstr "All"
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Please enter your Bewacher ID or indicate that you do not know it."
 msgstr "Please enter your Bewacher ID or indicate that you do not know it."
-
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Invitation Mail Sent"
-msgstr "Invitation Mail Sent"
 
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "The requested right, targets or validity interval are invalid."
@@ -2727,6 +2431,10 @@ msgstr "The request could not be completed. Please try again."
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "SecPal could not update access. Try again."
 msgstr "SecPal could not update access. Try again."
+
+#: src/pages/Employees/EmployeeBwrPanel.tsx
+msgid "Not Registered"
+msgstr "Not Registered"
 
 #: src/pages/SourcePage.tsx
 msgid "Shared OpenAPI contracts and interface definitions used across SecPal components."
@@ -2745,43 +2453,48 @@ msgstr "Step {currentStep} of {totalSteps}"
 msgid "This browser does not support passkeys."
 msgstr "This browser does not support passkeys."
 
+#: src/components/SiteAssignmentFields.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Select establishment"
+msgstr "Select establishment"
+
 #: src/components/application-layout.tsx
 #: src/pages/Customers/CustomersPage.tsx
 msgid "Customers"
 msgstr "Customers"
 
+#: src/pages/Employees/EmployeeList.tsx
+msgid "Establishment filter is unavailable."
+msgstr "Establishment filter is unavailable."
+
 #: src/pages/ActivityLog/ActivityLogList.tsx
 msgid "Hide options"
 msgstr "Hide options"
 
-#: src/components/OrganizationalUnitTree.tsx
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Customers/CustomersPage.tsx
-#: src/pages/Organization/OrganizationPage.tsx
 #: src/pages/Sites/SiteDetail.tsx
 #: src/pages/Sites/SitesPage.tsx
 msgid "Inactive"
 msgstr "Inactive"
 
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Choose a new parent unit or make this a root unit."
-msgstr "Choose a new parent unit or make this a root unit."
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Current period"
+msgstr "Current period"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 #: src/pages/ActivityLog/ActivityLogList.tsx
-#: src/pages/Organization/OrganizationPage.tsx
 msgid "Description"
 msgstr "Description"
-
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "You can inspect BWR data, but write permission is required to manage it."
-msgstr "You can inspect BWR data, but write permission is required to manage it."
 
 #. placeholder {0}: formatRelativeTime(lastSynced, i18n.locale)
 #: src/components/OfflineDataBanner.tsx
 msgid "Last synced: {0}"
 msgstr "Last synced: {0}"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Inspect"
+msgstr "Inspect"
 
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 #: src/pages/ActivityLog/ActivityLogList.tsx
@@ -2797,6 +2510,10 @@ msgstr "Open Source"
 msgid "Checking passkey availability..."
 msgstr "Checking passkey availability..."
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Criminal record"
+msgstr "Criminal record"
+
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeCreate.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
@@ -2808,6 +2525,10 @@ msgstr "Checking passkey availability..."
 msgid "Email"
 msgstr "Email"
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Employment end"
+msgstr "Employment end"
+
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Current password to remove passkey"
 msgstr "Current password to remove passkey"
@@ -2816,18 +2537,14 @@ msgstr "Current password to remove passkey"
 msgid "Check the right, scope identifiers and validity interval."
 msgstr "Check the right, scope identifiers and validity interval."
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "User's own rank (FE{userRank}) is within viewable range. Should this user be able to view/edit their own HR data?"
-msgstr "User's own rank (FE{userRank}) is within viewable range. Should this user be able to view/edit their own HR data?"
-
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Emergency contact phone is required."
 msgstr "Emergency contact phone is required."
 
-#: src/components/OrganizationalUnitTree.tsx
-msgid "Add Root Unit"
-msgstr "Add Root Unit"
+#: src/pages/Employees/EmployeeCreate.tsx
+msgid "Personnel status"
+msgstr "Personnel status"
 
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "Enter a valid secure HTTPS instance URL."
@@ -2845,15 +2562,11 @@ msgstr "New email address"
 msgid "I stored these recovery codes securely and understand they will not be shown again."
 msgstr "I stored these recovery codes securely and understand they will not be shown again."
 
-#: src/components/DomainAssignmentFields.tsx
-#: src/components/OrganizationalUnitFormDialog.test.tsx
-#: src/components/OrganizationalUnitFormDialog.tsx
+#: src/components/SiteAssignmentFields.tsx
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 #: src/pages/AccessAdministration/AccessGrantForm.tsx
-#: src/pages/Employees/EmployeeDetail.tsx
 #: src/pages/Employees/EmployeeList.tsx
-#: src/pages/Organization/OrganizationPage.test.tsx
-#: src/pages/Organization/OrganizationPage.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Establishment"
 msgstr "Establishment"
@@ -2870,13 +2583,13 @@ msgstr "Store your recovery codes now"
 msgid "Create Customer"
 msgstr "Create Customer"
 
-#: src/pages/Employees/EmployeeManagementLevelField.tsx
-msgid "Leadership Position"
-msgstr "Leadership Position"
+#: src/pages/Customers/CustomerDetail.tsx
+msgid "No establishment contacts are visible."
+msgstr "No establishment contacts are visible."
 
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "Organization Structure"
-msgstr "Organization Structure"
+#: src/pages/Employees/EmployeeList.tsx
+msgid "Email address (exact) or employee number"
+msgstr "Email address (exact) or employee number"
 
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeCreate.tsx
@@ -2914,10 +2627,7 @@ msgstr "Hash Chain (Data)"
 msgid "Temporary"
 msgstr "Temporary"
 
-#: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Employees/EmployeeDetail.tsx
-#: src/pages/Employees/EmployeeEdit.tsx
-#: src/pages/Employees/EmployeeList.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Position"
 msgstr "Position"
@@ -2938,35 +2648,21 @@ msgstr "Grant access"
 msgid "Browser notifications are blocked for this site. Re-enable them in your browser settings to receive SecPal updates on this device."
 msgstr "Browser notifications are blocked for this site. Re-enable them in your browser settings to receive SecPal updates on this device."
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Minimum rank cannot be greater than maximum rank."
-msgstr "Minimum rank cannot be greater than maximum rank."
-
 #: src/pages/ActivityLog/ActivityLogList.tsx
 msgid "Authentication"
 msgstr "Authentication"
-
-#: src/components/DomainAssignmentFields.tsx
-#: src/pages/Customers/CustomerCreate.tsx
-msgid "Failed to load legal entities"
-msgstr "Failed to load legal entities"
-
-#: src/pages/ActivityLog/ActivityDetailDialog.tsx
-#: src/pages/ActivityLog/ActivityLogList.tsx
-msgid "Organizational Unit"
-msgstr "Organizational Unit"
 
 #: src/components/NotificationPermissionPrompt.tsx
 msgid "Enable"
 msgstr "Enable"
 
+#: src/pages/Sites/SiteDetail.tsx
+msgid "Customer details are unavailable."
+msgstr "Customer details are unavailable."
+
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Nationality options could not be loaded right now. Please reload this page and try again."
 msgstr "Nationality options could not be loaded right now. Please reload this page and try again."
-
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Select an organizational unit before moving it."
-msgstr "Select an organizational unit before moving it."
 
 #: src/pages/Sites/SiteCreate.tsx
 msgid "Failed to create site"
@@ -2998,6 +2694,10 @@ msgstr "No employees found"
 msgid "You're offline. Click for details."
 msgstr "You're offline. Click for details."
 
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Loading employment periods…"
+msgstr "Loading employment periods…"
+
 #: src/pages/Customers/CustomerDetail.tsx
 msgid "Failed to delete customer"
 msgstr "Failed to delete customer"
@@ -3016,10 +2716,6 @@ msgstr "Terminated"
 msgid "Change email address"
 msgstr "Change email address"
 
-#: src/pages/Employees/EmployeeCreate.tsx
-msgid "Contract type is required"
-msgstr "Contract type is required"
-
 #: src/components/app-sidebar.tsx
 #: src/components/MembershipAccess.tsx
 #: src/components/team-switcher.tsx
@@ -3037,10 +2733,6 @@ msgstr "Current password"
 msgid "Source Code"
 msgstr "Source Code"
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Assign Organizational Scope"
-msgstr "Assign Organizational Scope"
-
 #: src/pages/Identity/InvitationIssuePage.tsx
 msgid "Remove planned grant"
 msgstr "Remove planned grant"
@@ -3049,34 +2741,22 @@ msgstr "Remove planned grant"
 msgid "The tagline \"A guard's best friend\" and https://secpal.app are preferred, but they are not required license conditions."
 msgstr "The tagline \"A guard's best friend\" and https://secpal.app are preferred, but they are not required license conditions."
 
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Loading documents…"
+msgstr "Loading documents…"
+
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 msgid "Event Hash"
 msgstr "Event Hash"
-
-#: src/pages/Employees/EmployeeCreate.tsx
-msgid "Management level is required when leadership position is enabled"
-msgstr "Management level is required when leadership position is enabled"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Description must be at most 1000 characters"
-msgstr "Description must be at most 1000 characters"
 
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeEdit.tsx
 msgid "Employee ID is missing. Cannot submit form."
 msgstr "Employee ID is missing. Cannot submit form."
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Highest rank number the user can assign (set to 255 for all, 0 or empty to prevent any assignment). Range: 0-255"
-msgstr "Highest rank number the user can assign (set to 255 for all, 0 or empty to prevent any assignment). Range: 0-255"
-
 #: src/components/UpdatePrompt.tsx
 msgid "Update now"
 msgstr "Update now"
-
-#: src/pages/Employees/EmployeeCreate.tsx
-msgid "The new employee will receive an onboarding email immediately after creation."
-msgstr "The new employee will receive an onboarding email immediately after creation."
 
 #: src/lib/errorUtils.ts
 msgid "You do not have permission to perform this action."
@@ -3103,15 +2783,6 @@ msgstr "← Back to Employee"
 msgid "Local email {number}"
 msgstr "Local email {number}"
 
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "Saving BWR Status..."
-msgstr "Saving BWR Status..."
-
-#: src/pages/Sites/SiteCreate.tsx
-#: src/pages/Sites/SiteEdit.tsx
-msgid "Customer is required"
-msgstr "Customer is required"
-
 #: src/pages/AccessAdministration/AccessGrantForm.tsx
 msgid "Add planned grant"
 msgstr "Add planned grant"
@@ -3120,10 +2791,6 @@ msgstr "Add planned grant"
 #: src/pages/Sites/SitesPage.tsx
 msgid "New Site"
 msgstr "New Site"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Leave empty for no minimum"
-msgstr "Leave empty for no minimum"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Which document are you uploading?"
@@ -3140,6 +2807,10 @@ msgstr "SecPal could not confirm your session quickly enough. Retry the session 
 msgid "Sites"
 msgstr "Sites"
 
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Agreement evidence"
+msgstr "Agreement evidence"
+
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 #: src/pages/ActivityLog/ActivityLogList.tsx
 msgid "Causer"
@@ -3149,11 +2820,6 @@ msgstr "Causer"
 msgid "Not sure which instance to use?"
 msgstr "Not sure which instance to use?"
 
-#. placeholder {0}: formData.min_viewable_rank
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Invalid combination: min={0}, max=0 results in no visible employees!"
-msgstr "Invalid combination: min={0}, max=0 results in no visible employees!"
-
 #: src/pages/Login.tsx
 msgid "Passkey sign-in is not available on this device."
 msgstr "Passkey sign-in is not available on this device."
@@ -3161,15 +2827,6 @@ msgstr "Passkey sign-in is not available on this device."
 #: src/components/NotificationPreferences.tsx
 msgid "This browser cannot receive SecPal Web Push notifications. Use a current Chrome, Edge, Firefox, or Safari release with Web Push support."
 msgstr "This browser cannot receive SecPal Web Push notifications. Use a current Chrome, Edge, Firefox, or Safari release with Web Push support."
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Self-Access Control Required"
-msgstr "Self-Access Control Required"
-
-#: src/components/MoveOrganizationalUnitDialog.tsx
-#: src/components/OrganizationalUnitTree.tsx
-msgid "Move"
-msgstr "Move"
 
 #: src/pages/Customers/CustomersPage.tsx
 #: src/pages/Sites/SitesPage.tsx
@@ -3188,17 +2845,9 @@ msgstr "Open onboarding"
 msgid "Search in descriptions..."
 msgstr "Search in descriptions..."
 
-#: src/lib/organizationalUnitUtils.ts
-msgid "Division"
-msgstr "Division"
-
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Confirm email address"
 msgstr "Confirm email address"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Warning"
-msgstr "Warning"
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "MFA is currently off for this account. Set up an authenticator app now to require a second factor at sign in."
@@ -3237,15 +2886,6 @@ msgstr "Privacy"
 msgid "The page you requested does not exist or is no longer available."
 msgstr "The page you requested does not exist or is no longer available."
 
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "No parent (root unit)"
-msgstr "No parent (root unit)"
-
-#. placeholder {0}: unit.name
-#: src/components/OrganizationalUnitTree.tsx
-msgid "Actions for {0}"
-msgstr "Actions for {0}"
-
 #: src/pages/Employees/EmployeeCreate.tsx
 msgid "Please correct the highlighted fields before submitting."
 msgstr "Please correct the highlighted fields before submitting."
@@ -3265,11 +2905,6 @@ msgstr "Submit for Review"
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Optional sections"
 msgstr "Optional sections"
-
-#: src/components/DomainAssignmentFields.tsx
-#: src/pages/Customers/CustomerCreate.tsx
-msgid "Select legal entity..."
-msgstr "Select legal entity..."
 
 #: src/AuthenticatedApp.tsx
 #: src/components/RouteGuardState.tsx
@@ -3304,10 +2939,6 @@ msgstr "Access Instructions"
 msgid "View your account information."
 msgstr "View your account information."
 
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-msgid "Failed to delete organizational unit"
-msgstr "Failed to delete organizational unit"
-
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Preparing MFA setup..."
 msgstr "Preparing MFA setup..."
@@ -3328,10 +2959,6 @@ msgstr "From Date"
 msgid "Search sites..."
 msgstr "Search sites..."
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Management Level"
-msgstr "Management Level"
-
 #: src/pages/Sites/SiteCreate.tsx
 #: src/pages/Sites/SiteEdit.tsx
 msgid "Site Name"
@@ -3345,10 +2972,6 @@ msgstr "Confirm and enable MFA"
 #: src/pages/Employees/EmployeeEdit.tsx
 msgid "Current Address"
 msgstr "Current Address"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Error"
-msgstr "Error"
 
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Reset your password"
@@ -3375,46 +2998,30 @@ msgstr "Please upload at least one residence title file before continuing."
 msgid "Uploaded in this session"
 msgstr "Uploaded in this session"
 
-#. placeholder {0}: formData.max_viewable_rank
-#. placeholder {1}: formData.max_assignable_rank
-#: src/components/ScopeAssignmentForm.tsx
-msgid "User can see ranks (up to {0}) they cannot assign/remove (up to {1})."
-msgstr "User can see ranks (up to {0}) they cannot assign/remove (up to {1})."
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Establishment assignment is unavailable."
+msgstr "Establishment assignment is unavailable."
 
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "No emergency contacts stored yet."
 msgstr "No emergency contacts stored yet."
 
-#: src/lib/organizationalUnitUtils.ts
-msgid "Branch"
-msgstr "Branch"
-
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "Parent"
-msgstr "Parent"
-
-#. placeholder {0}: unit.name
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "\"{0}\" created successfully"
-msgstr "\"{0}\" created successfully"
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Please upload your identity card or passport (PDF, JPG, JPEG, PNG; max. 10 MB)."
 msgstr "Please upload your identity card or passport (PDF, JPG, JPEG, PNG; max. 10 MB)."
 
-#: src/components/DomainAssignmentFields.tsx
 #: src/pages/Customers/CustomersPage.tsx
 msgid "Failed to load customers"
 msgstr "Failed to load customers"
-
-#: src/pages/Employees/EmployeeEdit.tsx
-msgid "Select an authorized legal entity and establishment."
-msgstr "Select an authorized legal entity and establishment."
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Remove"
 msgstr "Remove"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Weekly hours"
+msgstr "Weekly hours"
 
 #: src/pages/Identity/EmailChangePage.tsx
 msgid "Change your email address"
@@ -3423,10 +3030,6 @@ msgstr "Change your email address"
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "Failed to update customer"
 msgstr "Failed to update customer"
-
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Viewing cached data. Some units may be outdated."
-msgstr "Viewing cached data. Some units may be outdated."
 
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Loading employee details"
@@ -3437,7 +3040,6 @@ msgid "Residence title valid until"
 msgstr "Residence title valid until"
 
 #: src/components/MembershipAccess.tsx
-#: src/components/ScopeAssignmentForm.tsx
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Save"
@@ -3450,10 +3052,6 @@ msgstr "Permission"
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "No postal address stored yet."
 msgstr "No postal address stored yet."
-
-#: src/pages/Customers/CustomerDetail.tsx
-msgid "No establishments assigned."
-msgstr "No establishments assigned."
 
 #: src/components/RuntimeDiscoveryFlow.tsx
 msgid "API origin"
@@ -3505,14 +3103,6 @@ msgstr "Switching instance..."
 msgid "Settings"
 msgstr "Settings"
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Failed to terminate employee"
-msgstr "Failed to terminate employee"
-
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Loading employee documents"
-msgstr "Loading employee documents"
-
 #: src/components/OfflineDataBanner.tsx
 msgid "Showing cached data"
 msgstr "Showing cached data"
@@ -3524,7 +3114,6 @@ msgstr "Minimize offline notice"
 #: src/pages/Customers/CustomersPage.tsx
 #: src/pages/Employees/EmployeeCreate.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
-#: src/pages/Employees/EmployeeEdit.tsx
 #: src/pages/Employees/EmployeeList.tsx
 #: src/pages/Settings/SettingsPage.tsx
 #: src/pages/Sites/SitesPage.tsx
@@ -3536,17 +3125,9 @@ msgstr "Status"
 msgid "Pending"
 msgstr "Pending"
 
-#: src/components/application-layout.tsx
-msgid "Organization"
-msgstr "Organization"
-
 #: src/components/MfaQrCode.tsx
 msgid "Unable to generate QR code."
 msgstr "Unable to generate QR code."
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Optional description..."
-msgstr "Optional description..."
 
 #: src/pages/Login.tsx
 msgid "Checking passkey availability…"
@@ -3560,26 +3141,17 @@ msgstr "Permission or role name"
 msgid "This action could not be completed because the data changed in the meantime. Please reload and try again."
 msgstr "This action could not be completed because the data changed in the meantime. Please reload and try again."
 
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Inspect employment at (UTC)"
+msgstr "Inspect employment at (UTC)"
+
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Site:"
 msgstr "Site:"
 
-#. placeholder {0}: unit.name
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Move \"{0}\""
-msgstr "Move \"{0}\""
-
 #: src/pages/Employees/EmployeeCreate.tsx
 msgid "Status is required"
 msgstr "Status is required"
-
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Failed to move organizational unit"
-msgstr "Failed to move organizational unit"
-
-#: src/lib/organizationalUnitUtils.ts
-msgid "Region"
-msgstr "Region"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Is employment permitted for this residence title in Germany?"
@@ -3592,10 +3164,6 @@ msgstr "Check your browser…"
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 msgid "Subject"
 msgstr "Subject"
-
-#: src/pages/Employees/EmployeeCreate.tsx
-msgid "Position is required"
-msgstr "Position is required"
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Loading MFA status..."
@@ -3625,9 +3193,9 @@ msgstr "Additional Properties"
 msgid "Multi-factor authentication"
 msgstr "Multi-factor authentication"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Edit Organizational Unit"
-msgstr "Edit Organizational Unit"
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Health"
+msgstr "Health"
 
 #: src/pages/Sites/SiteDetail.tsx
 msgid "Details"
@@ -3640,6 +3208,11 @@ msgstr "About SecPal"
 #: src/components/UpdatePrompt.tsx
 msgid "Update application now"
 msgstr "Update application now"
+
+#: src/components/application-layout.tsx
+#: src/pages/Organization/OrganizationPage.tsx
+msgid "Establishments"
+msgstr "Establishments"
 
 #: src/pages/Customers/CustomerDetail.tsx
 msgid "This customer's site count is unavailable."
@@ -3674,10 +3247,6 @@ msgstr "Navigation"
 msgid "Attachment"
 msgstr "Attachment"
 
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "BWR Notes"
-msgstr "BWR Notes"
-
 #: src/pages/Customers/CustomerDetail.tsx
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "Customer not found"
@@ -3711,10 +3280,6 @@ msgstr "First name"
 #: src/components/NotificationPreferences.tsx
 msgid "Send Test"
 msgstr "Send Test"
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Who can this user VIEW?"
-msgstr "Who can this user VIEW?"
 
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "This customer changed while you were editing. Your changes were not saved. The latest customer data is shown below; review it before saving again."
@@ -3759,14 +3324,6 @@ msgstr "Please correct the errors below."
 msgid "Orphaned Genesis"
 msgstr "Orphaned Genesis"
 
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "BWR ID"
-msgstr "BWR ID"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Create a new organizational unit under \"{parentName}\"."
-msgstr "Create a new organizational unit under \"{parentName}\"."
-
 #: src/pages/Login.tsx
 msgid "Passkey sign-in was cancelled or not permitted by the browser."
 msgstr "Passkey sign-in was cancelled or not permitted by the browser."
@@ -3776,10 +3333,6 @@ msgstr "Passkey sign-in was cancelled or not permitted by the browser."
 msgid "Legal"
 msgstr "Legal"
 
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "Assignment status"
-msgstr "Assignment status"
-
 #: src/pages/AccessAdministration/AccessGrantForm.tsx
 msgid "Scope type"
 msgstr "Scope type"
@@ -3788,36 +3341,14 @@ msgstr "Scope type"
 msgid "SecPal could not sync this browser's notification registration with the server. Refresh the app and try again."
 msgstr "SecPal could not sync this browser's notification registration with the server. Refresh the app and try again."
 
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Activate this employee?"
-msgstr "Activate this employee?"
-
 #: src/components/LoginRouteState.tsx
 #: src/components/RouteGuardState.tsx
 msgid "Unlocking..."
 msgstr "Unlocking..."
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Administratively Active"
-msgstr "Administratively Active"
-
-#: src/components/DomainAssignmentFields.tsx
-#: src/components/OrganizationalUnitFormDialog.test.tsx
-#: src/components/OrganizationalUnitFormDialog.tsx
-#: src/pages/Customers/CustomerCreate.tsx
-#: src/pages/Customers/CustomerDetail.tsx
-#: src/pages/Customers/CustomersPage.tsx
-#: src/pages/Employees/EmployeeDetail.tsx
-#: src/pages/Employees/EmployeeList.tsx
-#: src/pages/Organization/OrganizationPage.test.tsx
-#: src/pages/Organization/OrganizationPage.tsx
-#: src/pages/Sites/SiteDetail.tsx
-msgid "Legal Entity"
-msgstr "Legal Entity"
-
-#: src/pages/Employees/EmployeeList.tsx
-msgid "Search by name or email..."
-msgstr "Search by name or email..."
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Enter valid UTC times and an end after the start."
+msgstr "Enter valid UTC times and an end after the start."
 
 #: src/components/RouteGuardState.tsx
 msgid "Access Denied"
@@ -3874,19 +3405,19 @@ msgstr "The invitation request was accepted."
 msgid "Access changed while you were working. Review the current selection and try again."
 msgstr "Access changed while you were working. Review the current selection and try again."
 
+#: src/pages/Sites/SiteCreate.tsx
+#: src/pages/Sites/SiteEdit.tsx
+msgid "Select an authorized establishment and customer."
+msgstr "Select an authorized establishment and customer."
+
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "No recipients are available."
 msgstr "No recipients are available."
-
-#: src/components/ScopeAssignmentForm.tsx
-msgid "0 or empty for non-leadership only"
-msgstr "0 or empty for non-leadership only"
 
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Enter your current password to add a passkey."
 msgstr "Enter your current password to add a passkey."
 
-#: src/pages/Customers/CustomerCreate.tsx
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "Contact details entered here apply only to the selected establishment."
 msgstr "Contact details entered here apply only to the selected establishment."
@@ -3904,13 +3435,17 @@ msgstr "Employee ID is missing."
 msgid "Local phone"
 msgstr "Local phone"
 
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "No unit selected"
-msgstr "No unit selected"
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Onboarding submitted. HR will review your information."
 msgstr "Onboarding submitted. HR will review your information."
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Agreement without a title"
+msgstr "Agreement without a title"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Save employment change"
+msgstr "Save employment change"
 
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 #: src/pages/ActivityLog/ActivityLogList.tsx
@@ -3951,10 +3486,6 @@ msgstr "Verifying passkey…"
 msgid "Please review the highlighted fields and try again."
 msgstr "Please review the highlighted fields and try again."
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "Highest rank number the user can view (set to 255 for all, 0 or empty for non-leadership only). Range: 0-255"
-msgstr "Highest rank number the user can view (set to 255 for all, 0 or empty for non-leadership only). Range: 0-255"
-
 #: src/pages/AccessAdministration/AccessGrantForm.tsx
 msgid "Plan an access grant"
 msgstr "Plan an access grant"
@@ -3981,11 +3512,9 @@ msgstr "Check your device…"
 msgid "If this deployment does not publish source releases here, the project repositories below remain linked as the preferred form for making modifications."
 msgstr "If this deployment does not publish source releases here, the project repositories below remain linked as the preferred form for making modifications."
 
-#: src/pages/Employees/EmployeeEdit.tsx
-#: src/pages/Sites/SiteCreate.tsx
-#: src/pages/Sites/SiteEdit.tsx
-msgid "The domain assignment is still loading."
-msgstr "The domain assignment is still loading."
+#: src/pages/Organization/OrganizationPage.tsx
+msgid "Loading establishments…"
+msgstr "Loading establishments…"
 
 #: src/components/MembershipAccess.tsx
 msgid "Checking your workspace access…"
@@ -4023,6 +3552,10 @@ msgstr "Identity Document"
 msgid "Sign in again before SecPal can sync this browser with the server."
 msgstr "Sign in again before SecPal can sync this browser with the server."
 
+#: src/pages/Employees/EmployeeList.tsx
+msgid "Clear"
+msgstr "Clear"
+
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Saving passkey…"
 msgstr "Saving passkey…"
@@ -4036,6 +3569,10 @@ msgstr "Passkey was removed, but the updated list could not be loaded. Reload th
 #: src/pages/Employees/EmployeeDetail.tsx
 msgid "Revoked"
 msgstr "Revoked"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "The requested interval conflicts with existing employment history. Review the history and try again."
+msgstr "The requested interval conflicts with existing employment history. Review the history and try again."
 
 #: src/pages/AccessAdministration/AccessAdministrationPage.tsx
 msgid "This access operation is unavailable."
@@ -4064,9 +3601,9 @@ msgstr "Please use the required format (YYYY-MM-DD)."
 msgid "Pagination"
 msgstr "Pagination"
 
-#: src/components/ScopeAssignmentForm.tsx
-msgid "0 or empty to prevent any assignment"
-msgstr "0 or empty to prevent any assignment"
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Effective from (UTC)"
+msgstr "Effective from (UTC)"
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Attachment (optional second file)"
@@ -4080,8 +3617,6 @@ msgstr "Passkey registration timed out. Please try again."
 msgid "The save failed on the server because your onboarding workflow is not currently editable. The wizard will refresh to the latest server state."
 msgstr "The save failed on the server because your onboarding workflow is not currently editable. The wizard will refresh to the latest server state."
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-#: src/components/ScopeAssignmentForm.tsx
 #: src/pages/Customers/CustomerEdit.tsx
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
@@ -4090,11 +3625,7 @@ msgstr "The save failed on the server because your onboarding workflow is not cu
 msgid "Saving..."
 msgstr "Saving..."
 
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "Save BWR Status"
-msgstr "Save BWR Status"
-
-#: src/pages/Employees/EmployeeCreate.tsx
+#: src/pages/Employees/EmploymentPanel.tsx
 msgid "Freelance"
 msgstr "Freelance"
 
@@ -4110,13 +3641,13 @@ msgstr "Open public repository"
 msgid "Checking instance"
 msgstr "Checking instance"
 
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Optional description for this unit."
-msgstr "Optional description for this unit."
-
 #: src/components/RouteGuardState.tsx
 msgid "Go to Login"
 msgstr "Go to Login"
+
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Employment history"
+msgstr "Employment history"
 
 #: src/pages/Employees/EmployeeCreate.tsx
 #: src/pages/Employees/EmployeeDetail.tsx
@@ -4133,10 +3664,6 @@ msgstr "Powered by SecPal – A guard's best friend"
 #: src/pages/Settings/SettingsPage.tsx
 msgid "This setup expires at {0}."
 msgstr "This setup expires at {0}."
-
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-msgid "This action cannot be undone. The organizational unit will be permanently removed."
-msgstr "This action cannot be undone. The organizational unit will be permanently removed."
 
 #. placeholder {0}: pagination.from
 #. placeholder {1}: pagination.to
@@ -4161,28 +3688,11 @@ msgstr "To Date"
 msgid "Passkey sign-in was cancelled."
 msgstr "Passkey sign-in was cancelled."
 
-#: src/components/OrganizationalUnitTree.tsx
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "Assignable"
-msgstr "Assignable"
-
-#: src/components/OrganizationalUnitFormDialog.tsx
-msgid "Create a new root organizational unit."
-msgstr "Create a new root organizational unit."
-
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Onboarding Invitation"
-msgstr "Onboarding Invitation"
-
 #: src/pages/Login.tsx
-#: src/pages/Organization/OrganizationPage.tsx
 msgid "Loading"
 msgstr "Loading"
 
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-#: src/components/MoveOrganizationalUnitDialog.tsx
 #: src/components/OfflineIndicator.tsx
-#: src/components/OrganizationalUnitFormDialog.tsx
 msgid "You're offline"
 msgstr "You're offline"
 
@@ -4198,10 +3708,6 @@ msgstr "Activity Log Details"
 msgid "View Profile"
 msgstr "View Profile"
 
-#: src/pages/Employees/EmployeeList.tsx
-msgid "Some Legal Entity or Establishment names are temporarily unavailable. Internal identifiers are hidden."
-msgstr "Some Legal Entity or Establishment names are temporarily unavailable. Internal identifiers are hidden."
-
 #. placeholder {0}: err.statusCode
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "File upload failed with HTTP status {0}."
@@ -4215,7 +3721,6 @@ msgstr "Add scope"
 msgid "This deployment's notification configuration changed. Refresh SecPal and enable notifications again if the browser prompts you."
 msgstr "This deployment's notification configuration changed. Refresh SecPal and enable notifications again if the browser prompts you."
 
-#: src/components/MoveOrganizationalUnitDialog.tsx
 #: src/pages/ActivityLog/ActivityDetailDialog.tsx
 #: src/ui/sheet.tsx
 msgid "Close"
@@ -4225,18 +3730,9 @@ msgstr "Close"
 msgid "Please choose whether you want to upload your identity document now."
 msgstr "Please choose whether you want to upload your identity document now."
 
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "The BWR change was saved, but the employee details could not be refreshed."
-msgstr "The BWR change was saved, but the employee details could not be refreshed."
-
 #: src/components/AddressAutocompleteFields.tsx
 msgid "Loading..."
 msgstr "Loading..."
-
-#: src/pages/Employees/EmployeeCreate.tsx
-#: src/pages/Employees/EmployeeEdit.tsx
-msgid "Invitations are only available for employees in pre-contract status."
-msgstr "Invitations are only available for employees in pre-contract status."
 
 #: src/pages/Identity/EmailChangePage.tsx
 #: src/pages/LoginMfaDialog.tsx
@@ -4244,26 +3740,13 @@ msgstr "Invitations are only available for employees in pre-contract status."
 msgid "Authenticator code"
 msgstr "Authenticator code"
 
-#: src/components/MoveOrganizationalUnitDialog.tsx
-msgid "Current parent:"
-msgstr "Current parent:"
-
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Draft saved. You can continue later."
 msgstr "Draft saved. You can continue later."
 
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-msgid "OK"
-msgstr "OK"
-
-#: src/components/DeleteOrganizationalUnitDialog.tsx
-msgid "Deleting organizational units is not possible while offline. Please reconnect to make changes."
-msgstr "Deleting organizational units is not possible while offline. Please reconnect to make changes."
-
-#. placeholder {0}: unit.name
-#: src/pages/Organization/OrganizationPage.tsx
-msgid "\"{0}\" updated successfully"
-msgstr "\"{0}\" updated successfully"
+#: src/pages/Employees/PersonnelEvidencePanel.tsx
+msgid "Work authorization"
+msgstr "Work authorization"
 
 #: src/pages/Employees/EmployeeContactsEdit.tsx
 #: src/pages/Employees/EmployeeCreate.tsx
@@ -4279,6 +3762,10 @@ msgstr "Phone"
 msgid "Saving instance"
 msgstr "Saving instance"
 
+#: src/pages/Employees/EmploymentPanel.tsx
+msgid "Authorized agreement evidence is required to add an employment period."
+msgstr "Authorized agreement evidence is required to add an employment period."
+
 #: src/components/application-layout.tsx
 msgid "Invitations"
 msgstr "Invitations"
@@ -4290,11 +3777,3 @@ msgstr "Failed to update employee"
 #: src/pages/Settings/SettingsPage.tsx
 msgid "Passkey registration requires Android 14 or later. Update your device to add a passkey."
 msgstr "Passkey registration requires Android 14 or later. Update your device to add a passkey."
-
-#: src/pages/Employees/EmployeeBwrPanel.tsx
-msgid "Report the employee in the Bewacherregister, save the submission date here, and then set the status to Pending."
-msgstr "Report the employee in the Bewacherregister, save the submission date here, and then set the status to Pending."
-
-#: src/pages/Employees/EmployeeDetail.tsx
-msgid "Failed to activate employee"
-msgstr "Failed to activate employee"

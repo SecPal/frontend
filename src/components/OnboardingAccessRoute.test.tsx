@@ -39,7 +39,6 @@ const authContext = {
   logout: vi.fn(),
   retryBootstrap: vi.fn(),
   hasPermission: vi.fn(),
-  hasOrganizationalAccess: vi.fn(),
 };
 
 function buildUser(status: "pre_contract" | "active"): User {
@@ -59,12 +58,8 @@ function buildUser(status: "pre_contract" | "active"): User {
       full_name: isPreContract ? "New Hire" : "Active User",
       email,
       date_of_birth: null,
-      contract_start_date: null,
       status,
-      contract_type: "full_time",
-      legal_entity_id: "legal-entity-1",
-      establishment_id: "establishment-1",
-      management_level: 0,
+
       created_at: "2026-04-06T00:00:00Z",
       updated_at: "2026-04-06T00:00:00Z",
       onboarding_workflow: {

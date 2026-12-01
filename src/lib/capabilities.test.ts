@@ -2,15 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, expect, it } from "vitest";
-import { getUserCapabilities } from "./capabilities";
+import { getMembershipCapabilities, getUserCapabilities } from "./capabilities";
 
 describe("getUserCapabilities", () => {
-  it("keeps scope-only users in organization and self-service areas", () => {
+  it("keeps a legacy scope flag in self-service without opening establishments", () => {
     const capabilities = getUserCapabilities({
       id: "1",
       name: "Scope User",
       email: "scope.user@secpal.dev",
-      hasOrganizationalScopes: true,
       roles: [],
       permissions: [],
     });
@@ -18,14 +17,14 @@ describe("getUserCapabilities", () => {
     expect(capabilities.home).toBe(true);
     expect(capabilities.profile).toBe(true);
     expect(capabilities.settings).toBe(true);
-    expect(capabilities.organization).toBe(true);
+    expect(capabilities.organization).toBe(false);
     expect(capabilities.customers).toBe(false);
     expect(capabilities.sites).toBe(false);
     expect(capabilities.employees).toBe(false);
     expect(capabilities.activityLogs).toBe(false);
     expect(capabilities.actions.customers.create).toBe(false);
     expect(capabilities.actions.sites.update).toBe(false);
-    expect(capabilities.actions.employees.activate).toBe(false);
+    expect(capabilities.actions.employees.create).toBe(false);
   });
 
   it("enables management areas from explicit permissions and org scopes", () => {
@@ -33,7 +32,6 @@ describe("getUserCapabilities", () => {
       id: "1",
       name: "Scoped Manager",
       email: "scoped.manager@secpal.dev",
-      hasOrganizationalScopes: true,
       roles: [],
       permissions: [
         "customers.read",
@@ -45,13 +43,13 @@ describe("getUserCapabilities", () => {
       ],
     });
 
-    expect(capabilities.organization).toBe(true);
+    expect(capabilities.organization).toBe(false);
     expect(capabilities.customers).toBe(true);
     expect(capabilities.sites).toBe(true);
-    expect(capabilities.employees).toBe(true);
+    expect(capabilities.employees).toBe(false);
     expect(capabilities.actions.customers.create).toBe(true);
     expect(capabilities.actions.sites.delete).toBe(true);
-    expect(capabilities.actions.employees.terminate).toBe(true);
+    expect(capabilities.actions.employees.delete).toBe(false);
   });
 
   it("enables customer and site features from explicit permissions", () => {
@@ -130,39 +128,39 @@ describe("getUserCapabilities", () => {
     expect(capabilities.actions.sites.update).toBe(true);
     expect(capabilities.actions.sites.delete).toBe(false);
   });
+});
 
-  it("grants employee action capabilities from explicit permissions with org scopes", () => {
-    const capabilities = getUserCapabilities({
-      id: "1",
-      name: "Employee Manager",
-      email: "emp.manager@secpal.dev",
-      hasOrganizationalScopes: true,
-      roles: [],
-      permissions: [
-        "employees.activate",
-        "employees.terminate",
-        "onboarding.confirm",
-      ],
-    });
-
-    expect(capabilities.actions.employees.activate).toBe(true);
-    expect(capabilities.actions.employees.terminate).toBe(true);
-    expect(capabilities.actions.employees.confirmOnboarding).toBe(true);
-    expect(capabilities.actions.employees.create).toBe(false);
-  });
-
-  it("blocks employee action capabilities without org scopes even with matching permissions", () => {
-    const capabilities = getUserCapabilities({
-      id: "1",
-      name: "External User",
-      email: "external.user@secpal.dev",
-      hasOrganizationalScopes: false,
-      roles: [],
-      permissions: ["employees.activate", "employees.terminate"],
-    });
-
-    expect(capabilities.actions.employees.activate).toBe(false);
-    expect(capabilities.actions.employees.terminate).toBe(false);
-    expect(capabilities.employees).toBe(false);
-  });
+describe("establishment access in the active membership", () => {
+  it.each(["none", "scoped", "tenant"] as const)(
+    "uses %s server collection coverage",
+    (establishments) => {
+      const capabilities = getMembershipCapabilities(
+        true,
+        {
+          context: {
+            membership_id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+            checked_at: "2026-03-01T10:00:00Z",
+            expires_at: "2026-03-01T10:00:20Z",
+          },
+          collections: {
+            customers: "none",
+            sites: "none",
+            employees: "none",
+            establishments,
+            activity_logs: "none",
+          },
+          targetless_actions: [],
+          administration: {
+            read: "none",
+            assign_permission: "none",
+            assign_role: "none",
+            assign_scope: "none",
+            revoke: "none",
+          },
+        },
+        null
+      );
+      expect(capabilities.organization).toBe(establishments !== "none");
+    }
+  );
 });

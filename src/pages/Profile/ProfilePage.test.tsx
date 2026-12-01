@@ -29,7 +29,6 @@ const renderWithProviders = (
     logout: vi.fn(),
     retryBootstrap: vi.fn(),
     hasPermission: vi.fn().mockReturnValue(false),
-    hasOrganizationalAccess: vi.fn().mockReturnValue(false),
     ...authValue,
   };
 

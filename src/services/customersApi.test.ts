@@ -167,7 +167,6 @@ describe("customersApi", () => {
   describe("createCustomer", () => {
     it("creates customer successfully", async () => {
       const customerData = {
-        legal_entity_id: "550e8400-e29b-41d4-a716-446655440001",
         name: "New Customer",
         billing_address: {
           street: "New Street 1",
@@ -226,7 +225,7 @@ describe("customersApi", () => {
 
       await expect(
         createCustomer({
-          legal_entity_id: "550e8400-e29b-41d4-a716-446655440001",
+          is_active: true,
           name: "",
           billing_address: {
             street: "",
@@ -240,7 +239,7 @@ describe("customersApi", () => {
 
     it("sends Content-Type header", async () => {
       const customerData = {
-        legal_entity_id: "550e8400-e29b-41d4-a716-446655440001",
+        is_active: true,
         name: "Test",
         billing_address: {
           street: "Street",
@@ -413,8 +412,8 @@ describe("customersApi", () => {
 
     it("creates a site with the Objekt MVP payload", async () => {
       const siteData = {
+        is_active: true,
         customer_id: "customer-123",
-        legal_entity_id: "internal-default-unit",
         establishment_id: "establishment-1",
         name: "Objekt Alpha",
         type: "permanent" as const,
@@ -431,7 +430,6 @@ describe("customersApi", () => {
           data: {
             id: "site-123",
             site_number: "OBJ-2026-0001",
-            is_active: true,
             is_expired: false,
             full_address: "Objektstrasse 1, 10115 Berlin, DE",
             created_at: "2026-06-21T00:00:00Z",
@@ -461,6 +459,7 @@ describe("customersApi", () => {
 
     it("updates a site with the Objekt MVP payload", async () => {
       const siteData = {
+        is_active: true,
         customer_id: "customer-456",
         name: "Objekt Beta",
         address: {
@@ -477,10 +476,8 @@ describe("customersApi", () => {
           data: {
             id: "site-123",
             site_number: "OBJ-2026-0001",
-            legal_entity_id: "internal-default-unit",
             establishment_id: "establishment-1",
             type: "permanent",
-            is_active: true,
             is_expired: false,
             full_address: "Objektstrasse 1, 20095 Hamburg, DE",
             created_at: "2026-06-21T00:00:00Z",
@@ -529,8 +526,8 @@ describe("customersApi", () => {
 
       await expect(
         createSite({
+          is_active: true,
           customer_id: "",
-          legal_entity_id: "",
           establishment_id: "",
           name: "",
           type: "permanent",
@@ -595,7 +592,6 @@ describe("customersApi", () => {
     const customer = {
       id: "customer-123",
       customer_number: "KD-2026-0001",
-      legal_entity_id: "550e8400-e29b-41d4-a716-446655440001",
       name: "Musterkunde GmbH",
       billing_address: {
         street: "Kundenweg 5",
@@ -615,7 +611,6 @@ describe("customersApi", () => {
       id: "site-123",
       customer_id: customer.id,
       customer,
-      legal_entity_id: "internal-default-unit",
       establishment_id: "establishment-1",
       site_number: "OBJ-2026-0001",
       name: "Objekt Alpha",

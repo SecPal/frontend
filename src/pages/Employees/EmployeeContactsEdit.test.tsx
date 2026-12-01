@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { employeeFixture } from "@/testUtils/employeeFixture";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   act,
@@ -87,7 +88,7 @@ async function waitForLoadedForm() {
   });
 }
 
-const mockEmployee: Employee = {
+const mockEmployee: Employee = employeeFixture({
   id: "emp-1",
   employee_number: "E001",
   first_name: "Max",
@@ -96,12 +97,7 @@ const mockEmployee: Employee = {
   email: "max@mustermann.de",
   phone: "+491701234567",
   date_of_birth: "1990-01-01",
-  contract_start_date: "2025-01-01",
   status: "active",
-  contract_type: "full_time",
-  legal_entity_id: "legal-entity-1",
-  establishment_id: "establishment-1",
-  management_level: 0,
   addresses: [
     {
       id: "addr-1",
@@ -111,7 +107,6 @@ const mockEmployee: Employee = {
       city: null,
       supplement: null,
       country: null,
-      state: null,
       resided_from: null,
       resided_until: null,
     },
@@ -120,7 +115,7 @@ const mockEmployee: Employee = {
   emergency_contacts: null,
   created_at: "2025-01-01T00:00:00Z",
   updated_at: "2025-01-01T00:00:00Z",
-};
+});
 
 describe("EmployeeContactsEdit", () => {
   beforeEach(() => {
@@ -231,7 +226,6 @@ describe("EmployeeContactsEdit", () => {
           postal_code: "10115",
           city: "Berlin",
           supplement: "Hinterhaus",
-          state: "Berlin",
           country: "DE",
           resided_from: null,
           resided_until: null,
@@ -528,7 +522,6 @@ describe("EmployeeContactsEdit", () => {
             postal_code: "50667",
             city: "Köln",
             supplement: "Etage 2",
-            state: null,
             country: null,
             resided_from: null,
             resided_until: null,

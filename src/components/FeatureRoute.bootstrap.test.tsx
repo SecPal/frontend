@@ -82,7 +82,6 @@ describe("FeatureRoute browser-session bootstrap", () => {
       name: "Employee Manager",
       email: "manager@secpal.dev",
       emailVerified: true,
-      hasOrganizationalScopes: true,
       permissions: ["employees.read"],
       roles: [],
     });

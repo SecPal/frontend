@@ -69,6 +69,8 @@ const mockSites: Site[] = [
     is_active: true,
     customer_id: "cust-1",
     customer: {
+      created_at: "2026-03-01T10:00:00Z",
+      updated_at: "2026-03-01T10:00:00Z",
       id: "cust-1",
       customer_number: "CUST-001",
       name: "Acme GmbH",
@@ -80,7 +82,6 @@ const mockSites: Site[] = [
       },
       is_active: true,
     },
-    legal_entity_id: "unit-1",
     establishment_id: "establishment-1",
     contact: {
       name: "Erika Muster",
@@ -106,6 +107,8 @@ const mockSites: Site[] = [
     is_active: true,
     customer_id: "cust-2",
     customer: {
+      created_at: "2026-03-01T10:00:00Z",
+      updated_at: "2026-03-01T10:00:00Z",
       id: "cust-2",
       customer_number: "CUST-002",
       name: "Beta AG",
@@ -117,7 +120,6 @@ const mockSites: Site[] = [
       },
       is_active: true,
     },
-    legal_entity_id: "unit-2",
     establishment_id: "establishment-1",
     contact: null,
     valid_from: "2025-01-01",

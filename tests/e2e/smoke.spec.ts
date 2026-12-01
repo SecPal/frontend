@@ -9,7 +9,7 @@ import {
   buildOfflineLiveMockUser,
   ensureActiveServiceWorker,
   installMockAuthRoutes,
-  installMockOrganizationRoutes,
+  selectedMembershipFixture,
 } from "./offline-live-helpers";
 import {
   filterExpectedSmokeConsoleErrors,
@@ -409,8 +409,14 @@ test.describe("Authenticated Smoke Tests", () => {
         return;
       }
 
-      await installMockAuthRoutes(context, employeeSmokeMockUser);
-      await installMockOrganizationRoutes(context);
+      await installMockAuthRoutes(
+        context,
+        employeeSmokeMockUser,
+        selectedMembershipFixture,
+        {
+          collections: { employees: "tenant", activity_logs: "tenant" },
+        }
+      );
       await installMockEmployeeListRoute(context);
       await loginViaUI(page, employeeSmokeMockUser.email, "password");
       const capture = attachActivityLogSmokeCapture(page);

@@ -9,12 +9,10 @@ import { i18n } from "@lingui/core";
 import { messages as enMessages } from "../../locales/en/messages.mjs";
 import { ActivityLogList } from "./ActivityLogList";
 import * as activityLogApi from "../../services/activityLogApi";
-import * as organizationalUnitApi from "../../services/organizationalUnitApi";
 import type { Activity } from "../../services/activityLogApi";
 
 // Mock the APIs
 vi.mock("../../services/activityLogApi");
-vi.mock("../../services/organizationalUnitApi");
 vi.mock("./ActivityDetailDialog", () => ({
   ActivityDetailDialog: vi.fn(({ open }) =>
     open ? <div data-testid="activity-detail-dialog" /> : null
@@ -101,7 +99,6 @@ async function selectOption(triggerName: RegExp, optionName: RegExp) {
 const mockActivity: Activity = {
   id: "log-1",
   tenant_id: "tenant-1",
-  organizational_unit_id: "unit-1",
   log_name: "default",
   description: "User logged in",
   subject_type: "App\\Models\\User",
@@ -125,11 +122,6 @@ const mockActivity: Activity = {
   orphaned_at: null,
   created_at: "2025-12-27T10:00:00Z",
   updated_at: "2025-12-27T10:00:00Z",
-  organizational_unit: {
-    id: "unit-1",
-    name: "Engineering",
-    unit_type: "department",
-  },
 };
 
 const mockResponse = {
@@ -155,26 +147,6 @@ describe("ActivityLogList", () => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
     vi.mocked(activityLogApi.fetchActivityLogs).mockResolvedValue(mockResponse);
-    vi.mocked(organizationalUnitApi.listOrganizationalUnits).mockResolvedValue({
-      data: [
-        {
-          id: "unit-1",
-          name: "Engineering",
-          is_legal_entity: false,
-          is_establishment: false,
-          type: "department",
-          created_at: "",
-          updated_at: "",
-        },
-      ],
-      meta: {
-        current_page: 1,
-        last_page: 1,
-        per_page: 50,
-        total: 1,
-        root_unit_ids: ["unit-1"],
-      },
-    });
   });
 
   it("should render activity log list with heading", async () => {
@@ -196,7 +168,6 @@ describe("ActivityLogList", () => {
 
     expect(screen.getByText("John Doe")).toBeInTheDocument();
     expect(screen.getByText("default")).toBeInTheDocument();
-    expect(screen.getByText("Engineering")).toBeInTheDocument();
   });
 
   it("keeps activity log tables, cards, and badges on canonical theme tokens", async () => {
@@ -256,9 +227,6 @@ describe("ActivityLogList", () => {
   it("keeps filters and table headers visible during the initial load", () => {
     vi.mocked(activityLogApi.fetchActivityLogs).mockImplementation(
       () => new Promise(() => {}) // Never resolves
-    );
-    vi.mocked(organizationalUnitApi.listOrganizationalUnits).mockImplementation(
-      () => new Promise(() => {})
     );
 
     renderWithProviders();
@@ -484,25 +452,6 @@ describe("ActivityLogList", () => {
     });
   });
 
-  it("should display Global when no organizational unit", async () => {
-    const activityNoUnit: Activity = {
-      ...mockActivity,
-      organizational_unit: null,
-      organizational_unit_id: null,
-    };
-
-    vi.mocked(activityLogApi.fetchActivityLogs).mockResolvedValue({
-      ...mockResponse,
-      data: [activityNoUnit],
-    });
-
-    renderWithProviders();
-
-    await waitFor(() => {
-      expect(screen.getByText(/global/i)).toBeInTheDocument();
-    });
-  });
-
   it("should call API with filters when changed", async () => {
     renderWithProviders();
 
@@ -565,18 +514,6 @@ describe("ActivityLogList", () => {
         expect.objectContaining({ log_name: "auth", page: 1 })
       );
     });
-  });
-
-  it("should handle organizational unit filter", async () => {
-    renderWithProviders();
-
-    await waitFor(() => {
-      expect(screen.getAllByRole("combobox").length).toBeGreaterThan(0);
-    });
-
-    // Verify at least one combobox exists (could be log name or org unit depending on permissions/data)
-    const comboboxes = screen.getAllByRole("combobox");
-    expect(comboboxes.length).toBeGreaterThanOrEqual(1);
   });
 
   it("should handle pagination next page", async () => {
@@ -768,9 +705,6 @@ describe("ActivityLogList", () => {
 
   it("should show loading state initially", async () => {
     vi.mocked(activityLogApi.fetchActivityLogs).mockImplementation(
-      () => new Promise(() => {})
-    );
-    vi.mocked(organizationalUnitApi.listOrganizationalUnits).mockImplementation(
       () => new Promise(() => {})
     );
 

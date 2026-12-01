@@ -219,17 +219,6 @@ function ActivityDetailDialogContent({
                   </DescriptionDetails>
                 </>
               )}
-
-              {activity.organizational_unit && (
-                <>
-                  <DescriptionTerm>
-                    <Trans>Organizational Unit</Trans>
-                  </DescriptionTerm>
-                  <DescriptionDetails>
-                    {activity.organizational_unit.name}
-                  </DescriptionDetails>
-                </>
-              )}
             </DescriptionList>
           </div>
 

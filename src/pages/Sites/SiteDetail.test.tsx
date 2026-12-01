@@ -9,16 +9,12 @@ import { I18nProvider } from "@lingui/react";
 import { i18n } from "@lingui/core";
 import SiteDetail from "./SiteDetail";
 import * as customersApi from "../../services/customersApi";
-import * as legalEntityApi from "../../services/customerLegalEntitiesApi";
-import * as domainApi from "../../services/customerDomainApi";
 
 const { mockUseUserCapabilities } = vi.hoisted(() => ({
   mockUseUserCapabilities: vi.fn(),
 }));
 
 vi.mock("../../services/customersApi");
-vi.mock("../../services/customerLegalEntitiesApi");
-vi.mock("../../services/customerDomainApi");
 vi.mock("../../hooks/useUserCapabilities", () => ({
   useUserCapabilities: mockUseUserCapabilities,
 }));
@@ -65,7 +61,6 @@ describe("SiteDetail", () => {
     name: "Munich Office",
     type: "permanent" as const,
     customer_id: "customer-123",
-    legal_entity_id: "legal-entity-123",
     establishment_id: "establishment-1",
     address: {
       street: "Teststrasse",
@@ -90,7 +85,6 @@ describe("SiteDetail", () => {
     id: "customer-123",
     name: "Test Customer GmbH",
     customer_number: "CUST-2025-001",
-    legal_entity_id: "550e8400-e29b-41d4-a716-446655440001",
     billing_address: {
       street: "Street",
       city: "City",
@@ -112,61 +106,6 @@ describe("SiteDetail", () => {
         sites: { create: true, update: true, delete: true },
       },
     });
-    vi.mocked(legalEntityApi.listCustomerLegalEntities).mockResolvedValue([
-      { id: "legal-entity-123", name: "SecPal GmbH" },
-    ]);
-    vi.mocked(domainApi.listEstablishmentLookups).mockResolvedValue([
-      { id: "establishment-1", name: "Munich Establishment" },
-    ]);
-  });
-
-  it("loads and displays site details with customer and domain assignments", async () => {
-    vi.mocked(customersApi.getSite).mockResolvedValue(mockSite);
-    vi.mocked(customersApi.getCustomer).mockResolvedValue(mockCustomer);
-
-    renderWithRouter();
-
-    await waitFor(() => {
-      expect(customersApi.getSite).toHaveBeenCalledWith("site-123");
-    });
-
-    // Check site details
-    expect(screen.getByText("Munich Office")).toBeInTheDocument();
-    expect(screen.getByText("SITE-2025-001")).toBeInTheDocument();
-
-    // Check customer name is displayed (not ID or "View Customer")
-    await waitFor(() => {
-      expect(screen.getByText("Test Customer GmbH")).toBeInTheDocument();
-    });
-    expect(
-      screen.getByRole("link", { name: "Test Customer GmbH" })
-    ).toHaveAttribute("href", "/customers/customer-123");
-    expect(screen.getByText("CUST-2025-001")).toBeInTheDocument();
-    expect(screen.getByText("Street, 12345 City, DE")).toBeInTheDocument();
-
-    expect(await screen.findByText("SecPal GmbH")).toBeInTheDocument();
-    expect(screen.getByText("Munich Establishment")).toBeInTheDocument();
-    expect(screen.queryByText("legal-entity-123")).not.toBeInTheDocument();
-    expect(screen.queryByText("establishment-1")).not.toBeInTheDocument();
-
-    // Check address
-    expect(screen.getByText("Teststrasse 42")).toBeInTheDocument();
-    expect(screen.getByText("80331")).toBeInTheDocument();
-    expect(screen.getByText("München")).toBeInTheDocument();
-  });
-
-  it("keeps site details visible when an establishment name lookup fails", async () => {
-    vi.mocked(customersApi.getSite).mockResolvedValue(mockSite);
-    vi.mocked(customersApi.getCustomer).mockResolvedValue(mockCustomer);
-    vi.mocked(domainApi.listEstablishmentLookups).mockRejectedValue(
-      new Error("Establishment names unavailable")
-    );
-
-    renderWithRouter();
-
-    expect(await screen.findByText("Munich Office")).toBeInTheDocument();
-    expect(await screen.findByText("SecPal GmbH")).toBeInTheDocument();
-    expect(screen.getByText("establishment-1")).toBeInTheDocument();
   });
 
   it("renders postal code and city on separate site-address lines", async () => {
@@ -205,25 +144,6 @@ describe("SiteDetail", () => {
       "href",
       "/sites"
     );
-    expect(screen.queryByText(/^Loading\.\.\.$/i)).not.toBeInTheDocument();
-  });
-
-  it("renders site details while customer lookup data loads", async () => {
-    vi.mocked(customersApi.getSite).mockResolvedValue(mockSite);
-    vi.mocked(customersApi.getCustomer).mockImplementation(
-      () =>
-        new Promise<Awaited<ReturnType<typeof customersApi.getCustomer>>>(
-          () => {}
-        )
-    );
-
-    renderWithRouter();
-
-    expect(await screen.findByText("Munich Office")).toBeInTheDocument();
-    expect(screen.getByText("SITE-2025-001")).toBeInTheDocument();
-    expect(
-      screen.getByRole("status", { name: "Loading site lookup data" })
-    ).toBeInTheDocument();
     expect(screen.queryByText(/^Loading\.\.\.$/i)).not.toBeInTheDocument();
   });
 
@@ -469,24 +389,6 @@ describe("SiteDetail", () => {
       "border-destructive/30",
       "bg-destructive/10"
     );
-  });
-
-  it("falls back to IDs when customer loading fails", async () => {
-    vi.mocked(customersApi.getSite).mockResolvedValue(mockSite);
-    vi.mocked(customersApi.getCustomer).mockRejectedValue(
-      new Error("Failed to load customer")
-    );
-
-    renderWithRouter();
-
-    await waitFor(() => {
-      // site name should still be displayed
-      expect(screen.getByText("Munich Office")).toBeInTheDocument();
-    });
-
-    // Customer data falls back independently while domain names remain usable.
-    expect(screen.getByText("customer-123")).toBeInTheDocument();
-    expect(await screen.findByText("SecPal GmbH")).toBeInTheDocument();
   });
 
   it("hides edit and delete actions without site management capabilities", async () => {

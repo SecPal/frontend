@@ -50,7 +50,6 @@ import {
   EmployeePageText,
   EmployeePageTitle,
   EmployeeStatusBadge,
-  OrganizationalUnitTypeBadge,
   EmployeeTable,
   EmployeeTableBody,
   EmployeeTableCell,
@@ -598,31 +597,6 @@ describe("shared shadcn/Base UI basis", () => {
     expect(customerInfo.className).not.toContain("text-blue-700");
     expect(employeeWarning.className).not.toContain("text-amber-700");
     expect(employeeActive.className).not.toContain("text-green-700");
-  });
-
-  it("keeps organizational unit type badges on shared canonical badge tokens", () => {
-    render(
-      <div>
-        <OrganizationalUnitTypeBadge type="holding" />
-        <OrganizationalUnitTypeBadge type="department" />
-        <OrganizationalUnitTypeBadge type="branch" />
-        <OrganizationalUnitTypeBadge type="custom" />
-      </div>
-    );
-
-    const holding = screen.getByText("Holding");
-    const department = screen.getByText("Department");
-    const branch = screen.getByText("Branch");
-    const custom = screen.getByText("Custom");
-
-    expect(holding).toHaveAttribute("data-slot", "badge");
-    expect(holding).toHaveClass("bg-primary/10", "text-primary");
-    expect(department).toHaveClass("bg-emerald-500/10", "text-foreground");
-    expect(branch).toHaveClass("bg-purple-500/10", "text-foreground");
-    expect(custom).toHaveClass("bg-muted", "text-muted-foreground");
-
-    expect(department.className).not.toContain("text-emerald-700");
-    expect(branch.className).not.toContain("text-purple-700");
   });
 
   it("renders Base UI select, checkbox, and radio group primitives", async () => {
