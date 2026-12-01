@@ -699,6 +699,31 @@ export interface operations {
       500: components["responses"]["InternalServerError"];
     };
   };
+  getEstablishment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        establishment: components["schemas"]["TenantResourceId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Establishment"];
+        };
+      };
+      401: components["responses"]["Unauthorized"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      500: components["responses"]["InternalServerError"];
+    };
+  };
   listEmploymentPeriods: {
     parameters: {
       query?: never;

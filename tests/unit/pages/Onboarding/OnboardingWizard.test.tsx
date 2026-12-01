@@ -21,33 +21,9 @@ import {
   type AuthContextType,
 } from "../../../../src/contexts/auth-context";
 import * as onboardingApi from "../../../../src/services/onboardingApi";
-import * as employeeApi from "../../../../src/services/employeeApi";
 import { ApiError } from "../../../../src/services/ApiError";
-import type { Employee } from "../../../../src/types/api/employees";
 
 vi.mock("../../../../src/services/onboardingApi");
-vi.mock("../../../../src/services/employeeApi");
-
-function makeEmployee(overrides: Partial<Employee> = {}): Employee {
-  return {
-    id: "employee-1",
-    employee_number: "E-001",
-    first_name: "Jane",
-    last_name: "Doe",
-    full_name: "Jane Doe",
-    email: "jane@example.com",
-    date_of_birth: null,
-    contract_start_date: null,
-    status: "active",
-    contract_type: "full_time",
-    organizational_unit: null,
-    management_level: 0,
-    created_at: "2026-01-01T00:00:00Z",
-    updated_at: "2026-01-01T00:00:00Z",
-    ...overrides,
-  };
-}
-
 function makeTemplate(
   id: string,
   title: string,
@@ -113,7 +89,6 @@ const defaultAuthContext: AuthContextType = {
   logout: vi.fn(async () => undefined),
   retryBootstrap: vi.fn(),
   hasPermission: vi.fn(() => false),
-  hasOrganizationalAccess: vi.fn(() => false),
 };
 
 function WizardRouteStateProbe() {
@@ -429,9 +404,6 @@ describe("OnboardingWizard", () => {
     vi.mocked(
       onboardingApi.fetchOnboardingNationalityOptions
     ).mockResolvedValue([]);
-    vi.mocked(employeeApi.fetchEmployee).mockResolvedValue(
-      makeEmployee({ contract_start_date: null })
-    );
   });
 
   it("renders the initial loading wrapper as a status region", () => {
@@ -1278,9 +1250,8 @@ describe("OnboardingWizard", () => {
       );
     });
 
-    const latestPayload = vi
-      .mocked(onboardingApi.updateOnboardingSubmission)
-      .mock.calls.at(-1)?.[1];
+    const latestPayload = vi.mocked(onboardingApi.updateOnboardingSubmission)
+      .mock.lastCall?.[1];
     expect(latestPayload?.form_data).not.toHaveProperty("id_document_kind");
 
     expect(screen.queryByText("passport.png")).not.toBeInTheDocument();
@@ -1671,14 +1642,13 @@ describe("OnboardingWizard", () => {
 
   it("disables step navigation and draft actions while an upload is in flight", async () => {
     mockUploadStepContext({ includeSecondStep: true, hasSubmission: true });
-    let resolveUpload:
-      ((value: { id: string; filename: string }) => void) | null = null;
-
-    vi.mocked(onboardingApi.uploadOnboardingFile).mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolveUpload = resolve;
-        })
+    const pendingUpload: {
+      resolve?: (value: { id: string; filename: string }) => void;
+    } = {};
+    vi.mocked(onboardingApi.uploadOnboardingFile).mockReturnValueOnce(
+      new Promise((resolve) => {
+        pendingUpload.resolve = resolve;
+      })
     );
 
     renderWizard();
@@ -1712,7 +1682,7 @@ describe("OnboardingWizard", () => {
       screen.getByRole("button", { name: /submit for review/i })
     ).toBeDisabled();
 
-    resolveUpload?.({ id: "file-3", filename: "tax.pdf" });
+    pendingUpload.resolve?.({ id: "file-3", filename: "tax.pdf" });
 
     await waitFor(() => {
       expect(

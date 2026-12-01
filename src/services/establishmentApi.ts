@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { buildApiUrl } from "@/config";
-import type {
-  components,
-  operations,
-} from "@/types/api/flatResources.generated";
+import type { operations } from "@/types/api/flatResources.generated";
 import { createAuthApiError, parseJsonResponse } from "./authApiShared";
 import { apiFetch } from "./csrf";
+
+type Establishment =
+  operations["getEstablishment"]["responses"][200]["content"]["application/json"];
 
 type Establishments =
   operations["listEstablishments"]["responses"][200]["content"]["application/json"];
@@ -30,7 +30,7 @@ export async function listEstablishments(
 export async function getEstablishment(
   id: string,
   signal: AbortSignal
-): Promise<components["schemas"]["Establishment"]> {
+): Promise<Establishment> {
   const operation = "Establishment details unavailable";
   const response = await apiFetch(
     buildApiUrl("/v1/establishments/" + encodeURIComponent(id)),
