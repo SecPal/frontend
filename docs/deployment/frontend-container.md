@@ -30,8 +30,9 @@ container-specific application build.
 
 The build and runtime base images are versioned and digest-pinned in
 Containerfile. The runtime adds a signature-verified package layer from the
-matching Alpine stable main repository, using the exact zlib/curl pins declared
-there. It is a patched derivative, not byte-identical to the vendor image.
+matching Alpine stable main repository. The Containerfile specifies exact
+zlib, curl and musl versions and a minimum patched OpenSSL revision.
+Alpine's exact libssl3 dependency keeps libcrypto3 on the same revision.
 Base attribution retains the original upstream index and platform identities.
 
 The [original native qualification report](https://github.com/SecPal/frontend/issues/1710#issuecomment-6276204246)
@@ -40,9 +41,9 @@ packages added for curl. This measured package cost preserves the existing
 bounded curl healthcheck, including status, body, deadline and proxy isolation,
 without introducing another HTTP parser.
 
-The Containerfile defines the direct package inputs. The build fails if either
-direct pin is unavailable or signature verification fails. No edge/testing
-repository, extra key, untrusted installation or unrestricted upgrade is
+The build fails if the repository cannot satisfy the package constraints or
+signature verification fails. No edge/testing repository, extra key,
+untrusted installation or unrestricted upgrade is
 permitted. Transitive dependencies are resolved from the signed stable
 repository at build time. There is no fixed package-inventory checksum to refresh
 when a base package version changes. Syft records the complete resulting package
