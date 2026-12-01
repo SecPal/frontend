@@ -17,6 +17,7 @@ import type {
   UpdateMembershipPreferenceRequest,
 } from "@/types/api";
 import { ApiBaseUrlConfigurationError, buildApiUrl } from "../config";
+import { isAndroidSurface } from "../platform/appSurface";
 import { AuthApiError } from "./AuthApiError";
 import { createAuthApiError, parseJsonResponse } from "./authApiShared";
 import { fetchCsrfToken, apiFetch } from "./csrf";
@@ -328,6 +329,7 @@ export function readSignInMembershipContext(value: unknown): MembershipContext {
 async function requestMembershipContext(
   options: RequestInit
 ): Promise<MembershipContext> {
+  if (isAndroidSurface) throw invalidMembershipContext();
   const response = await apiFetch(buildApiUrl("/v1/auth/membership-context"), {
     ...options,
     cache: "no-store",
@@ -372,6 +374,7 @@ export async function updateMembershipPreference(
   preference: MembershipPreference,
   signal?: AbortSignal
 ): Promise<void> {
+  if (isAndroidSurface) throw invalidMembershipContext();
   const body: UpdateMembershipPreferenceRequest = { preference };
   const response = await apiFetch(buildApiUrl("/v1/me/membership-preference"), {
     method: "PUT",

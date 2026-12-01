@@ -11,6 +11,7 @@ import type {
 } from "@/types/api";
 import { buildApiUrl } from "../config";
 import { isCanonicalApiTimestamp } from "../lib/dateUtils";
+import { isAndroidSurface } from "../platform/appSurface";
 import { AuthApiError } from "./AuthApiError";
 import { createAuthApiError, parseJsonResponse } from "./authApiShared";
 import { apiFetch } from "./csrf";
@@ -156,6 +157,7 @@ export async function listAccessRecipients(
   query: { search?: string; after?: string },
   signal: AbortSignal
 ): Promise<AccessRecipientPage> {
+  if (isAndroidSurface) throw new AuthApiError("Access recipients unavailable");
   const parameters = new URLSearchParams();
   if (query.search) parameters.set("search", query.search);
   if (query.after) parameters.set("after", query.after);

@@ -6,21 +6,13 @@ import {
   type AppSurface,
 } from "./appSurfaceContract";
 
-const resolveRuntimeAppSurface = (): AppSurface => {
-  if (typeof __SECPAL_RESOLVED_APP_SURFACE__ !== "undefined") {
-    return __SECPAL_RESOLVED_APP_SURFACE__;
-  }
-
-  const isProductionArtifact =
-    import.meta.env.PROD && import.meta.env.MODE !== "preview";
-
-  return resolveConfiguredAppSurface(
-    import.meta.env.VITE_APP_SURFACE,
-    isProductionArtifact
-  );
-};
-
-export const appSurface = resolveRuntimeAppSurface();
+export const appSurface: AppSurface =
+  typeof __SECPAL_RESOLVED_APP_SURFACE__ !== "undefined"
+    ? __SECPAL_RESOLVED_APP_SURFACE__
+    : resolveConfiguredAppSurface(
+        import.meta.env.VITE_APP_SURFACE,
+        import.meta.env.PROD && import.meta.env.MODE !== "preview"
+      );
 export const isWebSurface = appSurface === "web";
 export const isAndroidMockSurface = appSurface === "android-mock";
 export const isAndroidNativeSurface = appSurface === "android-native";

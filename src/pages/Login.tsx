@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { isAndroidSurface } from "../platform/appSurface";
 import {
   useState,
   useEffect,
@@ -1016,6 +1017,7 @@ export function Login({
 
                   <LoginField>
                     {!invitationAction &&
+                      !isAndroidSurface &&
                       authTransport.kind === "browser-session" && (
                         <Link
                           to="/forgot-password"

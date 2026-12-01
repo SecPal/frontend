@@ -62,7 +62,11 @@ import {
   getApiBaseUrl,
   setRuntimeApiBaseUrlOverride,
 } from "./config";
-import { isAndroidMockSurface, isWebSurface } from "./platform/appSurface";
+import {
+  isAndroidMockSurface,
+  isAndroidSurface,
+  isWebSurface,
+} from "./platform/appSurface";
 import type { BootstrapConfiguration } from "@/types/api";
 
 const LOGIN_ROUTE_BOOTSTRAP_INTERACTIVE_DELAY_MS = 1000;
@@ -284,7 +288,7 @@ function IdentityProofBoundary({ children }: { children: ReactNode }) {
 
 function IdentityFlowRoute({ kind }: { kind: IdentityLinkKind }) {
   const { proof, revision, discardProof } = useContext(IdentityProofContext);
-  if (!allowsIdentityProofs()) {
+  if (isAndroidSurface || !allowsIdentityProofs()) {
     return <IdentityLinkBrowserRequiredPage />;
   }
   return (
@@ -725,7 +729,16 @@ function ApplicationRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginRoute />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route
+        path="/forgot-password"
+        element={
+          isAndroidSurface ? (
+            <IdentityLinkBrowserRequiredPage />
+          ) : (
+            <ForgotPasswordPage />
+          )
+        }
+      />
       {Object.entries(identityLinkRoutes).map(([pathname, kind]) => (
         <Route
           key={pathname}

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { ComponentType } from "react";
+import { browserRouteModuleLoaders } from "@/platform/browserRouteModules";
 
 type RouteModule = { default: ComponentType };
 type RouteModuleLoader = () => Promise<RouteModule>;
@@ -9,8 +10,6 @@ type RouteModuleLoader = () => Promise<RouteModule>;
 export const routeModuleLoaders = {
   settings: () => import("./pages/Settings/SettingsPage"),
   profile: () => import("./pages/Profile/ProfilePage"),
-  emailChange: () => import("./pages/Identity/EmailChangePage"),
-  invitationIssue: () => import("./pages/Identity/InvitationIssuePage"),
   employeeList: () => import("./pages/Employees/EmployeeList"),
   employeeDetail: () => import("./pages/Employees/EmployeeDetail"),
   employeeCreate: () => import("./pages/Employees/EmployeeCreate"),
@@ -28,8 +27,7 @@ export const routeModuleLoaders = {
   siteDetail: () => import("./pages/Sites/SiteDetail"),
   siteEdit: () => import("./pages/Sites/SiteEdit"),
   activityLogs: () => import("./pages/ActivityLog/ActivityLogList"),
-  accessAdministration: () =>
-    import("./pages/AccessAdministration/AccessAdministrationPage"),
+  ...browserRouteModuleLoaders,
 } satisfies Record<string, RouteModuleLoader>;
 
 export type RouteModuleKey = keyof typeof routeModuleLoaders;
