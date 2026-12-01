@@ -131,7 +131,7 @@ describe("frontend container source contract", () => {
     expect(dockerfile).toContain("EXPOSE 8080");
   });
 
-  it("installs exact signed stable APK inputs without freezing inherited package versions", () => {
+  it("installs signed stable APK inputs with a minimum OpenSSL revision", () => {
     const containerfile = readRepoFile("Containerfile");
     const runtime = containerfile.split(/FROM \S+ AS runtime/u)[1];
     const alpineRelease = /-alpine(?<release>\d+\.\d+)-slim@/u.exec(
@@ -148,9 +148,8 @@ describe("frontend container source contract", () => {
     const apkPackages = /apk add --no-cache (?<packages>[^&\n]+)/u.exec(
       runtime.replaceAll("\\\n", " ")
     )?.groups?.packages;
-    expect(apkPackages?.trim().split(/\s+/u)).toEqual(
-      expect.arrayContaining(["libcrypto3=3.5.9-r1", "libssl3=3.5.9-r1"])
-    );
+    expect(apkPackages?.trim().split(/\s+/u)).toContain("'libssl3>=3.5.10-r0'");
+    expect(apkPackages).not.toMatch(/\b(?:libcrypto3|libssl3)=/u);
     expect(runtime).not.toContain("secpal-apk-inventory");
     expect(runtime.indexOf("USER root")).toBeLessThan(runtime.indexOf("apk "));
     expect(runtime.indexOf("apk ")).toBeLessThan(
