@@ -581,6 +581,8 @@ describe("Build Configuration and Source Verification", () => {
         "/v1/access-administration/recipients",
         "/v1/memberships",
         "/personnel-evidence/",
+        "email/verifications",
+        "/v1/auth/${",
       ]) {
         expect(packagedScripts, browserOnlyPath).not.toContain(browserOnlyPath);
       }
