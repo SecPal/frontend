@@ -58,7 +58,7 @@ export function useBoundUiAuthorization<T extends BoundProjection>(
 
     function load() {
       clearTimeout(refresh);
-      if (request || !isCurrent()) {
+      if (request || !isCurrent() || document.visibilityState === "hidden") {
         return;
       }
 
@@ -145,8 +145,11 @@ export function useBoundUiAuthorization<T extends BoundProjection>(
     const unsubscribe = sessionEvents.on("session:authorization-denied", () =>
       invalidate(500)
     );
-    const onVisible = () => {
+    const handleVisibility = () => {
       if (document.visibilityState !== "visible") {
+        request?.abort();
+        request = undefined;
+        clearTimeout(refresh);
         return;
       }
       if (performance.now() < leaseExpiresAt) {
@@ -155,14 +158,14 @@ export function useBoundUiAuthorization<T extends BoundProjection>(
         invalidate(0);
       }
     };
-    document.addEventListener("visibilitychange", onVisible);
+    document.addEventListener("visibilitychange", handleVisibility);
     return () => {
       active = false;
       request?.abort();
       clearTimeout(refresh);
       clearLease();
       unsubscribe();
-      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [scope, read]);
 

@@ -83,6 +83,9 @@ function WorkAccess() {
         }
       </p>
       {capabilities.employees && <p>Employees available</p>}
+      {capabilities.employees && (
+        <input key={auth.membershipGeneration} aria-label="Employee draft" />
+      )}
       {capabilities.organization && <p>Organization available</p>}
       {capabilities.customers && <p>Customers available</p>}
       {capabilities.actions.customers.create && (
@@ -193,6 +196,39 @@ describe("native membership authorization", () => {
     expect(await screen.findByText("First")).toBeVisible();
     expect(bridge.getMembershipContext).toHaveBeenCalledTimes(2);
     expect(screen.queryByText("Employees available")).toBeNull();
+  });
+
+  it("preserves a draft during foreground revalidation of the same workspace", async () => {
+    const bridge = installBridge();
+    const visibility = vi
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("visible");
+    bridge.getMembershipUiAuthorization.mockResolvedValue({
+      authorization: membershipAuthorization({ employees: "tenant" }),
+    });
+    renderWorkAccess();
+
+    const field = await screen.findByRole("textbox", {
+      name: "Employee draft",
+    });
+    fireEvent.change(field, { target: { value: "draft still in memory" } });
+    visibility.mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    visibility.mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+
+    await waitFor(() =>
+      expect(bridge.getMembershipContext).toHaveBeenCalledTimes(2)
+    );
+    expect(
+      await screen.findByRole("textbox", { name: "Employee draft" })
+    ).toHaveValue("draft still in memory");
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch" }));
+    expect(await screen.findByText("Second")).toBeVisible();
+    expect(
+      screen.queryByRole("textbox", { name: "Employee draft" })
+    ).toBeNull();
   });
 
   it("keeps the identity signed in when the native membership context is unavailable", async () => {

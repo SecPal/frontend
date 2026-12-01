@@ -8,7 +8,7 @@ import {
   type User,
 } from "../contexts/auth-context";
 import { awaitAbortable, throwIfAborted } from "../lib/abortablePromise";
-import { authLifecycle } from "../lib/authLifecycle";
+import { authLifecycle, type AuthLifecycleOwner } from "../lib/authLifecycle";
 import type { NativeMembershipTransport } from "../services/authTransport";
 import { isOnline } from "../services/sessionEvents";
 import { resetPrefetchCache } from "./usePrefetch";
@@ -25,6 +25,9 @@ export function useNativeMembershipContext(
 ) {
   const [state, setState] = useState<{
     user: User;
+    transport: NativeMembershipTransport;
+    owner: AuthLifecycleOwner;
+    ownsSession: () => boolean;
     context: MembershipContext | null;
     generation: string | null;
   }>();
@@ -36,6 +39,7 @@ export function useNativeMembershipContext(
     async (membershipId?: string) => {
       const switching = membershipId !== undefined;
       const pending = selection.current;
+      const owner = authLifecycle.current();
       const ownsSession = authLifecycle.observeAuthenticatedGeneration();
       const mayRead = () => isAvailable() && ownsSession();
       if (!user || !transport || !mayRead() || (switching && pending)) {
@@ -57,10 +61,26 @@ export function useNativeMembershipContext(
       };
       const publish = (context: MembershipContext | null) => {
         if (isCurrent()) {
-          setState({
-            user,
-            context,
-            generation: context ? String(++generation.current) : null,
+          const nextGeneration = context ? String(++generation.current) : null;
+          setState((previous) => {
+            const sameSelection =
+              !switching &&
+              context !== null &&
+              previous?.context != null &&
+              previous.user === user &&
+              previous.transport === transport &&
+              previous.owner === owner &&
+              previous.ownsSession() &&
+              getSelectedActiveMembership(previous.context)?.membership_id ===
+                getSelectedActiveMembership(context)?.membership_id;
+            return {
+              user,
+              transport,
+              owner,
+              ownsSession,
+              context,
+              generation: sameSelection ? previous.generation : nextGeneration,
+            };
           });
         }
       };
@@ -107,9 +127,13 @@ export function useNativeMembershipContext(
   useEffect(() => {
     if (!user || !transport) return;
 
-    const refresh = () => {
+    const refreshAvailability = () => {
       request.current?.abort();
       setState(undefined);
+      if (isAvailable()) void reconcile();
+    };
+    const reconcileVisibility = () => {
+      request.current?.abort();
       if (isAvailable()) void reconcile();
     };
 
@@ -117,19 +141,25 @@ export function useNativeMembershipContext(
     queueMicrotask(() => {
       if (active) void reconcile();
     });
-    window.addEventListener("online", refresh);
-    window.addEventListener("offline", refresh);
-    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refreshAvailability);
+    window.addEventListener("offline", refreshAvailability);
+    document.addEventListener("visibilitychange", reconcileVisibility);
     return () => {
       active = false;
       request.current?.abort();
-      window.removeEventListener("online", refresh);
-      window.removeEventListener("offline", refresh);
-      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refreshAvailability);
+      window.removeEventListener("offline", refreshAvailability);
+      document.removeEventListener("visibilitychange", reconcileVisibility);
     };
   }, [reconcile, transport, user]);
 
-  const current = isAvailable() && state?.user === user ? state : undefined;
+  const current =
+    isOnline() &&
+    state?.user === user &&
+    state.transport === transport &&
+    state.ownsSession()
+      ? state
+      : undefined;
   return {
     context: current?.context ?? null,
     generation: current?.generation ?? null,
