@@ -120,34 +120,36 @@ export function MembershipSelector() {
                   <Trans>Open workspace</Trans>
                 </button>
               </form>
-              <form
-                onSubmit={handlePreference}
-                className="flex flex-wrap items-end gap-3"
-              >
-                <label className="grid gap-1">
-                  <Trans>Workspace at sign-in</Trans>
-                  <select
-                    key={membershipContext.preference}
-                    name="preference"
-                    defaultValue={membershipContext.preference}
-                    className="rounded-md border bg-background p-2"
-                  >
-                    <option value="ask">
-                      <Trans>Ask me each time</Trans>
-                    </option>
-                    <option value="resume_last">
-                      <Trans>Resume my last workspace</Trans>
-                    </option>
-                  </select>
-                </label>
-                <button
-                  type="submit"
-                  disabled={isSavingPreference}
-                  className={buttonVariants({ variant: "outline" })}
+              {setMembershipPreference && (
+                <form
+                  onSubmit={handlePreference}
+                  className="flex flex-wrap items-end gap-3"
                 >
-                  <Trans>Save</Trans>
-                </button>
-              </form>
+                  <label className="grid gap-1">
+                    <Trans>Workspace at sign-in</Trans>
+                    <select
+                      key={membershipContext.preference}
+                      name="preference"
+                      defaultValue={membershipContext.preference}
+                      className="rounded-md border bg-background p-2"
+                    >
+                      <option value="ask">
+                        <Trans>Ask me each time</Trans>
+                      </option>
+                      <option value="resume_last">
+                        <Trans>Resume my last workspace</Trans>
+                      </option>
+                    </select>
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={isSavingPreference}
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    <Trans>Save</Trans>
+                  </button>
+                </form>
+              )}
             </>
           )}
           {selected?.employee_id && (

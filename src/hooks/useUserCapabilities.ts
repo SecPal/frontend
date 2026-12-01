@@ -17,7 +17,7 @@ export function useUserCapabilities(
   const routeResource = useContext(ResourceUiAuthorizationContext);
   const resource =
     resourceOverride === undefined ? routeResource : resourceOverride;
-  const browserSession =
+  const usesMembershipAuthorization =
     membershipContext !== undefined || uiAuthorization !== undefined;
   const membership = uiAuthorization?.authorization ?? null;
   const activeMembership = getSelectedActiveMembership(membershipContext);
@@ -32,10 +32,10 @@ export function useUserCapabilities(
 
   return useMemo(
     () =>
-      browserSession
+      usesMembershipAuthorization
         ? getMembershipCapabilities(!!user, currentMembership, currentResource)
         : getUserCapabilities(user),
-    [browserSession, currentMembership, currentResource, user]
+    [usesMembershipAuthorization, currentMembership, currentResource, user]
   );
 }
 

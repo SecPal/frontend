@@ -5,6 +5,7 @@ import type {
   LoginMfaChallengeResponse,
   MembershipContext,
   MfaChallenge,
+  UiResourceKind,
 } from "@/types/api";
 import type { User } from "../contexts/auth-context";
 import {
@@ -72,11 +73,24 @@ export interface NativeAuthBridge {
   logout(): Promise<void>;
   logoutAll?(): Promise<void>;
   getCurrentUser(): Promise<unknown>;
+  getMembershipContext?(): Promise<unknown>;
+  selectMembership?(membershipId: string): Promise<unknown>;
+  getMembershipUiAuthorization?(): Promise<unknown>;
+  getMembershipResourceUiAuthorization?(
+    kind: UiResourceKind,
+    resourceId: string
+  ): Promise<unknown>;
   isNetworkAvailable?(): Promise<boolean>;
+}
+
+export interface NativeMembershipTransport {
+  getContext(): Promise<MembershipContext>;
+  select(membershipId: string): Promise<MembershipContext>;
 }
 
 export interface AuthTransport {
   readonly kind: AuthTransportKind;
+  readonly membership?: NativeMembershipTransport;
   login(credentials: AuthCredentials): Promise<AuthLoginResult>;
   supportsPasskeyLogin(): boolean;
   loginWithPasskey(): Promise<AuthenticatedLoginResult>;
@@ -335,8 +349,26 @@ const browserSessionAuthTransport: AuthTransport = {
 function createNativeBridgeAuthTransport(
   nativeAuthBridge: NativeAuthBridge
 ): AuthTransport {
+  const { getMembershipContext, selectMembership } = nativeAuthBridge;
   return {
     kind: "native-bridge",
+    membership:
+      getMembershipContext && selectMembership
+        ? {
+            async getContext() {
+              const { readMembershipContext } = await loadAuthApiModule();
+              return readMembershipContext(
+                await getMembershipContext.call(nativeAuthBridge)
+              );
+            },
+            async select(membershipId) {
+              const { readMembershipContext } = await loadAuthApiModule();
+              return readMembershipContext(
+                await selectMembership.call(nativeAuthBridge, membershipId)
+              );
+            },
+          }
+        : undefined,
     async login(credentials): Promise<AuthLoginResult> {
       const result = await nativeAuthBridge.login(credentials);
 
@@ -603,7 +635,7 @@ function wrapNativeAuthBridgeLogout(
   return proxy;
 }
 
-function getNativeAuthBridge(): NativeAuthBridge | null {
+export function getNativeAuthBridge(): NativeAuthBridge | null {
   const bridgeGlobal = globalThis as {
     SecPalNativeAuthBridge?: unknown;
   };

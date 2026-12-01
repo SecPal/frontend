@@ -45,6 +45,7 @@ import {
 import { getSensitiveUiState } from "../lib/sensitiveUiState";
 import { getMembershipUiAuthorization } from "../services/uiAuthorizationApi";
 import { useBoundUiAuthorization } from "../hooks/useBoundUiAuthorization";
+import { useNativeMembershipContext } from "../hooks/useNativeMembershipContext";
 
 export const BOOTSTRAP_REVALIDATION_TIMEOUT_MS = 3500;
 
@@ -1688,14 +1689,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isOnline()
       ? membershipContext
       : null;
+  const nativeMembership = useNativeMembershipContext(
+    authTransport.membership,
+    !isBrowser &&
+      user?.emailVerified &&
+      !isLoading &&
+      !isVaultLocked &&
+      !isPrivacyShielded
+      ? user
+      : null
+  );
+  const currentMembershipContext = isBrowser
+    ? browserMembershipContext
+    : nativeMembership.context;
+  const currentMembershipGeneration = isBrowser
+    ? membershipGeneration
+    : nativeMembership.generation;
+  const changingMembership = isBrowser
+    ? isMembershipChanging
+    : nativeMembership.isChanging;
+  const chooseMembership = isBrowser
+    ? selectMembership
+    : nativeMembership.select;
   const selectedMembershipId = getSelectedActiveMembership(
-    browserMembershipContext
+    currentMembershipContext
   )?.membership_id;
   const authorization = useBoundUiAuthorization(
-    user?.emailVerified && !isLoading && !isMembershipChanging && !isVaultLocked
+    user?.emailVerified && !isLoading && !changingMembership && !isVaultLocked
       ? (selectedMembershipId ?? null)
       : null,
-    browserGeneration,
+    isBrowser ? browserGeneration : currentMembershipGeneration,
     "membership",
     getMembershipUiAuthorization
   );
@@ -1711,11 +1734,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isVaultLocked,
       }),
       bootstrapRecoveryReason,
-      membershipContext: isBrowser ? browserMembershipContext : undefined,
-      uiAuthorization: isBrowser ? authorization : undefined,
-      membershipGeneration: isBrowser ? membershipGeneration : undefined,
-      isMembershipChanging,
-      selectMembership: isBrowser ? selectMembership : undefined,
+      membershipContext: currentMembershipContext,
+      uiAuthorization: authorization,
+      membershipGeneration: currentMembershipGeneration,
+      isMembershipChanging: changingMembership,
+      selectMembership: chooseMembership,
       setMembershipPreference: isBrowser ? setMembershipPreference : undefined,
       login,
       logout,
@@ -1733,11 +1756,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isPrivacyShielded,
       bootstrapRecoveryReason,
       isBrowser,
-      browserMembershipContext,
+      currentMembershipContext,
       authorization,
-      membershipGeneration,
-      isMembershipChanging,
-      selectMembership,
+      currentMembershipGeneration,
+      changingMembership,
+      chooseMembership,
       setMembershipPreference,
       login,
       logout,

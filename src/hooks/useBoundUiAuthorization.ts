@@ -21,16 +21,13 @@ const requestDeadlineMs = 8_000;
 
 export function useBoundUiAuthorization<T extends BoundProjection>(
   membershipId: string | null,
-  browserGeneration: string | null | undefined,
+  generation: string | null | undefined,
   target: string,
   read: ReadProjection<T>
 ): UiProjectionState<T> {
   const scope = useMemo(
-    () =>
-      membershipId === null
-        ? null
-        : { membershipId, browserGeneration, target },
-    [membershipId, browserGeneration, target]
+    () => (membershipId === null ? null : { membershipId, generation, target }),
+    [membershipId, generation, target]
   );
   const [state, setState] = useState<{
     scope: typeof scope;
