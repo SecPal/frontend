@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: read
     # main; the callee owns separate coverage/cadence checks and timeouts.
-    uses: SecPal/.github/.github/workflows/reusable-dependabot-manifest-coverage.yml@663706d3fdabc879654057eb52f9fa74460f1267 # v1.1.3
+    uses: SecPal/.github/.github/workflows/reusable-dependabot-manifest-coverage.yml@d1c0d85250ad1fd0c2ab9947c91ab75bd1758649 # v1.2.0
 
   repository-security:
     name: Repository Security
