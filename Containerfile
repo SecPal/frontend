@@ -30,6 +30,7 @@ USER root
 RUN printf '%s\n' 'https://dl-cdn.alpinelinux.org/alpine/v3.24/main' > /etc/apk/repositories \
     && apk add --no-cache zlib=1.4-r0 curl=8.23.0-r0 musl=1.2.6-r3 \
       'libssl3>=3.5.10-r0' \
+      'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
     && apk del --no-network musl-utils scanelf \
     && rm -rf /usr/share/nginx/html
 
