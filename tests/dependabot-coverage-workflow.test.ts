@@ -140,6 +140,9 @@ describe("frontend manifest coverage adoption", () => {
     });
     expect(workflow["cache-mode"]).toBe("none");
     expect(workflow.concurrency["cancel-in-progress"]).toBe(true);
+    expect(workflow.concurrency.group).toBe(
+      "dependabot-auto-merge-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}"
+    );
   });
 
   it("reuses the exact central coverage and cadence guard without policy overrides", () => {
