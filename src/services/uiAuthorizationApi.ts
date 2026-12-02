@@ -10,10 +10,12 @@ import type {
   UiTargetlessAction,
 } from "@/types/api";
 import { buildApiUrl } from "../config";
+import { awaitAbortable, throwIfAborted } from "../lib/abortablePromise";
 import { isCanonicalApiTimestamp } from "../lib/dateUtils";
 import { isAndroidSurface } from "../platform/appSurface";
 import { AuthApiError } from "./AuthApiError";
 import { createAuthApiError, parseJsonResponse } from "./authApiShared";
+import { getNativeAuthBridge, type NativeAuthBridge } from "./authTransport";
 import { apiFetch } from "./csrf";
 
 const path = "/v1/auth/membership-context/ui-authorization";
@@ -112,7 +114,27 @@ function invalidProjection(): AuthApiError {
   return new AuthApiError("Invalid membership UI authorization");
 }
 
-async function requestProjection(
+function readProjectionPayload(payload: unknown): unknown {
+  if (!exactKeys(payload, ["authorization"])) {
+    throw invalidProjection();
+  }
+  return payload.authorization;
+}
+
+async function requestNativeProjection(
+  signal: AbortSignal,
+  read: (bridge: NativeAuthBridge) => Promise<unknown> | undefined
+): Promise<unknown> {
+  throwIfAborted(signal);
+  const bridge = getNativeAuthBridge();
+  const response = bridge && read(bridge);
+  if (!response) {
+    throw invalidProjection();
+  }
+  return awaitAbortable(response, signal);
+}
+
+async function requestBrowserProjection(
   url: string,
   signal: AbortSignal
 ): Promise<unknown> {
@@ -125,18 +147,19 @@ async function requestProjection(
   if (!response.ok) {
     throw await createAuthApiError(response, message);
   }
-  const payload = await parseJsonResponse<unknown>(response, message);
-  if (!exactKeys(payload, ["authorization"])) {
-    throw invalidProjection();
-  }
-  return payload.authorization;
+  return parseJsonResponse<unknown>(response, message);
 }
 
 export async function getMembershipUiAuthorization(
   signal: AbortSignal
 ): Promise<MembershipUiAuthorization | null> {
-  if (isAndroidSurface) throw invalidProjection();
-  const projection = await requestProjection(path, signal);
+  const projection = readProjectionPayload(
+    isAndroidSurface
+      ? await requestNativeProjection(signal, (bridge) =>
+          bridge.getMembershipUiAuthorization?.()
+        )
+      : await requestBrowserProjection(path, signal)
+  );
   if (projection === null) {
     return null;
   }
@@ -162,11 +185,16 @@ export async function getResourceUiAuthorization(
   id: string,
   signal: AbortSignal
 ): Promise<ResourceUiAuthorization | null> {
-  if (isAndroidSurface) throw invalidProjection();
   if (!uuid.test(id)) {
     return null;
   }
-  const projection = await requestProjection(`${path}/${kind}/${id}`, signal);
+  const projection = readProjectionPayload(
+    isAndroidSurface
+      ? await requestNativeProjection(signal, (bridge) =>
+          bridge.getMembershipResourceUiAuthorization?.(kind, id)
+        )
+      : await requestBrowserProjection(`${path}/${kind}/${id}`, signal)
+  );
   if (projection === null) {
     return null;
   }

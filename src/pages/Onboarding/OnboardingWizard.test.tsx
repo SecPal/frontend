@@ -106,9 +106,7 @@ function renderWithProviders(nativeCredential = false) {
                 employee: { id: "unused-profile-id" },
               }),
             },
-            membershipContext: nativeCredential
-              ? undefined
-              : selectedMembership("employee-1"),
+            membershipContext: selectedMembership("employee-1"),
             isAuthenticated: true,
             isLoading: false,
             bootstrapRecoveryReason: null,
@@ -964,13 +962,13 @@ describe("OnboardingWizard", () => {
     {
       transport: "native",
       native: true,
-      expectedEmployee: null,
+      expectedEmployee: "employee-1",
       invalidate: false,
     },
     {
       transport: "invalidated native",
       native: true,
-      expectedEmployee: null,
+      expectedEmployee: "employee-1",
       invalidate: true,
     },
   ])(

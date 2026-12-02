@@ -1822,21 +1822,11 @@ export function OnboardingWizard() {
   const currentOnboardingWorkflowStatus = getAuthOnboardingWorkflowStatus(
     authContext?.user
   );
-  const browserEmployeeId = activeMembership?.employee_id ?? null;
-  const nativeUser =
-    authTransport.kind === "native-bridge" &&
-    authContext?.isAuthenticated &&
-    !authContext.isLoading &&
-    !authContext.isVaultLocked &&
-    authContext.user?.emailVerified
-      ? authContext.user
-      : null;
+  const employeeId = activeMembership?.employee_id;
   const employmentLookup = useMemo(
     () =>
-      browserEmployeeId !== null || nativeUser !== null
-        ? { employeeId: browserEmployeeId, membershipId, membershipGeneration }
-        : null,
-    [browserEmployeeId, membershipId, membershipGeneration, nativeUser]
+      employeeId ? { employeeId, membershipId, membershipGeneration } : null,
+    [employeeId, membershipId, membershipGeneration]
   );
   const [employmentStart, setEmploymentStart] = useState<{
     lookup: NonNullable<typeof employmentLookup>;

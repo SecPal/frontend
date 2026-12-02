@@ -84,9 +84,10 @@ export function FeatureRoute({
         : Promise.resolve(null),
     [id, resourceKind]
   );
-  const isBrowser =
+  const usesMembershipAuthorization =
     memberships !== undefined || auth.uiAuthorization !== undefined;
-  const isResourceRoute = isBrowser && resourceKind !== undefined;
+  const isResourceRoute =
+    usesMembershipAuthorization && resourceKind !== undefined;
   const resource = useBoundUiAuthorization(
     isResourceRoute &&
       auth.uiAuthorization?.authorization?.context.membership_id ===
@@ -154,7 +155,7 @@ export function FeatureRoute({
             return <>{revalidatingFallback}</>;
           }
 
-          if (isBrowser && !currentMembershipId) {
+          if (usesMembershipAuthorization && !currentMembershipId) {
             return membershipFallback;
           }
 
@@ -168,7 +169,8 @@ export function FeatureRoute({
           const actionAllowed = requiredAction?.(capabilities);
           const featureAllowed = isResourceRoute
             ? resource.authorization !== null
-            : capabilities[feature] || (isBrowser && actionAllowed === true);
+            : capabilities[feature] ||
+              (usesMembershipAuthorization && actionAllowed === true);
           const content = !featureAllowed ? (
             fallbackPath ? (
               <Navigate to={fallbackPath} replace />

@@ -19,6 +19,8 @@ import * as uiAuthorizationApi from "./services/uiAuthorizationApi";
 import {
   authorizationContext,
   membershipAuthorization,
+  selectedMembershipContext,
+  testResourceId,
 } from "./testUtils/membershipUiAuthorizationFixture";
 
 vi.mock("./services/uiAuthorizationApi");
@@ -350,16 +352,20 @@ async function waitForPathname(pathname: string) {
   );
 }
 
-async function seedPersistedAuthUser(user: Record<string, unknown>) {
+async function seedPersistedAuthUser(
+  user: Record<string, unknown>,
+  native = false
+) {
   const persistedUser = sanitizePersistedAuthUser(user);
 
   if (!persistedUser) {
     throw new Error("Failed to seed persisted auth user for test");
   }
 
-  // These fixtures exercise the native shell's legacy authorization and
-  // onboarding presentation separately from the browser membership contract.
+  // These fixtures exercise native onboarding or deliberately include
+  // identity data that must not confer workspace authority.
   if (
+    native ||
     [
       "roles",
       "permissions",
@@ -374,6 +380,11 @@ async function seedPersistedAuthUser(user: Record<string, unknown>) {
     vi.spyOn(authTransport, "getAuthTransport").mockReturnValue({
       ...browser,
       kind: "native-bridge",
+      membership: {
+        getContext: async () =>
+          selectedMembershipContext(user.employee ? testResourceId : undefined),
+        select: vi.fn(),
+      },
       isNetworkAvailable: async () => false,
     });
   }
@@ -2371,13 +2382,19 @@ describe("App", () => {
   it("shows access denied for known customer action routes when the user lacks create permission", async () => {
     window.history.replaceState({}, "", "/customers/new");
 
-    await seedPersistedAuthUser({
-      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
-      name: "User",
-      email: "user@secpal.dev",
-      emailVerified: true,
-      permissions: ["customers.read"],
-    });
+    await seedPersistedAuthUser(
+      {
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+        name: "User",
+        email: "user@secpal.dev",
+        emailVerified: true,
+      },
+      true
+    );
+
+    vi.mocked(
+      uiAuthorizationApi.getMembershipUiAuthorization
+    ).mockResolvedValueOnce(membershipAuthorization({ customers: "scoped" }));
 
     await renderWithI18n(<App />);
 
@@ -2392,15 +2409,24 @@ describe("App", () => {
   });
 
   it("shows access denied for known customer edit routes when the user lacks update permission", async () => {
-    window.history.replaceState({}, "", "/customers/123/edit");
+    window.history.replaceState({}, "", `/customers/${testResourceId}/edit`);
 
-    await seedPersistedAuthUser({
-      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
-      name: "User",
-      email: "user@secpal.dev",
-      emailVerified: true,
-      permissions: ["customers.read"],
-    });
+    await seedPersistedAuthUser(
+      {
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+        name: "User",
+        email: "user@secpal.dev",
+        emailVerified: true,
+      },
+      true
+    );
+
+    vi.mocked(
+      uiAuthorizationApi.getMembershipUiAuthorization
+    ).mockResolvedValueOnce(membershipAuthorization({ customers: "scoped" }));
+    vi.mocked(
+      uiAuthorizationApi.getResourceUiAuthorization
+    ).mockResolvedValueOnce({ context: authorizationContext(), actions: [] });
 
     await renderWithI18n(<App />);
 
@@ -2411,19 +2437,25 @@ describe("App", () => {
         { timeout: ROUTE_NAVIGATION_TIMEOUT_MS }
       )
     ).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/customers/123/edit");
+    expect(window.location.pathname).toBe(`/customers/${testResourceId}/edit`);
   });
 
   it("shows access denied for known site action routes when the user lacks create permission", async () => {
     window.history.replaceState({}, "", "/sites/new");
 
-    await seedPersistedAuthUser({
-      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
-      name: "User",
-      email: "user@secpal.dev",
-      emailVerified: true,
-      permissions: ["sites.read"],
-    });
+    await seedPersistedAuthUser(
+      {
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+        name: "User",
+        email: "user@secpal.dev",
+        emailVerified: true,
+      },
+      true
+    );
+
+    vi.mocked(
+      uiAuthorizationApi.getMembershipUiAuthorization
+    ).mockResolvedValueOnce(membershipAuthorization({ sites: "scoped" }));
 
     await renderWithI18n(<App />);
 
@@ -2438,15 +2470,24 @@ describe("App", () => {
   });
 
   it("shows access denied for known site edit routes when the user lacks update permission", async () => {
-    window.history.replaceState({}, "", "/sites/123/edit");
+    window.history.replaceState({}, "", `/sites/${testResourceId}/edit`);
 
-    await seedPersistedAuthUser({
-      id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
-      name: "User",
-      email: "user@secpal.dev",
-      emailVerified: true,
-      permissions: ["sites.read"],
-    });
+    await seedPersistedAuthUser(
+      {
+        id: "019d30f1-767e-7210-bc31-2b8c1985bb61",
+        name: "User",
+        email: "user@secpal.dev",
+        emailVerified: true,
+      },
+      true
+    );
+
+    vi.mocked(
+      uiAuthorizationApi.getMembershipUiAuthorization
+    ).mockResolvedValueOnce(membershipAuthorization({ sites: "scoped" }));
+    vi.mocked(
+      uiAuthorizationApi.getResourceUiAuthorization
+    ).mockResolvedValueOnce({ context: authorizationContext(), actions: [] });
 
     await renderWithI18n(<App />);
 
@@ -2457,7 +2498,7 @@ describe("App", () => {
         { timeout: ROUTE_NAVIGATION_TIMEOUT_MS }
       )
     ).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/sites/123/edit");
+    expect(window.location.pathname).toBe(`/sites/${testResourceId}/edit`);
   });
 
   it("shows access denied for known employee action routes when the user lacks create permission", async () => {

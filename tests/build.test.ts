@@ -586,6 +586,8 @@ describe("Build Configuration and Source Verification", () => {
       ]) {
         expect(packagedScripts, browserOnlyPath).not.toContain(browserOnlyPath);
       }
+      expect(packagedScripts).toContain("getMembershipUiAuthorization");
+      expect(packagedScripts).toContain("getMembershipResourceUiAuthorization");
       expect(existsSync(path.join(distRoot, "sw.js"))).toBe(true);
       expect(existsSync(path.join(distRoot, "dependencies.spdx.json"))).toBe(
         true

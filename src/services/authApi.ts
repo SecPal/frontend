@@ -311,19 +311,25 @@ function invalidMembershipContext(): AuthApiError {
   );
 }
 
-export function readSignInMembershipContext(value: unknown): MembershipContext {
+export function readMembershipContext(value: unknown): MembershipContext {
   if (!isMembershipContext(value)) {
     throw invalidMembershipContext();
   }
+  return value;
+}
+
+export function readSignInMembershipContext(value: unknown): MembershipContext {
+  const context = readMembershipContext(value);
   if (
-    value.preference === "ask" &&
-    value.memberships.filter(({ status }) => status === "active").length > 1 &&
-    value.memberships.some(({ selected }) => selected)
+    context.preference === "ask" &&
+    context.memberships.filter(({ status }) => status === "active").length >
+      1 &&
+    context.memberships.some(({ selected }) => selected)
   ) {
     throw invalidMembershipContext();
   }
 
-  return value;
+  return context;
 }
 
 async function requestMembershipContext(
@@ -339,12 +345,9 @@ async function requestMembershipContext(
     throw await createAuthApiError(response, message);
   }
 
-  const context = await parseJsonResponse<unknown>(response, message);
-  if (!isMembershipContext(context)) {
-    throw invalidMembershipContext();
-  }
-
-  return context;
+  return readMembershipContext(
+    await parseJsonResponse<unknown>(response, message)
+  );
 }
 
 export function getMembershipContext(
