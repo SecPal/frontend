@@ -136,8 +136,6 @@ describe("released frontend security adoption", () => {
     expect(w.on.schedule.map((event) => event.cron)).toEqual([
       "17 3 * * *",
       "37 3 * * *",
-      "17 4 * * *",
-      "37 4 * * *",
       "17 6 * * *",
       "37 6 * * *",
     ]);
@@ -154,6 +152,7 @@ describe("released frontend security adoption", () => {
         };
       }
     >;
+    expect(Object.keys(subjects)).toEqual(["installed", "deployment"]);
     expect(subjects.installed.components.frontend["index-digest"]).toBe(
       "sha256:6954ee63a157b15d36c64ba6e6b679ae5afed476c9f4325e8430338c049234b9"
     );
@@ -169,6 +168,9 @@ describe("released frontend security adoption", () => {
       "platform",
       "evidence-artifact",
     ]);
+    expect(w.on.workflow_dispatch.inputs.consumer).toMatchObject({
+      options: ["latest", "installed", "deployment"],
+    });
     expect(w.jobs.reevaluate.strategy).toBeUndefined();
     expect(w.jobs.reevaluate.with?.["publisher-repository"]).toBe(
       "SecPal/frontend"
@@ -271,6 +273,14 @@ output.mkdir(parents=True, exist_ok=True)
         PLATFORM: platform,
       };
       expect(run(manual)).toEqual(scheduled);
+      expect(run({ SCHEDULE: "17 4 * * *" })).toEqual({
+        status: 1,
+        call: null,
+      });
+      expect(run({ ...manual, CONSUMER: "demo" })).toEqual({
+        status: 1,
+        call: null,
+      });
       const incident = "ghcr.io/secpal/frontend@sha256:" + "a".repeat(64);
       expect(run({ ...manual, REFERENCE: incident })).toEqual({
         status: 1,
