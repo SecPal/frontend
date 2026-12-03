@@ -1,6 +1,13 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -181,6 +188,99 @@ describe("released frontend security adoption", () => {
       for (const value of uses.filter((value) => value !== undefined)) {
         expect(value).toMatch(/@[0-9a-f]{40}$/u);
       }
+    }
+  });
+
+  it("binds the scheduled and manual requests to the admitted publisher result", () => {
+    const workflow = load(readFileSync(file, "utf8")) as {
+      jobs: {
+        release: { env: Record<string, string>; steps: WorkflowStep[] };
+      };
+    };
+    const job = workflow.jobs.release;
+    const step = job.steps.find(({ id }) => id === "release")!;
+    const subjects = JSON.parse(job.env.MONITORING_SUBJECTS);
+    const platform = "linux/amd64";
+    const installed = subjects.installed;
+    const unit = installed.components.frontend;
+    const admitted = {
+      "index-digest": unit["index-digest"],
+      platform,
+      "platform-digest": unit.platforms[platform]["platform-digest"],
+      "syft-spdx-artifact": unit.platforms[platform]["syft-spdx-artifact"],
+      "publisher-workflow-sha": installed["publisher-workflow-sha"],
+    };
+    const directory = mkdtempSync(
+      path.join(tmpdir(), "frontend-release-admission-")
+    );
+    try {
+      mkdirSync(path.join(directory, "scripts"));
+      writeFileSync(
+        path.join(directory, "scripts/released-artifact-security.py"),
+        `import json, os, sys
+from pathlib import Path
+arguments = dict(zip(sys.argv[1::2], sys.argv[2::2], strict=True))
+Path("observed.json").write_text(json.dumps(arguments))
+output = Path(arguments["--output"])
+output.mkdir(parents=True, exist_ok=True)
+(output / "selection.json").write_text(os.environ["ADMITTED_FIXTURE"])
+`
+      );
+      const observed = path.join(directory, "observed.json");
+      const run = (input: Record<string, string>, selection = admitted) => {
+        rmSync(observed, { force: true });
+        const result = spawnSync("python3", ["-I", "-c", step.run!], {
+          cwd: directory,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            ...job.env,
+            RUNNER_TEMP: directory,
+            EVENT: "schedule",
+            SCHEDULE: unit.platforms[platform].schedule,
+            CONSUMER: "",
+            PLATFORM: "",
+            REFERENCE: "",
+            ADMITTED_FIXTURE: JSON.stringify(selection),
+            ...input,
+          },
+        });
+        const call = existsSync(observed)
+          ? JSON.parse(readFileSync(observed, "utf8"))
+          : null;
+        return { status: result.status, call };
+      };
+      const scheduled = run({});
+      expect(scheduled.status).toBe(0);
+      expect(scheduled.call).toMatchObject({
+        "--event": "workflow_dispatch",
+        "--consumer": "latest",
+        "--platform": platform,
+        "--reference": installed.reference,
+      });
+      expect(run({ CONSUMER: "latest" })).toEqual({ status: 1, call: null });
+      expect(run({ SCHEDULE: "unknown" })).toEqual({ status: 1, call: null });
+      expect(
+        run({}, { ...admitted, "platform-digest": "sha256:" + "a".repeat(64) })
+          .status
+      ).toBe(1);
+      const manual = {
+        EVENT: "workflow_dispatch",
+        SCHEDULE: "",
+        CONSUMER: "installed",
+        PLATFORM: platform,
+      };
+      expect(run(manual)).toEqual(scheduled);
+      const incident = "ghcr.io/secpal/frontend@sha256:" + "a".repeat(64);
+      expect(run({ ...manual, REFERENCE: incident })).toEqual({
+        status: 1,
+        call: null,
+      });
+      expect(
+        run({ ...manual, CONSUMER: "latest", REFERENCE: incident }).call
+      ).toMatchObject({ "--reference": incident });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 
