@@ -136,8 +136,6 @@ describe("released frontend security adoption", () => {
     expect(w.on.schedule.map((event) => event.cron)).toEqual([
       "17 3 * * *",
       "37 3 * * *",
-      "17 6 * * *",
-      "37 6 * * *",
     ]);
     const subjects = JSON.parse(
       w.jobs.release.env!.MONITORING_SUBJECTS
@@ -152,7 +150,14 @@ describe("released frontend security adoption", () => {
         };
       }
     >;
-    expect(Object.keys(subjects)).toEqual(["installed", "deployment"]);
+    expect(Object.keys(subjects)).toEqual(["installed"]);
+    const incidents = JSON.parse(w.jobs.release.env!.INCIDENT_SUBJECTS);
+    expect(Object.keys(incidents)).toEqual(["deployment"]);
+    for (const native of Object.values(
+      incidents.deployment.components.frontend.platforms
+    )) {
+      expect(native).not.toHaveProperty("schedule");
+    }
     expect(subjects.installed.components.frontend["index-digest"]).toBe(
       "sha256:6954ee63a157b15d36c64ba6e6b679ae5afed476c9f4325e8430338c049234b9"
     );
@@ -273,6 +278,29 @@ output.mkdir(parents=True, exist_ok=True)
         PLATFORM: platform,
       };
       expect(run(manual)).toEqual(scheduled);
+      expect(run({ SCHEDULE: "17 6 * * *" })).toEqual({
+        status: 1,
+        call: null,
+      });
+      const historical = JSON.parse(job.env.INCIDENT_SUBJECTS).deployment;
+      const historicalComponent = historical.components.frontend;
+      const historicalNative = historicalComponent.platforms[platform];
+      const historicalSelection = {
+        "index-digest": historicalComponent["index-digest"],
+        platform,
+        "platform-digest": historicalNative["platform-digest"],
+        "syft-spdx-artifact": historicalNative["syft-spdx-artifact"],
+        "publisher-workflow-sha": historical["publisher-workflow-sha"],
+      };
+      expect(historicalSelection["index-digest"]).toBe(
+        "sha256:d893b3b5fc3861485f56460e85ba29e7e221cda0a729a192d3749c4c85a7342f"
+      );
+      const incidentRun = run(
+        { ...manual, CONSUMER: "deployment" },
+        historicalSelection
+      );
+      expect(incidentRun.status).toBe(0);
+      expect(incidentRun.call).toMatchObject({ "--consumer": "deployment" });
       expect(run({ SCHEDULE: "17 4 * * *" })).toEqual({
         status: 1,
         call: null,
