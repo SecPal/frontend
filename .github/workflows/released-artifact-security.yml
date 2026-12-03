@@ -9,8 +9,6 @@ on:
     # One shared call per run: the shared evidence names are run-scoped.
     - cron: "17 3 * * *" # Installed AMD64 daily, UTC
     - cron: "37 3 * * *" # Installed ARM64 daily, UTC
-    - cron: "17 4 * * *" # Confirmed demo AMD64 daily, UTC
-    - cron: "37 4 * * *" # Confirmed demo ARM64 daily, UTC
     - cron: "17 6 * * *" # Approved deployment contract AMD64 daily, UTC
     - cron: "37 6 * * *" # Approved deployment contract ARM64 daily, UTC
   workflow_dispatch:
@@ -20,7 +18,7 @@ on:
         required: true
         default: latest
         type: choice
-        options: [latest, installed, demo, deployment]
+        options: [latest, installed, deployment]
       platform:
         description: Exact native artifact platform to re-evaluate.
         required: true
@@ -67,28 +65,6 @@ jobs:
                     "syft-spdx-artifact":
                   "ghcr.io/secpal/frontend@sha256:7163c3645905d99994bad15c64f3da09415a2822e42353144319e916d84a4cb8",
                     "schedule": "37 3 * * *"
-                  }
-                }
-              }
-            }
-          },
-          "demo": {
-            "publisher-workflow-sha": "9be02a98fade49c1e450560b19e8d013c2c3d140",
-            "components": {
-              "frontend": {
-                "index-digest": "sha256:1c737d692e633d355f2ee92e82f0d78929c4dcf43f959e3e17d1cdc6c41fb0c9",
-                "platforms": {
-                  "linux/amd64": {
-                    "platform-digest": "sha256:ef00e6b62e9c0a4f22a9a7fbd973f753eb5d3e2cc4067b2e0591cf816760d0ed",
-                    "syft-spdx-artifact":
-                  "ghcr.io/secpal/frontend@sha256:22951b4fc3f4d80c2e6386c676caa55252312d41809004ce0bba6a49313c91ae",
-                    "schedule": "17 4 * * *"
-                  },
-                  "linux/arm64": {
-                    "platform-digest": "sha256:4bcf2a961ea9a3cfd9cf72d7a995a584d0e787cdc3f8d72c50eab4698a65b962",
-                    "syft-spdx-artifact":
-                  "ghcr.io/secpal/frontend@sha256:7eb95c2bf611626c5eab3498eccca83fb6aa0139116f3db6fe0d2d98850e535b",
-                    "schedule": "37 4 * * *"
                   }
                 }
               }
@@ -216,8 +192,10 @@ jobs:
               # Reuse the read-only, exact-reference publisher admission.
               if "reference" in release:
                   consumer, reference = "latest", release["reference"]
-          else:
+          elif consumer == "latest":
               expected = None
+          else:
+              raise SystemExit("Unknown monitored consumer.")
           output = Path(".context/release-admission")
           subprocess.run([
               "python3", "scripts/released-artifact-security.py",
