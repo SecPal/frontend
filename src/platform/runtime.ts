@@ -7,4 +7,3 @@ export const runtimePlatform = Capacitor.getPlatform();
 export const isNativeRuntime = Capacitor.isNativePlatform();
 export const isWebRuntime = runtimePlatform === "web";
 export const isAndroidRuntime = runtimePlatform === "android";
-export const isIosRuntime = runtimePlatform === "ios";

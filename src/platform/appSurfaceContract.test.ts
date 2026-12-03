@@ -14,8 +14,6 @@ describe("appSurfaceContract", () => {
     ["web", false, "web"],
     ["android-mock", false, "android-mock"],
     ["android-native", true, "android-native"],
-    ["ios-mock", false, "ios-mock"],
-    ["ios-native", true, "ios-native"],
     ["", false, "web"],
     [undefined, false, "web"],
   ] as const)(
@@ -27,18 +25,15 @@ describe("appSurfaceContract", () => {
     }
   );
 
-  it.each(["android-mock", "ios-mock"] as const)(
-    "rejects %s during production build planning",
-    (configuredSurface) => {
-      expect(() => resolveAppSurface(configuredSurface, true)).toThrow(
-        `VITE_APP_SURFACE value "${configuredSurface}" is not allowed in production builds. Use a native or web surface.`
-      );
-    }
-  );
+  it("rejects android-mock during production build planning", () => {
+    expect(() => resolveAppSurface("android-mock", true)).toThrow(
+      'VITE_APP_SURFACE value "android-mock" is not allowed in production builds. Use a native or web surface.'
+    );
+  });
 
   it("rejects invalid surface values before build/runtime setup continues", () => {
     expect(() => resolveAppSurface("desktop", false)).toThrow(
-      'Invalid VITE_APP_SURFACE value "desktop". Expected one of: web, android-mock, android-native, ios-mock, ios-native.'
+      'Invalid VITE_APP_SURFACE value "desktop". Expected one of: web, android-mock, android-native.'
     );
   });
 
@@ -46,8 +41,6 @@ describe("appSurfaceContract", () => {
     ["web", "web"],
     ["android-mock", "android"],
     ["android-native", "android"],
-    ["ios-mock", "ios"],
-    ["ios-native", "ios"],
   ] as const)("maps %s to the %s Vite mode family", (surface, expectedMode) => {
     expect(getAppSurfaceMode(surface)).toBe(expectedMode);
   });
@@ -55,9 +48,7 @@ describe("appSurfaceContract", () => {
   it.each([
     ["web", "web", true],
     ["android-native", "android", true],
-    ["ios-native", "ios", true],
     ["android-mock", "preview", false],
-    ["ios-mock", "preview", false],
   ] as const)(
     "creates deterministic metadata for the %s surface in %s mode",
     (surface, buildMode, production) => {

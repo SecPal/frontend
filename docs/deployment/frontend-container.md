@@ -135,7 +135,7 @@ moving promotion tag is used. Source acceptance alone does not establish a
 successful protected-main publisher run.
 
 This image contains only the browser Web/PWA artifact. It does not publish
-Android or iOS artifacts. Its Nginx runtime remains an unprivileged `101:101`
+Android artifacts. Its Nginx runtime remains an unprivileged `101:101`
 static reference server without Node.js; deployments supply `SECPAL_API_URL`
 only when the container starts. TLS termination and public-edge controls remain
 deployment responsibilities.

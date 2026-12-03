@@ -214,26 +214,23 @@ describe("vite config surface validation", () => {
     vi.resetModules();
   });
 
-  it.each(["android-mock", "ios-mock"] as const)(
-    "rejects %s before a production artifact can be emitted",
-    async (configuredSurface) => {
-      process.env.VITE_APP_SURFACE = configuredSurface;
-      const { default: viteConfig } = await import("../vite.config");
+  it("rejects android-mock before a production artifact can be emitted", async () => {
+    process.env.VITE_APP_SURFACE = "android-mock";
+    const { default: viteConfig } = await import("../vite.config");
 
-      expect(() =>
-        typeof viteConfig === "function"
-          ? viteConfig({
-              command: "build",
-              mode: "web",
-              isPreview: false,
-              isSsrBuild: false,
-            })
-          : viteConfig
-      ).toThrow(
-        `VITE_APP_SURFACE value "${configuredSurface}" is not allowed in production builds. Use a native or web surface.`
-      );
-    }
-  );
+    expect(() =>
+      typeof viteConfig === "function"
+        ? viteConfig({
+            command: "build",
+            mode: "web",
+            isPreview: false,
+            isSsrBuild: false,
+          })
+        : viteConfig
+    ).toThrow(
+      'VITE_APP_SURFACE value "android-mock" is not allowed in production builds. Use a native or web surface.'
+    );
+  });
 
   it("allows android-mock for local preview build validation", async () => {
     process.env.VITE_APP_SURFACE = "android-mock";

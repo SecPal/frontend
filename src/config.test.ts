@@ -145,6 +145,33 @@ describe("config", () => {
     );
   });
 
+  it("requires a configured API origin in a custom production build mode", async () => {
+    vi.stubEnv("MODE", "custom-release");
+    vi.stubEnv("PROD", true);
+    vi.stubEnv("VITE_API_URL", "");
+    const { resolveApiBaseUrl } = await import("./config");
+
+    expect(() =>
+      resolveApiBaseUrl({ runtimeHostname: "app.customer.example" })
+    ).toThrow(
+      "VITE_API_URL must be set to an absolute https:// or http:// API origin in production"
+    );
+  });
+
+  it.each(["preview", "analyze"])(
+    "allows the local same-origin API default for %s builds",
+    async (mode) => {
+      vi.stubEnv("MODE", mode);
+      vi.stubEnv("PROD", true);
+      vi.stubEnv("VITE_API_URL", "");
+      const { resolveApiBaseUrl } = await import("./config");
+
+      expect(
+        resolveApiBaseUrl({ runtimeHostname: "development.example" })
+      ).toBe("");
+    }
+  );
+
   it("keeps production API validation active for production web-surface builds", async () => {
     vi.stubEnv("MODE", "web");
     vi.stubEnv("PROD", true);
