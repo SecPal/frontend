@@ -9,12 +9,10 @@ on:
     # One shared call per run: the shared evidence names are run-scoped.
     - cron: "17 3 * * *" # Installed AMD64 daily, UTC
     - cron: "37 3 * * *" # Installed ARM64 daily, UTC
-    - cron: "17 6 * * *" # Approved deployment contract AMD64 daily, UTC
-    - cron: "37 6 * * *" # Approved deployment contract ARM64 daily, UTC
   workflow_dispatch:
     inputs:
       consumer:
-        description: Latest accepted publication or an independently pinned consumer.
+        description: Latest publication, installed release, or historical deployment incident.
         required: true
         default: latest
         type: choice
@@ -48,7 +46,7 @@ jobs:
         {
           "installed": {
             "reference":
-          "ghcr.io/secpal/frontend@sha256:14a71b09e4071b0f95803627a6d774f28a3a43fe33882c42a0983627606a764f",
+            "ghcr.io/secpal/frontend@sha256:14a71b09e4071b0f95803627a6d774f28a3a43fe33882c42a0983627606a764f",
             "publisher-workflow-sha": "f120d994fd2546486f9bee16557f752c2c841b0b",
             "components": {
               "frontend": {
@@ -57,19 +55,23 @@ jobs:
                   "linux/amd64": {
                     "platform-digest": "sha256:e9d7026bb5b8fc26680cd824b8ba7edad272d90cf49187a06d7763bb1ae04341",
                     "syft-spdx-artifact":
-                  "ghcr.io/secpal/frontend@sha256:e913f7aea3ed8b12c2b01e4adf0acb17951fa1da0e8db6338b50de51fa76481d",
+                    "ghcr.io/secpal/frontend@sha256:e913f7aea3ed8b12c2b01e4adf0acb17951fa1da0e8db6338b50de51fa76481d",
                     "schedule": "17 3 * * *"
                   },
                   "linux/arm64": {
                     "platform-digest": "sha256:c6294bb71e219ec116b2784aa09caec131983137afccaf3b22c1430d9dff8e49",
                     "syft-spdx-artifact":
-                  "ghcr.io/secpal/frontend@sha256:7163c3645905d99994bad15c64f3da09415a2822e42353144319e916d84a4cb8",
+                    "ghcr.io/secpal/frontend@sha256:7163c3645905d99994bad15c64f3da09415a2822e42353144319e916d84a4cb8",
                     "schedule": "37 3 * * *"
                   }
                 }
               }
             }
-          },
+          }
+        }
+      # Historical incident re-evaluation is recorded in SecPal/deployment#93.
+      INCIDENT_SUBJECTS: |
+        {
           "deployment": {
             "publisher-workflow-sha": "d1c5b82f9f07ce4fb6bdac2054eeaa70149e2e38",
             "components": {
@@ -79,14 +81,12 @@ jobs:
                   "linux/amd64": {
                     "platform-digest": "sha256:d5050630aaee02c6220dacc6cb83c765770a273996989e49eac7f7c256608131",
                     "syft-spdx-artifact":
-                  "ghcr.io/secpal/frontend@sha256:24389c969e139aa190c750e37064197a948b09871824a225b5688415295c85b9",
-                    "schedule": "17 6 * * *"
+                    "ghcr.io/secpal/frontend@sha256:24389c969e139aa190c750e37064197a948b09871824a225b5688415295c85b9"
                   },
                   "linux/arm64": {
                     "platform-digest": "sha256:495eaf888bc0d049a48c5d1785432fd2ae8e5b4d518fec47794d0e7b128a405e",
                     "syft-spdx-artifact":
-                  "ghcr.io/secpal/frontend@sha256:70548e2e1732641a53173f93653f1f2cf9140781eec14a53e01d486e8ebb75ec",
-                    "schedule": "37 6 * * *"
+                    "ghcr.io/secpal/frontend@sha256:70548e2e1732641a53173f93653f1f2cf9140781eec14a53e01d486e8ebb75ec"
                   }
                 }
               }
@@ -176,6 +176,8 @@ jobs:
               consumer, platform = matches[0]
           elif event != "workflow_dispatch" or schedule:
               raise SystemExit("Unsupported monitoring event.")
+          if event == "workflow_dispatch":
+              releases.update(json.loads(os.environ["INCIDENT_SUBJECTS"]))
           if consumer in releases:
               release = releases[consumer]
               component = release["components"]["frontend"]

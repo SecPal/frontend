@@ -305,15 +305,16 @@ not proof that a future Dependabot updater run or update PR has already occurred
 
 ## Recurring released-artifact security
 
-The separate `Released Frontend Artifact Security` workflow observes the latest
-successful protected-main publisher at 03:17 UTC (AMD64) and 03:37 UTC (ARM64).
-It independently evaluates the operator-confirmed demo at 04:17/04:37 UTC and
-the reviewed deployment source contract at 06:17/06:37 UTC. These fixed consumers
-are selected by their signed immutable publisher evidence, not by the latest tag
-or publication. A newer release does not assert demo activation. Each subject
-has its own run because shared evidence names are run-scoped. Manual dispatch
-selects `consumer` (`latest`, `demo` or `deployment`) and `platform`; evaluate
-both platforms for a complete assessment of that release.
+The separate `Released Frontend Artifact Security` workflow evaluates the
+installed release at 03:17 UTC (AMD64) and 03:37 UTC (ARM64). The scheduled
+jobs use its exact signed publisher evidence and one run per native subject
+because shared evidence names are run-scoped.
+
+For incident re-evaluation, manually select `installed`, the historical
+`deployment` publication, or `latest` with the optional exact
+build-evidence OCI reference. Select each platform separately for a complete
+assessment of a release. The historical deployment publication has no
+recurring slot.
 
 Release admission verifies the signed immutable build-evidence OCI artifact and
 document, fixed publisher repository/workflow, exact successful main run/attempt,
