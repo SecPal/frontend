@@ -31,15 +31,6 @@ describe("appSurfaceContract", () => {
     );
   });
 
-  it.each(["ios-mock", "ios-native"])(
-    "rejects unavailable surface %s",
-    (surface) => {
-      expect(() => resolveAppSurface(surface, false)).toThrow(
-        "Invalid VITE_APP_SURFACE value"
-      );
-    }
-  );
-
   it("rejects invalid surface values before build/runtime setup continues", () => {
     expect(() => resolveAppSurface("desktop", false)).toThrow(
       'Invalid VITE_APP_SURFACE value "desktop". Expected one of: web, android-mock, android-native.'

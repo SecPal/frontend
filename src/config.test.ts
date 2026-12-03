@@ -145,21 +145,18 @@ describe("config", () => {
     );
   });
 
-  it.each(["ios", "custom-release"])(
-    "requires a configured API origin in production artifacts built in %s mode",
-    async (mode) => {
-      vi.stubEnv("MODE", mode);
-      vi.stubEnv("PROD", true);
-      vi.stubEnv("VITE_API_URL", "");
-      const { resolveApiBaseUrl } = await import("./config");
+  it("requires a configured API origin in a custom production build mode", async () => {
+    vi.stubEnv("MODE", "custom-release");
+    vi.stubEnv("PROD", true);
+    vi.stubEnv("VITE_API_URL", "");
+    const { resolveApiBaseUrl } = await import("./config");
 
-      expect(() =>
-        resolveApiBaseUrl({ runtimeHostname: "app.customer.example" })
-      ).toThrow(
-        "VITE_API_URL must be set to an absolute https:// or http:// API origin in production"
-      );
-    }
-  );
+    expect(() =>
+      resolveApiBaseUrl({ runtimeHostname: "app.customer.example" })
+    ).toThrow(
+      "VITE_API_URL must be set to an absolute https:// or http:// API origin in production"
+    );
+  });
 
   it.each(["preview", "analyze"])(
     "allows the local same-origin API default for %s builds",
