@@ -389,7 +389,7 @@ describe("SourcePage", () => {
     expect(backLink).toHaveAttribute("href", "/customers/new?draft=1#notes");
   });
 
-  it("describes the additional SecPal attribution terms in legal notices", async () => {
+  it("offers corresponding source under plain AGPL terms and retains SecPal branding", async () => {
     renderWithProviders();
 
     const legalNotices = await screen.findByRole("heading", {
@@ -398,19 +398,23 @@ describe("SourcePage", () => {
     const legalCard = legalNotices.closest('[data-slot="card"]');
 
     expect(legalCard).not.toBeNull();
-
-    const legalContent = within(legalCard as HTMLElement);
-
     expect(
-      legalContent.getByText(
-        /agpl-3\.0-or-later with additional secpal attribution terms/i
+      within(legalCard as HTMLElement).getByText(
+        /gnu affero general public license/i
       )
     ).toBeInTheDocument();
-    expect(legalContent.getByText(/powered by secpal/i)).toBeInTheDocument();
     expect(
-      legalContent.getByText(
-        /the tagline "a guard's best friend" and https:\/\/secpal\.app are preferred, but they are not required license conditions/i
+      screen.getByText(
+        /secpal is licensed under agpl v3\+\. if you use this service over a network/i
       )
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/additional secpal attribution terms/i)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", {
+        name: "Powered by SecPal – A guard's best friend",
+      })
     ).toBeInTheDocument();
   });
 

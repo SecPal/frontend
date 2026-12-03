@@ -1,7 +1,7 @@
 {
   "name": "@secpal/frontend",
   "version": "0.0.1",
-  "description": "React/TypeScript frontend for SecPal — operations software for German private security services.",
+  "description": "React/TypeScript frontend for SecPal — software for professional security operations.",
   "private": true,
   "type": "module",
   "author": "SecPal",

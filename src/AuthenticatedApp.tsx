@@ -77,9 +77,7 @@ function About() {
         <Trans>About SecPal</Trans>
       </h1>
       <p className="text-muted-foreground mt-4 text-base/6 sm:text-sm/6">
-        <Trans>
-          SecPal – operations software for German private security services.
-        </Trans>
+        <Trans>SecPal – software for professional security operations.</Trans>
       </p>
       <div className="mt-8">
         <Link to="/" className={buttonVariants({ variant: "outline" })}>

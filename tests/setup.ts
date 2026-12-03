@@ -3,7 +3,7 @@
 
 import "@testing-library/jest-dom/vitest";
 import { i18n } from "@lingui/core";
-import { messages as enMessages } from "../src/locales/en/messages";
+import { messages as enMessages } from "../src/locales/en/messages.mjs";
 import "fake-indexeddb/auto";
 import { mockAnimationsApi } from "jsdom-testing-mocks";
 import { cleanup, configure } from "@testing-library/react";
