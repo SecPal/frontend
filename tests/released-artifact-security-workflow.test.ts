@@ -118,6 +118,7 @@ describe("released frontend security adoption", () => {
       jobs: Record<
         string,
         {
+          env?: Record<string, string>;
           strategy?: unknown;
           with?: Record<string, unknown>;
           uses?: string;
@@ -133,6 +134,29 @@ describe("released frontend security adoption", () => {
       "17 6 * * *",
       "37 6 * * *",
     ]);
+    const subjects = JSON.parse(
+      w.jobs.release.env!.MONITORING_SUBJECTS
+    ) as Record<
+      string,
+      {
+        components: {
+          frontend: {
+            "index-digest": string;
+            platforms: Record<string, { schedule: string }>;
+          };
+        };
+      }
+    >;
+    expect(subjects.installed.components.frontend["index-digest"]).toBe(
+      "sha256:6954ee63a157b15d36c64ba6e6b679ae5afed476c9f4325e8430338c049234b9"
+    );
+    expect(
+      Object.values(subjects).flatMap(({ components }) =>
+        Object.values(components.frontend.platforms).map(
+          ({ schedule }) => schedule
+        )
+      )
+    ).toEqual(w.on.schedule.map(({ cron }) => cron));
     expect(Object.keys(w.on.workflow_dispatch.inputs)).toEqual([
       "consumer",
       "platform",

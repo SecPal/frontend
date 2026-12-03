@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
 name: Released Frontend Artifact Security
+run-name: ${{ github.event.schedule || 'Incident re-evaluation' }}
 
 on:
   schedule:
     # One shared call per run: the shared evidence names are run-scoped.
-    - cron: "17 3 * * *" # AMD64 daily, UTC
-    - cron: "37 3 * * *" # ARM64 daily, UTC
+    - cron: "17 3 * * *" # Installed AMD64 daily, UTC
+    - cron: "37 3 * * *" # Installed ARM64 daily, UTC
     - cron: "17 4 * * *" # Confirmed demo AMD64 daily, UTC
     - cron: "37 4 * * *" # Confirmed demo ARM64 daily, UTC
     - cron: "17 6 * * *" # Approved deployment contract AMD64 daily, UTC
@@ -19,7 +20,7 @@ on:
         required: true
         default: latest
         type: choice
-        options: [latest, demo, deployment]
+        options: [latest, installed, demo, deployment]
       platform:
         description: Exact native artifact platform to re-evaluate.
         required: true
@@ -44,6 +45,78 @@ jobs:
       attestations: read
       contents: read
       packages: read
+    env:
+      MONITORING_SUBJECTS: |
+        {
+          "installed": {
+            "reference":
+          "ghcr.io/secpal/frontend@sha256:14a71b09e4071b0f95803627a6d774f28a3a43fe33882c42a0983627606a764f",
+            "publisher-workflow-sha": "f120d994fd2546486f9bee16557f752c2c841b0b",
+            "components": {
+              "frontend": {
+                "index-digest": "sha256:6954ee63a157b15d36c64ba6e6b679ae5afed476c9f4325e8430338c049234b9",
+                "platforms": {
+                  "linux/amd64": {
+                    "platform-digest": "sha256:e9d7026bb5b8fc26680cd824b8ba7edad272d90cf49187a06d7763bb1ae04341",
+                    "syft-spdx-artifact":
+                  "ghcr.io/secpal/frontend@sha256:e913f7aea3ed8b12c2b01e4adf0acb17951fa1da0e8db6338b50de51fa76481d",
+                    "schedule": "17 3 * * *"
+                  },
+                  "linux/arm64": {
+                    "platform-digest": "sha256:c6294bb71e219ec116b2784aa09caec131983137afccaf3b22c1430d9dff8e49",
+                    "syft-spdx-artifact":
+                  "ghcr.io/secpal/frontend@sha256:7163c3645905d99994bad15c64f3da09415a2822e42353144319e916d84a4cb8",
+                    "schedule": "37 3 * * *"
+                  }
+                }
+              }
+            }
+          },
+          "demo": {
+            "publisher-workflow-sha": "9be02a98fade49c1e450560b19e8d013c2c3d140",
+            "components": {
+              "frontend": {
+                "index-digest": "sha256:1c737d692e633d355f2ee92e82f0d78929c4dcf43f959e3e17d1cdc6c41fb0c9",
+                "platforms": {
+                  "linux/amd64": {
+                    "platform-digest": "sha256:ef00e6b62e9c0a4f22a9a7fbd973f753eb5d3e2cc4067b2e0591cf816760d0ed",
+                    "syft-spdx-artifact":
+                  "ghcr.io/secpal/frontend@sha256:22951b4fc3f4d80c2e6386c676caa55252312d41809004ce0bba6a49313c91ae",
+                    "schedule": "17 4 * * *"
+                  },
+                  "linux/arm64": {
+                    "platform-digest": "sha256:4bcf2a961ea9a3cfd9cf72d7a995a584d0e787cdc3f8d72c50eab4698a65b962",
+                    "syft-spdx-artifact":
+                  "ghcr.io/secpal/frontend@sha256:7eb95c2bf611626c5eab3498eccca83fb6aa0139116f3db6fe0d2d98850e535b",
+                    "schedule": "37 4 * * *"
+                  }
+                }
+              }
+            }
+          },
+          "deployment": {
+            "publisher-workflow-sha": "d1c5b82f9f07ce4fb6bdac2054eeaa70149e2e38",
+            "components": {
+              "frontend": {
+                "index-digest": "sha256:d893b3b5fc3861485f56460e85ba29e7e221cda0a729a192d3749c4c85a7342f",
+                "platforms": {
+                  "linux/amd64": {
+                    "platform-digest": "sha256:d5050630aaee02c6220dacc6cb83c765770a273996989e49eac7f7c256608131",
+                    "syft-spdx-artifact":
+                  "ghcr.io/secpal/frontend@sha256:24389c969e139aa190c750e37064197a948b09871824a225b5688415295c85b9",
+                    "schedule": "17 6 * * *"
+                  },
+                  "linux/arm64": {
+                    "platform-digest": "sha256:495eaf888bc0d049a48c5d1785432fd2ae8e5b4d518fec47794d0e7b128a405e",
+                    "syft-spdx-artifact":
+                  "ghcr.io/secpal/frontend@sha256:70548e2e1732641a53173f93653f1f2cf9140781eec14a53e01d486e8ebb75ec",
+                    "schedule": "37 6 * * *"
+                  }
+                }
+              }
+            }
+          }
+        }
     outputs:
       index-digest: ${{ steps.release.outputs.index-digest }}
       platform: ${{ steps.release.outputs.platform }}
@@ -105,13 +178,56 @@ jobs:
           PLATFORM: ${{ inputs.platform }}
           REFERENCE: ${{ inputs.evidence-artifact }}
           CONSUMER: ${{ inputs.consumer }}
+        shell: python3 -I {0}
         run: |
-          python3 scripts/released-artifact-security.py \
-            --tools "$RUNNER_TEMP/secpal-monitor-tools" \
-            --shared-root .context/released-artifact-governance \
-            --output .context/release-admission \
-            --event "$EVENT" --schedule "$SCHEDULE" --platform "$PLATFORM" \
-            --consumer "$CONSUMER" --reference "$REFERENCE"
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          releases = json.loads(os.environ["MONITORING_SUBJECTS"])
+          event, schedule, platform, consumer, reference = (
+              os.environ[key] for key in ("EVENT", "SCHEDULE", "PLATFORM", "CONSUMER", "REFERENCE")
+          )
+          if event == "schedule":
+              matches = [
+                  (name, arch) for name, release in releases.items()
+                  for arch, native in release["components"]["frontend"]["platforms"].items()
+                  if native["schedule"] == schedule
+              ]
+              if len(matches) != 1 or platform or consumer or reference:
+                  raise SystemExit("Unknown or ambiguous scheduled subject.")
+              consumer, platform = matches[0]
+          elif event != "workflow_dispatch" or schedule:
+              raise SystemExit("Unsupported monitoring event.")
+          if consumer in releases:
+              release = releases[consumer]
+              component = release["components"]["frontend"]
+              if platform not in component["platforms"] or reference:
+                  raise SystemExit("Unexpected monitored reference or platform.")
+              native = component["platforms"][platform]
+              expected = {
+                  "index-digest": component["index-digest"],
+                  "platform": platform,
+                  "platform-digest": native["platform-digest"],
+                  "syft-spdx-artifact": native["syft-spdx-artifact"],
+                  "publisher-workflow-sha": release["publisher-workflow-sha"],
+              }
+              # Reuse the read-only, exact-reference publisher admission.
+              if "reference" in release:
+                  consumer, reference = "latest", release["reference"]
+          else:
+              expected = None
+          output = Path(".context/release-admission")
+          subprocess.run([
+              "python3", "scripts/released-artifact-security.py",
+              "--tools", os.environ["RUNNER_TEMP"] + "/secpal-monitor-tools",
+              "--shared-root", ".context/released-artifact-governance",
+              "--output", str(output), "--event", "workflow_dispatch", "--platform", platform,
+              "--consumer", consumer, "--reference", reference,
+          ], check=True)
+          if expected is not None and json.loads((output / "selection.json").read_text()) != expected:
+              raise SystemExit("Publisher evidence differs from the monitored subject.")
       - name: Retain a non-authoritative immutable-release lookup hint
         if: steps.release.outputs.cacheable == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
