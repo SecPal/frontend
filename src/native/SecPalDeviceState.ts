@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-export type SecPalDevicePlatform = "android";
+export type SecPalDevicePlatform = "android" | "ios";
 
 export interface SecPalDeviceStateSnapshot {
   readonly platform: SecPalDevicePlatform;
