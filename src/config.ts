@@ -67,10 +67,6 @@ function isPreviewHostname(hostname: string): boolean {
   return parsePreviewHostname(hostname) !== null;
 }
 
-function isDeployableProductionMode(mode: string): boolean {
-  return mode === "production" || mode === "web" || mode === "android";
-}
-
 function normalizeConfiguredApiBaseUrl(value: string): string {
   return stripTrailingSlashes(value.trim());
 }
@@ -224,7 +220,7 @@ export function resolveApiBaseUrl(options?: {
   const isProduction =
     options?.isProduction ??
     (mode === "production" ||
-      (import.meta.env.PROD && isDeployableProductionMode(mode)));
+      (import.meta.env.PROD && mode !== "preview" && mode !== "analyze"));
   const normalizedConfiguredBaseUrl =
     normalizeConfiguredApiBaseUrl(configuredBaseUrl);
 
