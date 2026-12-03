@@ -205,10 +205,6 @@ msgstr "Notes"
 msgid "Upload front and back as separate files if available."
 msgstr "Upload front and back as separate files if available."
 
-#: src/pages/SourcePage.tsx
-msgid "SecPal is licensed under AGPL-3.0-or-later with additional SecPal attribution terms under AGPLv3 section 7(b) and section 7(c). Appropriate legal notices for unmodified SecPal deployments must preserve the attribution notice \"Powered by SecPal\". Modified versions should use \"Based on SecPal\" and must not imply endorsement by the SecPal project maintainers."
-msgstr "SecPal is licensed under AGPL-3.0-or-later with additional SecPal attribution terms under AGPLv3 section 7(b) and section 7(c). Appropriate legal notices for unmodified SecPal deployments must preserve the attribution notice \"Powered by SecPal\". Modified versions should use \"Based on SecPal\" and must not imply endorsement by the SecPal project maintainers."
-
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Create account"
 msgstr "Create account"
@@ -233,10 +229,6 @@ msgstr "No employment periods are visible."
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Last name"
 msgstr "Last name"
-
-#: src/pages/SourcePage.tsx
-msgid "SecPal is licensed under AGPL-3.0-or-later with additional SecPal attribution terms. If you use this service over a network, you may obtain the corresponding source code for the SecPal components made available through this service at no charge from the links below."
-msgstr "SecPal is licensed under AGPL-3.0-or-later with additional SecPal attribution terms. If you use this service over a network, you may obtain the corresponding source code for the SecPal components made available through this service at no charge from the links below."
 
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "This customer changed while you were editing, and the latest customer data could not be loaded. Reload the page before trying again."
@@ -798,6 +790,10 @@ msgstr "You do not have permission to access this feature. Contact your administ
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Accepted formats: PDF, JPG, JPEG, PNG."
 msgstr "Accepted formats: PDF, JPG, JPEG, PNG."
+
+#: src/pages/SourcePage.tsx
+msgid "SecPal is licensed under AGPL v3+. If you use this service over a network, you may obtain the corresponding source code for the SecPal components made available through this service at no charge from the links below."
+msgstr "SecPal is licensed under AGPL v3+. If you use this service over a network, you may obtain the corresponding source code for the SecPal components made available through this service at no charge from the links below."
 
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
 msgid "I do not know my Bewacher ID."
@@ -1496,10 +1492,6 @@ msgstr "Confirm Onboarding"
 msgid "Date of birth must be in the past"
 msgstr "Date of birth must be in the past"
 
-#: src/AuthenticatedApp.tsx
-msgid "SecPal – operations software for German private security services."
-msgstr "SecPal – operations software for German private security services."
-
 #. placeholder {0}: index + 1
 #: src/pages/Onboarding/onboardingResidentialAddressHistory.ts
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
@@ -1707,6 +1699,10 @@ msgstr "Choose your preferred language for the application."
 #: src/pages/Identity/EmailChangePage.tsx
 msgid "Back to profile"
 msgstr "Back to profile"
+
+#: src/AuthenticatedApp.tsx
+msgid "SecPal – software for professional security operations."
+msgstr "SecPal – software for professional security operations."
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Upload File"
@@ -2736,10 +2732,6 @@ msgstr "Source Code"
 #: src/pages/Identity/InvitationIssuePage.tsx
 msgid "Remove planned grant"
 msgstr "Remove planned grant"
-
-#: src/pages/SourcePage.tsx
-msgid "The tagline \"A guard's best friend\" and https://secpal.app are preferred, but they are not required license conditions."
-msgstr "The tagline \"A guard's best friend\" and https://secpal.app are preferred, but they are not required license conditions."
 
 #: src/pages/Employees/PersonnelEvidencePanel.tsx
 msgid "Loading documents…"

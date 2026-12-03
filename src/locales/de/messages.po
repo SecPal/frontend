@@ -205,10 +205,6 @@ msgstr "Anmerkungen"
 msgid "Upload front and back as separate files if available."
 msgstr "Laden Sie Vorder- und Rückseite als separate Dateien hoch, falls vorhanden."
 
-#: src/pages/SourcePage.tsx
-msgid "SecPal is licensed under AGPL-3.0-or-later with additional SecPal attribution terms under AGPLv3 section 7(b) and section 7(c). Appropriate legal notices for unmodified SecPal deployments must preserve the attribution notice \"Powered by SecPal\". Modified versions should use \"Based on SecPal\" and must not imply endorsement by the SecPal project maintainers."
-msgstr "SecPal ist unter AGPL-3.0-or-later mit zusätzlichen SecPal-Attributionsbedingungen gemäß AGPLv3 Abschnitt 7(b) und Abschnitt 7(c) lizenziert. Geeignete rechtliche Hinweise für unveränderte SecPal-Bereitstellungen müssen den Attributionshinweis \"Powered by SecPal\" beibehalten. Modifizierte Versionen sollten \"Based on SecPal\" verwenden und dürfen keine Unterstützung durch die Maintainer des SecPal-Projekts implizieren."
-
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Create account"
 msgstr "Konto erstellen"
@@ -233,10 +229,6 @@ msgstr "Es sind keine Beschäftigungszeiträume einsehbar."
 #: src/pages/Identity/IdentityOperationPage.tsx
 msgid "Last name"
 msgstr "Nachname"
-
-#: src/pages/SourcePage.tsx
-msgid "SecPal is licensed under AGPL-3.0-or-later with additional SecPal attribution terms. If you use this service over a network, you may obtain the corresponding source code for the SecPal components made available through this service at no charge from the links below."
-msgstr "SecPal ist unter AGPL-3.0-or-later mit zusätzlichen SecPal-Attributionsbedingungen lizenziert. Wenn Sie diesen Dienst über ein Netzwerk nutzen, können Sie den entsprechenden Quellcode für die über diesen Dienst bereitgestellten SecPal-Komponenten kostenlos über die nachstehenden Links beziehen."
 
 #: src/pages/Customers/CustomerEdit.tsx
 msgid "This customer changed while you were editing, and the latest customer data could not be loaded. Reload the page before trying again."
@@ -798,6 +790,10 @@ msgstr "Sie haben keine Berechtigung, auf diese Funktion zuzugreifen. Wenden Sie
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Accepted formats: PDF, JPG, JPEG, PNG."
 msgstr "Akzeptierte Formate: PDF, JPG, JPEG, PNG."
+
+#: src/pages/SourcePage.tsx
+msgid "SecPal is licensed under AGPL v3+. If you use this service over a network, you may obtain the corresponding source code for the SecPal components made available through this service at no charge from the links below."
+msgstr "SecPal ist unter der AGPL v3+ lizenziert. Wenn Sie diesen Dienst über ein Netzwerk nutzen, können Sie den entsprechenden Quellcode der darüber bereitgestellten SecPal-Komponenten kostenlos über die folgenden Links beziehen."
 
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
 msgid "I do not know my Bewacher ID."
@@ -1496,10 +1492,6 @@ msgstr "Onboarding bestätigen"
 msgid "Date of birth must be in the past"
 msgstr "Das Geburtsdatum muss in der Vergangenheit liegen"
 
-#: src/AuthenticatedApp.tsx
-msgid "SecPal – operations software for German private security services."
-msgstr "SecPal – Einsatzsoftware für deutsche private Sicherheitsdienste."
-
 #. placeholder {0}: index + 1
 #: src/pages/Onboarding/onboardingResidentialAddressHistory.ts
 #: src/pages/Onboarding/OnboardingResidentialAddressHistoryFields.tsx
@@ -1707,6 +1699,10 @@ msgstr "Wählen Sie Ihre bevorzugte Sprache für die Anwendung."
 #: src/pages/Identity/EmailChangePage.tsx
 msgid "Back to profile"
 msgstr "Zurück zum Profil"
+
+#: src/AuthenticatedApp.tsx
+msgid "SecPal – software for professional security operations."
+msgstr "SecPal – Software für professionelle Sicherheitsabläufe."
 
 #: src/pages/Onboarding/OnboardingWizard.tsx
 msgid "Upload File"
@@ -2736,10 +2732,6 @@ msgstr "Quellcode"
 #: src/pages/Identity/InvitationIssuePage.tsx
 msgid "Remove planned grant"
 msgstr "Geplantes Zugriffsrecht entfernen"
-
-#: src/pages/SourcePage.tsx
-msgid "The tagline \"A guard's best friend\" and https://secpal.app are preferred, but they are not required license conditions."
-msgstr "Der Slogan \"A guard's best friend\" und https://secpal.app sind erwünscht, aber keine verpflichtenden Lizenzbedingungen."
 
 #: src/pages/Employees/PersonnelEvidencePanel.tsx
 msgid "Loading documents…"

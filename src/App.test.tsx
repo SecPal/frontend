@@ -1503,7 +1503,7 @@ describe("App", () => {
       name: /about secpal/i,
     });
     const copy = screen.getByText(
-      /operations software for german private security services/i
+      /software for professional security operations/i
     );
 
     expect(heading).toHaveClass("text-foreground");

@@ -1040,9 +1040,9 @@ jobs:
 
   it("keeps SecPal attribution off Lukas-owned locale sidecars", () => {
     for (const relativePath of [
-      "src/locales/de/messages.js.license",
+      "src/locales/de/messages.mjs.license",
       "src/locales/de/messages.po.license",
-      "src/locales/en/messages.js.license",
+      "src/locales/en/messages.mjs.license",
       "src/locales/en/messages.po.license",
     ]) {
       const sidecar = readRepoFile(relativePath);
