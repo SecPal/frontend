@@ -16,8 +16,6 @@ and errors from the calling feature.
 zinc palette, CSS entry and aliases. Use the versioned official shadcn CLI and
 Base UI registry output. Review generated diffs for behavior and design token
 changes. Community registries require architecture and license review.
-The [legacy UI guardrails](../tests/legacy-ui-guardrails.test.ts) reject old
-shared wrappers, route-local primitive barrels and compatibility exports.
 Keep general-purpose primitives and icons on the approved stack.
 
 Use Tailwind classes, finite variants, semantic attributes and
