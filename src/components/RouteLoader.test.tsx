@@ -55,7 +55,7 @@ describe("RouteLoader", () => {
     expect(outerDiv.className).not.toContain("lg:bg-zinc-100");
   });
 
-  it("keeps the loading header below the iOS top safe area", () => {
+  it("keeps the loading header below the top safe area", () => {
     const { container } = renderWithI18n(<RouteLoader />);
     const header = container.querySelector("header");
 

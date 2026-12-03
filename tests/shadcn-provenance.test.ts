@@ -70,7 +70,6 @@ const releaseBuildConfigurations = [
     surface: "android-mock",
     mode: "preview",
   },
-  { scriptName: "build:ios", surface: "ios-native", mode: "ios" },
   { scriptName: "build:analyze", surface: "web", mode: "analyze" },
 ] as const;
 

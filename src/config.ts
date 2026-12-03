@@ -68,12 +68,7 @@ function isPreviewHostname(hostname: string): boolean {
 }
 
 function isDeployableProductionMode(mode: string): boolean {
-  return (
-    mode === "production" ||
-    mode === "web" ||
-    mode === "android" ||
-    mode === "ios"
-  );
+  return mode === "production" || mode === "web" || mode === "android";
 }
 
 function normalizeConfiguredApiBaseUrl(value: string): string {

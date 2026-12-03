@@ -5,8 +5,8 @@ SPDX-License-Identifier: CC0-1.0
 
 # Static strict CSP
 
-`index.html` carries the shared CSP baseline for Web, PWA, Capacitor Android,
-and future Capacitor iOS builds. It permits only external same-origin scripts
+`index.html` carries the shared CSP baseline for web/PWA and Capacitor Android
+builds. It permits only external same-origin scripts
 and styles, denies script and style attributes, and contains no unsafe source,
 nonce, hash, SSI placeholder, or inline executable content.
 

@@ -20,10 +20,6 @@ describe("app surface", () => {
     expect(surface.isAndroidMockSurface).toBe(false);
     expect(surface.isAndroidNativeSurface).toBe(false);
     expect(surface.isAndroidSurface).toBe(false);
-    expect(surface.isIosMockSurface).toBe(false);
-    expect(surface.isIosNativeSurface).toBe(false);
-    expect(surface.isIosSurface).toBe(false);
-    expect(surface.isNativeSurface).toBe(false);
   });
 
   it("uses the build-resolved surface instead of parsing a decoy runtime value", async () => {
@@ -44,10 +40,6 @@ describe("app surface", () => {
         isAndroidMockSurface: true,
         isAndroidNativeSurface: false,
         isAndroidSurface: true,
-        isIosMockSurface: false,
-        isIosNativeSurface: false,
-        isIosSurface: false,
-        isNativeSurface: false,
       },
     ],
     [
@@ -56,34 +48,6 @@ describe("app surface", () => {
         isAndroidMockSurface: false,
         isAndroidNativeSurface: true,
         isAndroidSurface: true,
-        isIosMockSurface: false,
-        isIosNativeSurface: false,
-        isIosSurface: false,
-        isNativeSurface: true,
-      },
-    ],
-    [
-      "ios-mock",
-      {
-        isAndroidMockSurface: false,
-        isAndroidNativeSurface: false,
-        isAndroidSurface: false,
-        isIosMockSurface: true,
-        isIosNativeSurface: false,
-        isIosSurface: true,
-        isNativeSurface: false,
-      },
-    ],
-    [
-      "ios-native",
-      {
-        isAndroidMockSurface: false,
-        isAndroidNativeSurface: false,
-        isAndroidSurface: false,
-        isIosMockSurface: false,
-        isIosNativeSurface: true,
-        isIosSurface: true,
-        isNativeSurface: true,
       },
     ],
   ] as const)("exposes flags for %s", async (configuredSurface, flags) => {
@@ -96,31 +60,24 @@ describe("app surface", () => {
     expect(surface.isAndroidMockSurface).toBe(flags.isAndroidMockSurface);
     expect(surface.isAndroidNativeSurface).toBe(flags.isAndroidNativeSurface);
     expect(surface.isAndroidSurface).toBe(flags.isAndroidSurface);
-    expect(surface.isIosMockSurface).toBe(flags.isIosMockSurface);
-    expect(surface.isIosNativeSurface).toBe(flags.isIosNativeSurface);
-    expect(surface.isIosSurface).toBe(flags.isIosSurface);
-    expect(surface.isNativeSurface).toBe(flags.isNativeSurface);
   });
 
   it("throws a clear error for invalid configured surfaces", async () => {
     vi.stubEnv("VITE_APP_SURFACE", "desktop");
 
     await expect(import("./appSurface")).rejects.toThrow(
-      'Invalid VITE_APP_SURFACE value "desktop". Expected one of: web, android-mock, android-native, ios-mock, ios-native.'
+      'Invalid VITE_APP_SURFACE value "desktop". Expected one of: web, android-mock, android-native.'
     );
   });
 
-  it.each(["android-mock", "ios-mock"] as const)(
-    "rejects %s in production",
-    async (configuredSurface) => {
-      vi.stubEnv("PROD", true);
-      vi.stubEnv("VITE_APP_SURFACE", configuredSurface);
+  it("rejects android-mock in production", async () => {
+    vi.stubEnv("PROD", true);
+    vi.stubEnv("VITE_APP_SURFACE", "android-mock");
 
-      await expect(import("./appSurface")).rejects.toThrow(
-        `VITE_APP_SURFACE value "${configuredSurface}" is not allowed in production builds. Use a native or web surface.`
-      );
-    }
-  );
+    await expect(import("./appSurface")).rejects.toThrow(
+      'VITE_APP_SURFACE value "android-mock" is not allowed in production builds. Use a native or web surface.'
+    );
+  });
 
   it("allows android-mock when a preview bundle runs with PROD=true", async () => {
     vi.stubEnv("PROD", true);

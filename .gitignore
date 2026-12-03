@@ -17,7 +17,6 @@ build/
 !.env.example
 !.env.web
 !.env.android
-!.env.ios
 secrets/
 credentials/
 *.key

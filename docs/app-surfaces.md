@@ -9,7 +9,7 @@ The SecPal frontend is one shared React and TypeScript implementation with
 explicit browser- and native-facing build surfaces. Native repositories reuse
 the compiled frontend where applicable while retaining responsibility for app
 packaging, platform permissions, native authentication transport, secure OS
-storage, and store delivery. The iOS entries below describe frontend build targets.
+storage, and store delivery.
 
 `VITE_APP_SURFACE` selects only the frontend surface contract. It must not be
 used for secrets, authentication behavior, authorization, security gates, or
@@ -22,11 +22,8 @@ capability decisions.
 | `web`            | Browser and installable PWA surface                      |
 | `android-mock`   | Android-facing local validation without the native shell |
 | `android-native` | Android WebView/native integration surface               |
-| `ios-mock`       | iOS-facing local validation without a native shell       |
-| `ios-native`     | iOS WebView/native integration surface                   |
 
-Mock surfaces are non-production contracts. Production-style Vite builds reject
-`android-mock` and `ios-mock` before emitting an artifact.
+Production-style Vite builds reject `android-mock` before emitting an artifact.
 
 Use the repository scripts so the surface and Vite mode remain aligned:
 
@@ -38,8 +35,6 @@ Use the repository scripts so the surface and Vite mode remain aligned:
 | Android mock validation build | `npm run build:android:mock` |
 | Android native development    | `npm run dev:android`        |
 | Android native artifact       | `npm run build:android`      |
-| iOS native development        | `npm run dev:ios`            |
-| iOS native artifact           | `npm run build:ios`          |
 
 ## Build metadata
 

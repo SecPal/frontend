@@ -1,16 +1,10 @@
 // SPDX-FileCopyrightText: 2026 SecPal Contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-export const appSurfaces = [
-  "web",
-  "android-mock",
-  "android-native",
-  "ios-mock",
-  "ios-native",
-] as const;
+export const appSurfaces = ["web", "android-mock", "android-native"] as const;
 
 export type AppSurface = (typeof appSurfaces)[number];
-export type AppSurfaceMode = "web" | "android" | "ios";
+export type AppSurfaceMode = "web" | "android";
 
 export interface AppSurfaceBuildMetadata {
   readonly schemaVersion: 1;
@@ -34,7 +28,7 @@ export function resolveAppSurface(
     );
   }
 
-  if (isProduction && (surface === "android-mock" || surface === "ios-mock")) {
+  if (isProduction && surface === "android-mock") {
     throw new Error(
       `VITE_APP_SURFACE value "${surface}" is not allowed in production builds. Use a native or web surface.`
     );
@@ -44,15 +38,7 @@ export function resolveAppSurface(
 }
 
 export function getAppSurfaceMode(surface: AppSurface): AppSurfaceMode {
-  if (surface === "web") {
-    return "web";
-  }
-
-  if (surface === "android-mock" || surface === "android-native") {
-    return "android";
-  }
-
-  return "ios";
+  return surface === "web" ? "web" : "android";
 }
 
 export function createAppSurfaceBuildMetadata(

@@ -28,7 +28,6 @@ describe("platform runtime", () => {
     expect(runtime.isNativeRuntime).toBe(false);
     expect(runtime.isWebRuntime).toBe(true);
     expect(runtime.isAndroidRuntime).toBe(false);
-    expect(runtime.isIosRuntime).toBe(false);
   });
 
   it("exposes Android native runtime flags from Capacitor", async () => {
@@ -41,19 +40,5 @@ describe("platform runtime", () => {
     expect(runtime.isNativeRuntime).toBe(true);
     expect(runtime.isWebRuntime).toBe(false);
     expect(runtime.isAndroidRuntime).toBe(true);
-    expect(runtime.isIosRuntime).toBe(false);
-  });
-
-  it("exposes iOS native runtime flags from Capacitor", async () => {
-    capacitorRuntime.getPlatform.mockReturnValue("ios");
-    capacitorRuntime.isNativePlatform.mockReturnValue(true);
-
-    const runtime = await import("./runtime");
-
-    expect(runtime.runtimePlatform).toBe("ios");
-    expect(runtime.isNativeRuntime).toBe(true);
-    expect(runtime.isWebRuntime).toBe(false);
-    expect(runtime.isAndroidRuntime).toBe(false);
-    expect(runtime.isIosRuntime).toBe(true);
   });
 });

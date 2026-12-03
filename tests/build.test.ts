@@ -842,7 +842,6 @@ jobs:
         "cross-env VITE_APP_SURFACE=android-native vite --mode android",
       "dev:android:mock":
         "cross-env VITE_APP_SURFACE=android-mock vite --mode android",
-      "dev:ios": "cross-env VITE_APP_SURFACE=ios-native vite --mode ios",
       build:
         "cross-env VITE_APP_SURFACE=web node ./scripts/build-with-sbom.mjs",
       "build:web":
@@ -851,8 +850,6 @@ jobs:
         "cross-env VITE_APP_SURFACE=android-native node ./scripts/build-with-sbom.mjs --mode android",
       "build:android:mock":
         "cross-env VITE_APP_SURFACE=android-mock node ./scripts/build-with-sbom.mjs --mode preview",
-      "build:ios":
-        "cross-env VITE_APP_SURFACE=ios-native node ./scripts/build-with-sbom.mjs --mode ios",
       "build:analyze":
         "cross-env VITE_APP_SURFACE=web node ./scripts/build-with-sbom.mjs --mode analyze",
     });
@@ -861,7 +858,6 @@ jobs:
   it("commits per-surface mode env overrides", () => {
     const webEnv = readRepoFile(".env.web");
     const androidEnv = readRepoFile(".env.android");
-    const iosEnv = readRepoFile(".env.ios");
 
     expect(webEnv).toContain("VITE_APP_SURFACE=web");
     expect(webEnv).toContain(
@@ -871,10 +867,6 @@ jobs:
     expect(androidEnv).toContain(
       "Android-targeted Vite mode builds must load the Android app surface."
     );
-    expect(iosEnv).toContain("VITE_APP_SURFACE=ios-native");
-    expect(iosEnv).toContain(
-      "iOS-targeted Vite mode builds must load the iOS app surface."
-    );
   });
 
   it("documents the app surface and shared UI contracts", () => {
@@ -883,13 +875,7 @@ jobs:
     const components = readRepoFile("components.json");
     const envExample = readRepoFile(".env.example");
 
-    for (const appSurface of [
-      "web",
-      "android-mock",
-      "android-native",
-      "ios-mock",
-      "ios-native",
-    ]) {
+    for (const appSurface of ["web", "android-mock", "android-native"]) {
       expect(appSurfaceDoc).toContain(appSurface);
       expect(envExample).toContain(appSurface);
     }
