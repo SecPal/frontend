@@ -58,8 +58,6 @@
     "test:run:all": "vitest --configLoader=native run --reporter=verbose",
     "pretest:related": "npm run test:pr-size-advisory",
     "test:related": "vitest --configLoader=native related --run --bail=1",
-    "pretest:migration-boundary": "npm run test:pr-size-advisory",
-    "test:migration-boundary": "vitest --configLoader=native run tests/auth-onboarding-migration-boundary.test.ts tests/admin-migration-boundary.test.ts tests/legacy-ui-guardrails.test.ts",
     "pretest:ui-csp": "npm run test:pr-size-advisory",
     "test:ui-csp": "vitest --configLoader=native run tests/ui-csp-architecture.test.ts tests/build.test.ts",
     "test:e2e:csp": "playwright test --config=playwright.csp.config.ts",
